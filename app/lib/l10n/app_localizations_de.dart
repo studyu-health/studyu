@@ -549,7 +549,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get private_study_invite_code_description =>
-      'Gib den Code ein, den du vom Studienteam erhalten hast.';
+      'Gib den Einladungscode oder Link ein, den du vom Studienteam erhalten hast, oder füge ihn ein.';
 
   @override
   String get invite_code => 'Einladungscode';
@@ -1346,9 +1346,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String get you_have_been_invited => 'Du wurdest zu einer Studie eingeladen!';
 
   @override
-  String get download_app_join => 'StudyU App herunterladen & Beitreten';
-
-  @override
   String get deleted_study_error_title => 'Studie nicht verfügbar';
 
   @override
@@ -1682,16 +1679,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String get invite_landing_loading => 'Einladung wird geladen …';
 
   @override
-  String get scan_invite_code => 'QR-Code scannen';
-
-  @override
-  String get scan_invite_code_description =>
-      'Richte deine Kamera auf den QR-Code der Einladung.';
-
-  @override
-  String get open_study_app => 'In StudyU Health öffnen';
-
-  @override
   String get invite_landing_google_play => 'Bei Google Play herunterladen';
 
   @override
@@ -1705,7 +1692,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get invite_landing_step_join_description =>
-      'Öffne StudyU Health auf deinem Smartphone und tippe auf „Mit einem Einladungscode beitreten“. Gib den Einladungscode ein oder scanne den QR-Code, um an der Studie teilzunehmen.';
+      'Öffne StudyU Health auf deinem Smartphone und tippe auf „Mit einem Einladungscode beitreten“. Gib den Einladungscode ein oder füge ihn ein und tippe dann auf „Weiter“.';
 
   @override
   String get invite_landing_invited_title =>
@@ -1757,4 +1744,38 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get time_format_24_hour => '24-Stunden (14:30)';
+
+  @override
+  String get invite_landing_open_or_download =>
+      'StudyU Health öffnen oder herunterladen';
+
+  @override
+  String get invite_landing_paste_after_install =>
+      'Diese Schaltfläche kopiert deinen Einladungslink. Öffne nach der Installation die App und schließe die Einführung ab. Tippe auf „Mit einem Einladungscode beitreten“, füge den Link ein und fahre fort.';
+
+  @override
+  String get invite_landing_troubleshoot => 'Link funktioniert nicht?';
+
+  @override
+  String get invite_landing_manual_steps =>
+      'Öffne StudyU Health. Tippe auf „Mit einem Einladungscode beitreten“ und gib diesen Code ein:';
+
+  @override
+  String get invite_landing_copy_error =>
+      'Der Einladungslink konnte nicht kopiert werden. Sie können die App trotzdem installieren und den folgenden Code eingeben.';
+
+  @override
+  String get invite_landing_open_error =>
+      'Die App oder der Store konnte nicht geöffnet werden. Bitte versuchen Sie es erneut.';
+
+  @override
+  String get invite_paste => 'Einfügen';
+
+  @override
+  String get invite_paste_invalid =>
+      'Kopieren Sie einen StudyU-Einladungslink oder Einladungscode und versuchen Sie es erneut.';
+
+  @override
+  String get invite_paste_error =>
+      'Die Zwischenablage konnte nicht gelesen werden. Erlauben Sie das Einfügen oder geben Sie Ihren Einladungscode manuell ein.';
 }

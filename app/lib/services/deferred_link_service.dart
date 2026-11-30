@@ -77,7 +77,10 @@ String? _extractReferrerValue(String referrer, String key) {
   try {
     final regexp = RegExp('(?:^|&)$key=([^&]+)');
     final match = regexp.firstMatch(referrer);
-    return _sanitizeDeferredValue(match?.group(1));
+    final encoded = match?.group(1);
+    return encoded == null
+        ? null
+        : _sanitizeDeferredValue(Uri.decodeQueryComponent(encoded));
   } catch (_) {
     return null;
   }
@@ -112,7 +115,7 @@ class DeferredLinkService() {
       } else if (defaultTargetPlatform == TargetPlatform.iOS) {
         await SecureStorage.write(
           'debug_install_referrer',
-          'iOS deferred deep linking disabled: clipboard handoff removed.',
+          'iOS: use the explicit paste action to recover an invite.',
         );
         return null;
       }
@@ -150,13 +153,6 @@ class DeferredLinkService() {
 
 String? _sanitizeDeferredValue(String? value) {
   if (value == null) return null;
-  var sanitized = value.trim();
-  if (sanitized.isEmpty) return null;
-
-  try {
-    sanitized = Uri.decodeComponent(sanitized);
-  } catch (_) {
-    // ignore
-  }
-  return sanitized.trim();
+  final sanitized = value.trim();
+  return sanitized.isEmpty ? null : sanitized;
 }

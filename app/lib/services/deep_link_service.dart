@@ -159,14 +159,14 @@ class DeepLinkService() {
       if (!isAuthenticated) {
         return DeepLinkNeedsAuth(
           study: study,
-          inviteCode: inviteCode,
+          inviteCode: invite.code,
           preselectedInterventionIds: invite.preselectedInterventionIds,
         );
       }
 
       return DeepLinkSuccess(
         study: study,
-        inviteCode: inviteCode,
+        inviteCode: invite.code,
         preselectedInterventionIds: invite.preselectedInterventionIds,
         alreadyEnrolled: activeStudyId == study.id,
       );

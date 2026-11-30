@@ -1,6 +1,19 @@
 import 'package:studyu_core/env.dart';
 
-/// Extracts an invite code from scanner output or returns a raw code.
+/// Accepts a supported invite URL or a plain code.
+String? inviteCodeFromPaste(String value) {
+  final input = value.trim();
+  if (input.isEmpty) return null;
+  final uri = Uri.tryParse(input);
+  if (uri == null) return null;
+  if (!uri.hasScheme && !uri.hasAuthority) return input;
+  if (!uri.hasScheme || uri.userInfo.isNotEmpty) return null;
+  final code = inviteCodeFromScan(input);
+  if (code == input || code == null || code.trim().isEmpty) return null;
+  return code;
+}
+
+/// Extracts an invite code from a supported URL or returns a raw code.
 String? inviteCodeFromScan(String value) {
   final input = value.trim();
   if (input.isEmpty) return null;

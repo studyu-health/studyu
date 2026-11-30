@@ -5,8 +5,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:pretty_qr_code/pretty_qr_code.dart';
 import 'package:studyu_app/l10n/app_localizations.dart';
+import 'package:studyu_app/services/mobile_app_handoff.dart';
+import 'package:studyu_app/theme.dart';
 import 'package:studyu_core/core.dart';
 import 'package:studyu_flutter_common/studyu_flutter_common.dart';
+import 'package:universal_html/html.dart' as html;
+import 'package:url_launcher/link.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 @visibleForTesting
@@ -20,14 +24,14 @@ String buildAppLaunchLink({String? inviteCode, String? studyId}) {
 
 /// A screen shown to web users who open a deep link (invite or study).
 ///
-/// Desktop browsers receive an invitation handoff surface. Mobile browsers
-/// attempt to open the installed app and retain the existing store fallback.
+/// Mobile browsers open the app or store after a tap.
 class const DeepLinkWebLandingPage({
   super.key,
   final String? inviteCode,
   final String? studyId,
   @visibleForTesting
   final Future<(StudyInvite?, Study?)> Function(String)? lookupInvite,
+  @visibleForTesting final MobileAppHandoff? handoff,
 }) extends StatefulWidget {
   this : assert(inviteCode != null || studyId != null);
 
@@ -38,7 +42,9 @@ class const DeepLinkWebLandingPage({
 class _DeepLinkWebLandingPageState() extends State<DeepLinkWebLandingPage> {
   Future<(StudyInvite?, Study?)>? _inviteFuture;
   Timer? _copyFeedbackTimer;
+  MobileAppHandoff? _handoff;
   bool _inviteCodeCopied = false;
+  String? _handoffError;
 
   bool get _isMobile =>
       defaultTargetPlatform == TargetPlatform.iOS ||
@@ -53,40 +59,35 @@ class _DeepLinkWebLandingPageState() extends State<DeepLinkWebLandingPage> {
           (code) => Study.fetchByInviteCode(code, previewOnly: true);
       _inviteFuture = lookup(widget.inviteCode!);
     }
-    _launchAppScheme();
+    if (_isMobile) {
+      _handoff =
+          widget.handoff ??
+          MobileAppHandoff(
+            navigate: (uri) => html.window.location.assign(uri.toString()),
+            isPageVisible: () => html.document.visibilityState != 'hidden',
+            visibilityChanges: html.document.onVisibilityChange.map(
+              (_) => html.document.visibilityState != 'hidden',
+            ),
+          );
+    }
   }
 
   @override
   void dispose() {
     _copyFeedbackTimer?.cancel();
+    _handoff?.dispose();
     super.dispose();
-  }
-
-  Future<void> _launchAppScheme() async {
-    if (defaultTargetPlatform != TargetPlatform.iOS &&
-        defaultTargetPlatform != TargetPlatform.android) {
-      return;
-    }
-
-    final path = widget.inviteCode != null
-        ? 'invite/${Uri.encodeComponent(widget.inviteCode!)}'
-        : 'study/${widget.studyId}';
-    final uri = Uri.parse(generateAppSchemeLink(path));
-    await launchUrl(uri, mode: LaunchMode.externalApplication);
   }
 
   Uri? _playStoreUrl() {
     final packageName = androidPackageName;
     if (packageName == null || packageName.isEmpty) return null;
 
-    final referrer = widget.inviteCode != null
-        ? 'invite=${widget.inviteCode}'
-        : widget.studyId != null
-        ? 'study=${widget.studyId}'
-        : null;
-    final queryParameters = {'id': packageName};
-    if (referrer != null) queryParameters['referrer'] = referrer;
-    return Uri.https('play.google.com', '/store/apps/details', queryParameters);
+    return buildPlayStoreLink(
+      packageName: packageName,
+      inviteCode: widget.inviteCode,
+      studyId: widget.studyId,
+    );
   }
 
   Uri? _appStoreUrl() {
@@ -115,13 +116,61 @@ class _DeepLinkWebLandingPageState() extends State<DeepLinkWebLandingPage> {
     });
   }
 
-  Future<void> _launchAppStore() async {
-    final url = switch (defaultTargetPlatform) {
+  void _openOrDownloadApp() {
+    final handoff = _handoff;
+    if (handoff == null || handoff.isOpening) return;
+    final l10n = AppLocalizations.of(context)!;
+    final storeLink = switch (defaultTargetPlatform) {
       TargetPlatform.android => _playStoreUrl(),
       TargetPlatform.iOS => _appStoreUrl(),
       _ => null,
     };
-    await _launchStore(url);
+    if (storeLink == null) {
+      setState(() => _handoffError = l10n.invite_landing_open_error);
+      return;
+    }
+
+    setState(() => _handoffError = null);
+    if (widget.inviteCode != null) {
+      // Start the copy during the tap. Do not delay navigation for its result.
+      unawaited(_copyInviteForHandoff());
+    }
+    final path = widget.inviteCode != null
+        ? 'invite/${Uri.encodeComponent(widget.inviteCode!)}'
+        : 'study/${Uri.encodeComponent(widget.studyId!)}';
+    try {
+      handoff.open(
+        appLink: Uri.parse(generateAppSchemeLink(path)),
+        storeLink: storeLink,
+        androidPackageName: defaultTargetPlatform == TargetPlatform.android
+            ? androidPackageName
+            : null,
+        onFallbackError: () {
+          if (mounted) {
+            setState(() => _handoffError = l10n.invite_landing_open_error);
+          }
+        },
+      );
+    } catch (_) {
+      setState(() => _handoffError = l10n.invite_landing_open_error);
+    }
+  }
+
+  Future<void> _copyInviteForHandoff() async {
+    final l10n = AppLocalizations.of(context)!;
+    try {
+      await Clipboard.setData(
+        ClipboardData(
+          text: generateAppDeepLink(
+            'invite/${Uri.encodeComponent(widget.inviteCode!)}',
+          ),
+        ),
+      );
+    } catch (_) {
+      if (mounted) {
+        setState(() => _handoffError = l10n.invite_landing_copy_error);
+      }
+    }
   }
 
   Widget _buildDesktopSurface(
@@ -614,29 +663,115 @@ class _DeepLinkWebLandingPageState() extends State<DeepLinkWebLandingPage> {
       );
     }
 
+    final l10n = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    final storeLink = switch (defaultTargetPlatform) {
+      TargetPlatform.android => _playStoreUrl(),
+      TargetPlatform.iOS => _appStoreUrl(),
+      _ => null,
+    };
     return Scaffold(
-      body: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const SizedBox(height: 20),
-            Text(
-              AppLocalizations.of(context)!.you_have_been_invited,
-              style: Theme.of(context).textTheme.headlineSmall,
-              textAlign: TextAlign.center,
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 440),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    widget.inviteCode != null
+                        ? l10n.you_have_been_invited
+                        : l10n.invite_landing_instruction_title,
+                    style: theme.textTheme.headlineSmall,
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 24),
+                  FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: inviteActionColor,
+                      minimumSize: const Size(0, 48),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 24,
+                        vertical: 12,
+                      ),
+                    ),
+                    key: const ValueKey('invite-open-or-download'),
+                    onPressed: _openOrDownloadApp,
+                    icon: const Icon(Icons.open_in_new),
+                    label: Text(
+                      l10n.invite_landing_open_or_download,
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                  if (widget.inviteCode != null) ...[
+                    const SizedBox(height: 16),
+                    Text(
+                      l10n.invite_landing_paste_after_install,
+                      textAlign: TextAlign.center,
+                    ),
+                  ],
+                  if (_handoffError != null) ...[
+                    const SizedBox(height: 16),
+                    Text(
+                      _handoffError!,
+                      style: TextStyle(color: theme.colorScheme.error),
+                    ),
+                  ],
+                  if (widget.inviteCode != null || storeLink != null) ...[
+                    const SizedBox(height: 16),
+                    ExpansionTile(
+                      iconColor: inviteActionColor,
+                      textColor: inviteActionColor,
+                      title: Text(l10n.invite_landing_troubleshoot),
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              if (storeLink != null)
+                                Link(
+                                  key: const ValueKey('invite-store-link'),
+                                  uri: storeLink,
+                                  target: LinkTarget.self,
+                                  builder: (context, followLink) =>
+                                      TextButton.icon(
+                                        style: TextButton.styleFrom(
+                                          foregroundColor: inviteActionColor,
+                                        ),
+                                        onPressed: followLink,
+                                        icon: const Icon(Icons.download),
+                                        label: Text(
+                                          defaultTargetPlatform ==
+                                                  TargetPlatform.android
+                                              ? l10n.invite_landing_google_play
+                                              : l10n.invite_landing_app_store,
+                                        ),
+                                      ),
+                                ),
+                              if (widget.inviteCode != null) ...[
+                                const SizedBox(height: 12),
+                                Text(l10n.invite_landing_manual_steps),
+                                const SizedBox(height: 12),
+                                SelectableText(
+                                  widget.inviteCode!,
+                                  key: const ValueKey('invite-manual-code'),
+                                  style: theme.textTheme.titleLarge,
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ],
+              ),
             ),
-            const SizedBox(height: 30),
-            OutlinedButton.icon(
-              onPressed: _launchAppScheme,
-              icon: const Icon(Icons.open_in_new),
-              label: Text(AppLocalizations.of(context)!.open_study_app),
-            ),
-            const SizedBox(height: 12),
-            FilledButton(
-              onPressed: _launchAppStore,
-              child: Text(AppLocalizations.of(context)!.download_app_join),
-            ),
-          ],
+          ),
         ),
       ),
     );
