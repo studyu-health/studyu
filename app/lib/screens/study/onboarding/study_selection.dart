@@ -9,6 +9,7 @@ import 'package:provider/provider.dart';
 import 'package:studyu_app/app_router.dart';
 import 'package:studyu_app/l10n/app_localizations.dart';
 import 'package:studyu_app/models/app_state.dart';
+import 'package:studyu_app/screens/study/onboarding/invite_qr_scanner.dart';
 import 'package:studyu_app/services/invite_code_parser.dart';
 import 'package:studyu_app/theme.dart';
 import 'package:studyu_app/widgets/invite_paste_control.dart';
@@ -291,6 +292,18 @@ class _InviteCodeDialogState() extends State<InviteCodeDialog> {
     setState(() => _errorMessage = null);
   }
 
+  Future<void> _scanInviteCode() async {
+    final code = await Navigator.of(context).push<String>(
+      MaterialPageRoute(builder: (_) => const InviteQrScannerScreen()),
+    );
+    if (!mounted || code == null) return;
+
+    _controller
+      ..text = code
+      ..selection = TextSelection.collapsed(offset: code.length);
+    await _submitInviteCode();
+  }
+
   @override
   void dispose() {
     _controller.dispose();
@@ -393,6 +406,11 @@ class _InviteCodeDialogState() extends State<InviteCodeDialog> {
               decoration: InputDecoration(
                 labelText: l10n.invite_code,
                 errorMaxLines: 6,
+                suffixIcon: IconButton(
+                  tooltip: l10n.scan_invite_code,
+                  onPressed: _scanInviteCode,
+                  icon: const Icon(Icons.qr_code_scanner),
+                ),
               ),
             ),
           ),

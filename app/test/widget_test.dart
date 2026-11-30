@@ -130,7 +130,7 @@ void main() {
       supabaseClient: SupabaseClient('https://example.supabase.co', 'test'),
     );
   });
-  testWidgets('invite dialog supports entry and paste without a QR scanner', (
+  testWidgets('invite dialog offers entry, paste and QR scan', (
     tester,
   ) async {
     await openInviteDialog(tester, lookupInvite: (_) async => (null, null));
@@ -138,7 +138,7 @@ void main() {
     expect(find.byKey(const ValueKey('invite_code_input')), findsOneWidget);
     expect(find.byKey(const ValueKey('invite_code_paste')), findsOneWidget);
     expect(find.byKey(const ValueKey('invite_code_continue')), findsOneWidget);
-    expect(find.byIcon(Icons.qr_code_scanner), findsNothing);
+    expect(find.byIcon(Icons.qr_code_scanner), findsOneWidget);
   });
 
   testWidgets('paste reads only on tap and fills the existing invite dialog', (
