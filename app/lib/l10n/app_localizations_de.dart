@@ -1679,6 +1679,13 @@ class AppLocalizationsDe extends AppLocalizations {
   String get invite_landing_loading => 'Einladung wird geladen …';
 
   @override
+  String get scan_invite_code => 'QR-Code scannen';
+
+  @override
+  String get scan_invite_code_description =>
+      'Richte deine Kamera auf den QR-Code der Einladung.';
+
+  @override
   String get invite_landing_google_play => 'Bei Google Play herunterladen';
 
   @override
@@ -1692,7 +1699,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get invite_landing_step_join_description =>
-      'Öffne StudyU Health auf deinem Smartphone und tippe auf „Mit einem Einladungscode beitreten“. Gib den Einladungscode ein oder füge ihn ein und tippe dann auf „Weiter“.';
+      'Öffne StudyU Health auf deinem Smartphone und tippe auf „Mit einem Einladungscode beitreten“. Gib den Einladungscode ein, füge ihn ein oder scanne den QR-Code und tippe dann auf „Weiter“.';
 
   @override
   String get invite_landing_invited_title =>

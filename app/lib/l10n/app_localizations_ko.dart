@@ -1604,6 +1604,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String get invite_landing_loading => '초대를 불러오는 중…';
 
   @override
+  String get scan_invite_code => 'QR 코드 스캔';
+
+  @override
+  String get scan_invite_code_description => '카메라를 연구 초대 QR 코드에 맞추세요.';
+
+  @override
   String get invite_landing_google_play => 'Google Play에서 다운로드';
 
   @override
@@ -1617,7 +1623,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get invite_landing_step_join_description =>
-      '휴대전화에서 StudyU Health를 열고 “초대 코드로 참여”를 누르세요. 코드를 입력하거나 붙여넣고 “계속”을 누르세요.';
+      '휴대전화에서 StudyU Health를 열고 “초대 코드로 참여”를 누르세요. 코드를 입력하거나 붙여넣거나 QR 코드를 스캔한 뒤 “계속”을 누르세요.';
 
   @override
   String get invite_landing_invited_title => '연구 참여 초대를 받았습니다';

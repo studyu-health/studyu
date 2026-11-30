@@ -3067,6 +3067,18 @@ abstract class AppLocalizations {
   /// **'Loading invitation…'**
   String get invite_landing_loading;
 
+  /// No description provided for @scan_invite_code.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan QR code'**
+  String get scan_invite_code;
+
+  /// No description provided for @scan_invite_code_description.
+  ///
+  /// In en, this message translates to:
+  /// **'Point your camera at the invitation QR code.'**
+  String get scan_invite_code_description;
+
   /// No description provided for @invite_landing_google_play.
   ///
   /// In en, this message translates to:
@@ -3094,7 +3106,7 @@ abstract class AppLocalizations {
   /// No description provided for @invite_landing_step_join_description.
   ///
   /// In en, this message translates to:
-  /// **'Open StudyU Health on your phone and tap Join with an invite code. Enter or paste the invite code, then tap Continue.'**
+  /// **'Open StudyU Health on your phone and tap Join with an invite code. Enter, paste or scan the invite code, then tap Continue.'**
   String get invite_landing_step_join_description;
 
   /// No description provided for @invite_landing_invited_title.
