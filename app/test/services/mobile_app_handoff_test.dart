@@ -90,6 +90,24 @@ void main() {
     await changes.close();
   });
 
+  testWidgets('no store redirect when the page is hidden without an event', (
+    tester,
+  ) async {
+    final changes = StreamController<bool>.broadcast(sync: true);
+    final opened = <Uri>[];
+    final handoff = MobileAppHandoff(
+      navigate: opened.add,
+      isPageVisible: () => false,
+      visibilityChanges: changes.stream,
+    );
+    handoff.open(appLink: appLink, storeLink: storeLink);
+    await tester.pump(const Duration(seconds: 2));
+    expect(opened, [appLink]);
+    expect(handoff.isOpening, isFalse);
+    handoff.dispose();
+    await changes.close();
+  });
+
   testWidgets('Android opens the store when an intent is silently ignored', (
     tester,
   ) async {

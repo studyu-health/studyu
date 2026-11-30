@@ -20,8 +20,12 @@ DeferredLink? parseAndroidDeferredLink({
   var parsedStudyId = _sanitizeDeferredValue(studyId);
 
   if ((parsedInviteCode == null || parsedStudyId == null) && referrer != null) {
-    final uri = Uri.tryParse('?$referrer');
-    final params = uri?.queryParameters;
+    Map<String, String>? params;
+    try {
+      params = Uri.tryParse('?$referrer')?.queryParameters;
+    } on FormatException {
+      // One malformed value must not drop the invite; the fallback below parses per key.
+    }
     parsedInviteCode ??= _sanitizeDeferredValue(params?['invite']);
     parsedStudyId ??= _sanitizeDeferredValue(params?['study']);
   }
