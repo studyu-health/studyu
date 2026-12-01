@@ -356,8 +356,7 @@ class Study extends SupabaseObjectFunctions<Study>
 
   bool canEdit(User? user) => user != null && (isOwner(user) || isEditor(user));
 
-  bool get hasEligibilityCheck =>
-      eligibilityCriteria.isNotEmpty && questionnaire.questions.isNotEmpty;
+  bool get hasEligibilityCheck => questionnaire.questions.isNotEmpty;
 
   bool get hasConsentCheck => consent.isNotEmpty;
 
