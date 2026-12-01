@@ -130,9 +130,7 @@ void main() {
       supabaseClient: SupabaseClient('https://example.supabase.co', 'test'),
     );
   });
-  testWidgets('invite dialog offers entry, paste and QR scan', (
-    tester,
-  ) async {
+  testWidgets('invite dialog offers entry, paste and QR scan', (tester) async {
     await openInviteDialog(tester, lookupInvite: (_) async => (null, null));
 
     expect(find.byKey(const ValueKey('invite_code_input')), findsOneWidget);
