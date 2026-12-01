@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:studyu_app/l10n/app_localizations.dart';
-import 'package:studyu_app/services/mobile_app_handoff.dart';
 import 'package:studyu_app/widgets/deep_link_onboarding_widgets.dart';
 import 'package:studyu_core/core.dart';
 import 'package:supabase/supabase.dart';
@@ -33,7 +32,6 @@ void main() {
         tester.view.physicalSize = size;
         addTearDown(tester.view.resetDevicePixelRatio);
         addTearDown(tester.view.resetPhysicalSize);
-        final visibility = StreamController<bool>.broadcast();
         await tester.pumpWidget(
           MaterialApp(
             localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -43,11 +41,7 @@ void main() {
               lookupInvite: (_) => throw StateError(
                 'Mobile invitation must not wait for a study lookup.',
               ),
-              handoff: MobileAppHandoff(
-                navigate: (_) {},
-                isPageVisible: () => true,
-                visibilityChanges: visibility.stream,
-              ),
+              navigate: (_) {},
             ),
           ),
         );
@@ -79,7 +73,6 @@ void main() {
         expect(find.text(l10n.invite_landing_scan_qr_title), findsNothing);
 
         await tester.pumpWidget(const SizedBox());
-        await visibility.close();
         debugDefaultTargetPlatformOverride = null;
       });
     }
@@ -90,7 +83,6 @@ void main() {
         (tester) async {
           debugDefaultTargetPlatformOverride = platform;
           addTearDown(() => debugDefaultTargetPlatformOverride = null);
-          final visibility = StreamController<bool>.broadcast(sync: true);
           final opened = <Uri>[];
           const code = 'Studie /2026+#%2F';
           await tester.pumpWidget(
@@ -100,11 +92,7 @@ void main() {
               home: DeepLinkWebLandingPage(
                 inviteCode: isInvite ? code : null,
                 studyId: isInvite ? null : 'study-1',
-                handoff: MobileAppHandoff(
-                  navigate: opened.add,
-                  isPageVisible: () => true,
-                  visibilityChanges: visibility.stream,
-                ),
+                navigate: opened.add,
               ),
             ),
           );
@@ -133,7 +121,6 @@ void main() {
           }
           expect(opened, isEmpty);
           await tester.pumpWidget(const SizedBox());
-          await visibility.close();
           debugDefaultTargetPlatformOverride = null;
         },
       );
@@ -144,7 +131,6 @@ void main() {
     ) async {
       debugDefaultTargetPlatformOverride = platform;
       addTearDown(() => debugDefaultTargetPlatformOverride = null);
-      final visibility = StreamController<bool>.broadcast(sync: true);
       final opened = <Uri>[];
       String? copied;
       tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
@@ -162,16 +148,14 @@ void main() {
           null,
         ),
       );
-      final handoff = MobileAppHandoff(
-        navigate: opened.add,
-        isPageVisible: () => true,
-        visibilityChanges: visibility.stream,
-      );
       await tester.pumpWidget(
         MaterialApp(
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: DeepLinkWebLandingPage(inviteCode: 'AbC-123', handoff: handoff),
+          home: DeepLinkWebLandingPage(
+            inviteCode: 'AbC-123',
+            navigate: opened.add,
+          ),
         ),
       );
       expect(opened, isEmpty);
@@ -180,17 +164,25 @@ void main() {
       expect(find.byType(OutlinedButton), findsNothing);
       expect(find.byKey(const ValueKey('invite-manual-code')), findsNothing);
       await tester.tap(find.byKey(const ValueKey('invite-open-or-download')));
-      await tester.pump();
-      await tester.tap(find.byKey(const ValueKey('invite-open-or-download')));
-      await tester.pump();
-      expect(opened.length, 1);
-      expect(copied, 'https://app.studyu.health/invite/AbC-123');
-      await tester.tap(find.byType(ExpansionTile));
       await tester.pumpAndSettle();
+      expect(copied, 'https://app.studyu.health/invite/AbC-123');
+      final appLink = opened.single;
+      if (platform == TargetPlatform.android) {
+        expect(appLink.scheme, 'intent');
+        expect(appLink.toString(), contains('package=health.studyu.app'));
+        expect(
+          appLink.toString(),
+          contains(Uri.encodeComponent('referrer=invite%3DAbC-123')),
+        );
+      } else {
+        expect(appLink.toString(), 'studyu-app://invite/AbC-123');
+      }
+      // The page cannot see whether the app opened, so it shows the fallback.
+      expect(find.byKey(const ValueKey('invite-store-link')), findsOneWidget);
       expect(find.text('AbC-123'), findsOneWidget);
-      visibility.add(false);
+      await tester.pump(const Duration(seconds: 5));
+      expect(opened, [appLink]);
       await tester.pumpWidget(const SizedBox());
-      await visibility.close();
       debugDefaultTargetPlatformOverride = null;
     });
   }
@@ -216,11 +208,7 @@ void main() {
         home: DeepLinkWebLandingPage(
           inviteCode: 'study.2026',
           lookupInvite: (_) => throw StateError('no lookup'),
-          handoff: MobileAppHandoff(
-            navigate: (_) {},
-            isPageVisible: () => true,
-            visibilityChanges: const Stream.empty(),
-          ),
+          navigate: (_) {},
         ),
       ),
     );
@@ -235,7 +223,6 @@ void main() {
   testWidgets('clipboard failure does not block app handoff', (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
-    final visibility = StreamController<bool>.broadcast();
     final opened = <Uri>[];
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
       SystemChannels.platform,
@@ -256,14 +243,7 @@ void main() {
       MaterialApp(
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: DeepLinkWebLandingPage(
-          inviteCode: 'code',
-          handoff: MobileAppHandoff(
-            navigate: opened.add,
-            isPageVisible: () => true,
-            visibilityChanges: visibility.stream,
-          ),
-        ),
+        home: DeepLinkWebLandingPage(inviteCode: 'code', navigate: opened.add),
       ),
     );
     await tester.tap(find.byKey(const ValueKey('invite-open-or-download')));
@@ -271,7 +251,6 @@ void main() {
     expect(opened.single.scheme, 'intent');
     expect(find.textContaining('Could not copy'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
-    await visibility.close();
     debugDefaultTargetPlatformOverride = null;
   });
 

@@ -31,7 +31,7 @@ class const DeepLinkWebLandingPage({
   final String? studyId,
   @visibleForTesting
   final Future<(StudyInvite?, Study?)> Function(String)? lookupInvite,
-  @visibleForTesting final MobileAppHandoff? handoff,
+  @visibleForTesting final void Function(Uri)? navigate,
 }) extends StatefulWidget {
   this : assert(inviteCode != null || studyId != null);
 
@@ -42,7 +42,7 @@ class const DeepLinkWebLandingPage({
 class _DeepLinkWebLandingPageState() extends State<DeepLinkWebLandingPage> {
   Future<(StudyInvite?, Study?)>? _inviteFuture;
   Timer? _copyFeedbackTimer;
-  MobileAppHandoff? _handoff;
+  final _troubleshootController = ExpansibleController();
   bool _inviteCodeCopied = false;
   String? _handoffError;
 
@@ -59,23 +59,12 @@ class _DeepLinkWebLandingPageState() extends State<DeepLinkWebLandingPage> {
           (code) => Study.fetchByInviteCode(code, previewOnly: true);
       _inviteFuture = lookup(widget.inviteCode!);
     }
-    if (_isMobile) {
-      _handoff =
-          widget.handoff ??
-          MobileAppHandoff(
-            navigate: (uri) => html.window.location.assign(uri.toString()),
-            isPageVisible: () => html.document.visibilityState != 'hidden',
-            visibilityChanges: html.document.onVisibilityChange.map(
-              (_) => html.document.visibilityState != 'hidden',
-            ),
-          );
-    }
   }
 
   @override
   void dispose() {
     _copyFeedbackTimer?.cancel();
-    _handoff?.dispose();
+    _troubleshootController.dispose();
     super.dispose();
   }
 
@@ -117,19 +106,7 @@ class _DeepLinkWebLandingPageState() extends State<DeepLinkWebLandingPage> {
   }
 
   void _openOrDownloadApp() {
-    final handoff = _handoff;
-    if (handoff == null || handoff.isOpening) return;
     final l10n = AppLocalizations.of(context)!;
-    final storeLink = switch (defaultTargetPlatform) {
-      TargetPlatform.android => _playStoreUrl(),
-      TargetPlatform.iOS => _appStoreUrl(),
-      _ => null,
-    };
-    if (storeLink == null) {
-      setState(() => _handoffError = l10n.invite_landing_open_error);
-      return;
-    }
-
     setState(() => _handoffError = null);
     if (widget.inviteCode != null) {
       // Start the copy during the tap. Do not delay navigation for its result.
@@ -138,22 +115,29 @@ class _DeepLinkWebLandingPageState() extends State<DeepLinkWebLandingPage> {
     final path = widget.inviteCode != null
         ? 'invite/${Uri.encodeComponent(widget.inviteCode!)}'
         : 'study/${Uri.encodeComponent(widget.studyId!)}';
+    final appLink = Uri.parse(generateAppSchemeLink(path));
+    final playStoreUrl = _playStoreUrl();
+    final packageName = androidPackageName;
+    // Chrome opens the store by itself when the app is missing.
+    final target =
+        defaultTargetPlatform == TargetPlatform.android &&
+            playStoreUrl != null &&
+            packageName != null
+        ? buildAndroidAppIntent(
+            appLink: appLink,
+            packageName: packageName,
+            storeLink: playStoreUrl,
+          )
+        : appLink;
     try {
-      handoff.open(
-        appLink: Uri.parse(generateAppSchemeLink(path)),
-        storeLink: storeLink,
-        androidPackageName: defaultTargetPlatform == TargetPlatform.android
-            ? androidPackageName
-            : null,
-        onFallbackError: () {
-          if (mounted) {
-            setState(() => _handoffError = l10n.invite_landing_open_error);
-          }
-        },
+      (widget.navigate ?? (uri) => html.window.location.assign(uri.toString()))(
+        target,
       );
     } catch (_) {
       setState(() => _handoffError = l10n.invite_landing_open_error);
     }
+    // A web page cannot see whether the app opened, so show the store link and manual steps.
+    _troubleshootController.expand();
   }
 
   Future<void> _copyInviteForHandoff() async {
@@ -723,6 +707,7 @@ class _DeepLinkWebLandingPageState() extends State<DeepLinkWebLandingPage> {
                   if (widget.inviteCode != null || storeLink != null) ...[
                     const SizedBox(height: 16),
                     ExpansionTile(
+                      controller: _troubleshootController,
                       iconColor: inviteActionColor,
                       textColor: inviteActionColor,
                       title: Text(l10n.invite_landing_troubleshoot),
