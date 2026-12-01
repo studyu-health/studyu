@@ -1,4 +1,5 @@
 import 'package:studyu_core/src/models/expressions/types/composite_expression.dart';
+import 'package:studyu_core/src/models/expressions/types/not_expression.dart';
 import 'package:studyu_core/src/models/expressions/types/value_expression.dart';
 import 'package:studyu_core/src/models/questionnaire/question.dart';
 import 'package:studyu_core/src/models/questionnaire/questions/audio_recording_question.dart';
@@ -266,6 +267,7 @@ Set<String> _extractConditionalTargets(dynamic expr) {
         .expand((e) => _extractConditionalTargets(e))
         .toSet();
   }
+  if (expr is NotExpression) return _extractConditionalTargets(expr.expression);
   if (expr is ValueExpression) {
     if (expr.target != null) return {expr.target!};
   }

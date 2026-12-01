@@ -2,6 +2,7 @@ import 'package:studyu_core/src/models/eligibility/eligibility_criterion.dart';
 import 'package:studyu_core/src/models/expressions/types/boolean_expression.dart';
 import 'package:studyu_core/src/models/expressions/types/choice_expression.dart';
 import 'package:studyu_core/src/models/expressions/types/composite_expression.dart';
+import 'package:studyu_core/src/models/expressions/types/not_expression.dart';
 import 'package:studyu_core/src/models/questionnaire/questionnaire.dart';
 import 'package:studyu_core/src/models/questionnaire/questions/boolean_question.dart';
 import 'package:studyu_core/src/models/tables/study.dart';
@@ -47,7 +48,7 @@ void main() {
     },
   );
 
-  test('BooleanExpression with no target -> eligibility.condition_always_true warning', () {
+  test('BooleanExpression with no target -> eligibility.condition_target_missing error', () {
     final criterion = EligibilityCriterion.withId();
     criterion.condition = BooleanExpression(); // no target set
 
@@ -55,9 +56,24 @@ void main() {
     s.eligibilityCriteria = [criterion];
 
     final r = validateEligibilityConsent(s, ValidationLevel.draft);
-    expect(r.valid, isTrue); // warning only, not an error
+    expect(r.valid, isFalse);
     expect(
-      r.warnings.any((w) => w.code == 'eligibility.condition_always_true'),
+      r.errors.any((e) => e.code == 'eligibility.condition_target_missing'),
+      isTrue,
+    );
+  });
+
+  test('NotExpression with a missing target -> eligibility.target_question_missing', () {
+    final criterion = EligibilityCriterion.withId();
+    criterion.condition = NotExpression()
+      ..expression = (ChoiceExpression()..target = 'deleted-q');
+
+    final s = Study('id', 'user');
+    s.eligibilityCriteria = [criterion];
+
+    final r = validateEligibilityConsent(s, ValidationLevel.draft);
+    expect(
+      r.errors.any((e) => e.code == 'eligibility.target_question_missing'),
       isTrue,
     );
   });
@@ -123,7 +139,10 @@ void main() {
     'always-true condition produces warning, not error -> result.valid is true',
     () {
       final criterion = EligibilityCriterion.withId();
-      criterion.condition = BooleanExpression();
+      criterion.condition = CompositeExpression(
+        logicType: LogicType.and,
+        expressions: [],
+      );
 
       final s = Study('id', 'user');
       s.eligibilityCriteria = [criterion];

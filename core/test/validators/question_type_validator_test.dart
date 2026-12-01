@@ -1,5 +1,6 @@
 import 'package:studyu_core/src/models/expressions/types/choice_expression.dart';
 import 'package:studyu_core/src/models/expressions/types/composite_expression.dart';
+import 'package:studyu_core/src/models/expressions/types/not_expression.dart';
 import 'package:studyu_core/src/models/questionnaire/question_conditional.dart';
 import 'package:studyu_core/src/models/questionnaire/questions/audio_recording_question.dart';
 import 'package:studyu_core/src/models/questionnaire/questions/boolean_question.dart';
@@ -301,6 +302,25 @@ void main() {
 
       final r = validateQuestion(q, _ctx, ValidationLevel.draft, {q.id});
       expect(r.valid, isFalse);
+      expect(
+        r.errors.any((e) => e.code == 'question.conditional_target_missing'),
+        isTrue,
+      );
+    });
+
+    test('conditional with a negated missing target -> question.conditional_target_missing', () {
+      final q = BooleanQuestion.withId();
+      q.prompt = 'Are you okay?';
+      final composite = CompositeExpression(
+        logicType: LogicType.and,
+        expressions: [
+          NotExpression()
+            ..expression = (ChoiceExpression()..target = 'ghost-id'),
+        ],
+      );
+      q.conditional = QuestionConditional.withCondition(composite);
+
+      final r = validateQuestion(q, _ctx, ValidationLevel.draft, {q.id});
       expect(
         r.errors.any((e) => e.code == 'question.conditional_target_missing'),
         isTrue,

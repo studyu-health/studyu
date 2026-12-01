@@ -1,16 +1,14 @@
 import 'package:studyu_core/src/models/consent/consent_item.dart';
 import 'package:studyu_core/src/models/eligibility/eligibility_criterion.dart';
-import 'package:studyu_core/src/models/expressions/types/boolean_expression.dart';
 import 'package:studyu_core/src/models/expressions/types/choice_expression.dart';
+import 'package:studyu_core/src/models/expressions/types/composite_expression.dart';
 import 'package:studyu_core/src/models/interventions/intervention.dart';
 import 'package:studyu_core/src/models/interventions/tasks/checkmark_task.dart';
 import 'package:studyu_core/src/models/questionnaire/questions/boolean_question.dart';
 import 'package:studyu_core/src/models/study_schedule/study_schedule.dart';
 import 'package:studyu_core/src/models/tables/study.dart';
 
-class StudyFixtures {
-  StudyFixtures._();
-
+class StudyFixtures._() {
   /// A minimal valid draft study.
   static Study minimal() {
     final s = Study('fixture-minimal', 'fixture-user');
@@ -132,8 +130,10 @@ class StudyFixtures {
   static Study warningAlwaysTrueEligibility() {
     final s = fullValid();
     final criterion = EligibilityCriterion.withId();
-    // Default BooleanExpression has no target -> always true
-    criterion.condition = BooleanExpression();
+    criterion.condition = CompositeExpression(
+      logicType: LogicType.and,
+      expressions: [],
+    );
     s.eligibilityCriteria = [criterion];
     return s;
   }

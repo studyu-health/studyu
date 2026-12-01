@@ -1,24 +1,22 @@
 import 'package:studyu_core/src/models/expressions/expression.dart';
-import 'package:studyu_core/src/models/expressions/types/boolean_expression.dart';
 import 'package:studyu_core/src/models/expressions/types/composite_expression.dart';
+import 'package:studyu_core/src/models/expressions/types/not_expression.dart';
 import 'package:studyu_core/src/models/expressions/types/value_expression.dart';
 import 'package:studyu_core/src/models/tables/study.dart';
 import 'package:studyu_core/src/validators/validation_result.dart';
 
-Set<String> _extractTargets(Expression expr) {
-  if (expr is ValueExpression) {
-    return {if (expr.target != null) expr.target!};
-  }
+Iterable<ValueExpression> _valueExpressions(Expression expr) sync* {
+  if (expr is ValueExpression) yield expr;
   if (expr is CompositeExpression) {
-    return expr.expressions.expand(_extractTargets).toSet();
+    for (final e in expr.expressions) {
+      yield* _valueExpressions(e);
+    }
   }
-  return {};
+  if (expr is NotExpression) yield* _valueExpressions(expr.expression);
 }
 
 /// Returns true if the expression will always evaluate to true regardless of input.
 bool _isAlwaysTrue(Expression expr) {
-  // Fact 27 — a plain BooleanExpression with no target is always true
-  if (expr is BooleanExpression && expr.target == null) return true;
   // Fact 28 — a CompositeExpression with empty expressions list is always true
   if (expr is CompositeExpression && expr.expressions.isEmpty) return true;
   return false;
@@ -35,8 +33,24 @@ ValidationResult validateEligibilityConsent(
   for (var i = 0; i < study.eligibilityCriteria.length; i++) {
     final criterion = study.eligibilityCriteria[i];
 
-    // Existing target-missing check
-    final targets = _extractTargets(criterion.condition);
+    final valueExpressions = _valueExpressions(criterion.condition).toList();
+    // ValueExpression.evaluate dereferences target, so a missing target crashes the app.
+    if (valueExpressions.any((e) => e.target == null)) {
+      errors.add(
+        ValidationError(
+          code: 'eligibility.condition_target_missing',
+          path: r'$.eligibility_criteria' + '[$i].condition.target',
+          message:
+              'Eligibility criterion at index $i has a condition without a target question',
+          fixHint: 'Set the target to a screener question id, or remove this criterion',
+        ),
+      );
+    }
+
+    final targets = {
+      for (final e in valueExpressions)
+        if (e.target != null) e.target!,
+    };
     for (final target in targets) {
       if (!screenerIds.contains(target)) {
         errors.add(
