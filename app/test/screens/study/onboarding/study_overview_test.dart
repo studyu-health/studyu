@@ -75,103 +75,114 @@ void main() {
     expect(termsArguments, isNotNull);
   });
 
-  testWidgets('eligibility back returns to terms before study overview', (
-    tester,
-  ) async {
-    final study = Study('study-1', 'owner-1')
-      ..title = 'Study'
-      ..questionnaire.questions = [BooleanQuestion.withId()]
-      ..eligibilityCriteria = [EligibilityCriterion.withId()];
-    final state = AppState()..selectedStudy = study;
-    late TermsScreenArguments termsArguments;
-    final router = GoRouter(
-      initialLocation: '/${RouteNames.studyOverview}',
-      routes: [
-        GoRoute(
-          path: '/${RouteNames.studyOverview}',
-          builder: (_, _) => const StudyOverviewScreen(),
-        ),
-        GoRoute(
-          path: '/${RouteNames.terms}',
-          builder: (context, routeState) {
-            termsArguments = routeState.extra! as TermsScreenArguments;
-            return Scaffold(
+  for (final hasCriteria in [true, false]) {
+    testWidgets('screening back returns to terms (criteria: $hasCriteria)', (
+      tester,
+    ) async {
+      final study = Study('study-1', 'owner-1')
+        ..title = 'Study'
+        ..questionnaire.questions = hasCriteria
+            ? [BooleanQuestion.withId()]
+            : [
+                ImageCapturingQuestion.withId(),
+                AudioRecordingQuestion.withId(60),
+              ]
+        ..eligibilityCriteria = hasCriteria
+            ? [EligibilityCriterion.withId()]
+            : [];
+      final state = AppState()..selectedStudy = study;
+      late TermsScreenArguments termsArguments;
+      final router = GoRouter(
+        initialLocation: '/${RouteNames.studyOverview}',
+        routes: [
+          GoRoute(
+            path: '/${RouteNames.studyOverview}',
+            builder: (_, _) => const StudyOverviewScreen(),
+          ),
+          GoRoute(
+            path: '/${RouteNames.terms}',
+            builder: (context, routeState) {
+              termsArguments = routeState.extra! as TermsScreenArguments;
+              return Scaffold(
+                body: Column(
+                  children: [
+                    const Text('Terms', key: ValueKey('terms_test_screen')),
+                    TextButton(
+                      key: const ValueKey('accept_terms_test'),
+                      onPressed: () => termsArguments.onAccepted(context),
+                      child: const Text('Accept terms'),
+                    ),
+                    TextButton(
+                      key: const ValueKey('back_from_terms_test'),
+                      onPressed: context.pop,
+                      child: const Text('Back from terms'),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+          GoRoute(
+            path: '/${RouteNames.eligibilityCheck}',
+            builder: (context, _) => Scaffold(
               body: Column(
                 children: [
-                  const Text('Terms', key: ValueKey('terms_test_screen')),
-                  TextButton(
-                    key: const ValueKey('accept_terms_test'),
-                    onPressed: () => termsArguments.onAccepted(context),
-                    child: const Text('Accept terms'),
+                  const Text(
+                    'Eligibility',
+                    key: ValueKey('eligibility_test_screen'),
                   ),
                   TextButton(
-                    key: const ValueKey('back_from_terms_test'),
+                    key: const ValueKey('back_from_eligibility_test'),
                     onPressed: context.pop,
-                    child: const Text('Back from terms'),
+                    child: const Text('Back from eligibility'),
                   ),
                 ],
               ),
-            );
-          },
-        ),
-        GoRoute(
-          path: '/${RouteNames.eligibilityCheck}',
-          builder: (context, _) => Scaffold(
-            body: Column(
-              children: [
-                const Text(
-                  'Eligibility',
-                  key: ValueKey('eligibility_test_screen'),
-                ),
-                TextButton(
-                  key: const ValueKey('back_from_eligibility_test'),
-                  onPressed: context.pop,
-                  child: const Text('Back from eligibility'),
-                ),
-              ],
             ),
           ),
+        ],
+      );
+      addTearDown(router.dispose);
+
+      await tester.pumpWidget(
+        ChangeNotifierProvider.value(
+          value: state,
+          child: MaterialApp.router(
+            routerConfig: router,
+            locale: const Locale('en'),
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+          ),
         ),
-      ],
-    );
-    addTearDown(router.dispose);
+      );
+      await tester.pumpAndSettle();
 
-    await tester.pumpWidget(
-      ChangeNotifierProvider.value(
-        value: state,
-        child: MaterialApp.router(
-          routerConfig: router,
-          locale: const Locale('en'),
-          supportedLocales: AppLocalizations.supportedLocales,
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('study_overview_continue')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('accept_terms_test')));
+      await tester.pumpAndSettle();
 
-    await tester.tap(find.byKey(const ValueKey('study_overview_continue')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('accept_terms_test')));
-    await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('eligibility_test_screen')),
+        findsOneWidget,
+      );
 
-    expect(
-      find.byKey(const ValueKey('eligibility_test_screen')),
-      findsOneWidget,
-    );
+      await tester.tap(
+        find.byKey(const ValueKey('back_from_eligibility_test')),
+      );
+      await tester.pumpAndSettle();
 
-    await tester.tap(find.byKey(const ValueKey('back_from_eligibility_test')));
-    await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('terms_test_screen')), findsOneWidget);
 
-    expect(find.byKey(const ValueKey('terms_test_screen')), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('back_from_terms_test')));
+      await tester.pumpAndSettle();
 
-    await tester.tap(find.byKey(const ValueKey('back_from_terms_test')));
-    await tester.pumpAndSettle();
-
-    expect(
-      find.byKey(const ValueKey('study_overview_continue')),
-      findsOneWidget,
-    );
-  });
+      expect(
+        find.byKey(const ValueKey('study_overview_continue')),
+        findsOneWidget,
+      );
+    });
+  }
 
   testWidgets('regular bottom back clears selection and opens study list', (
     tester,

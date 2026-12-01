@@ -326,7 +326,7 @@ class ImageQuestionFormData({
   };
 
   @override
-  List<String> get responseOptions => kResponseOptions.keys.toList();
+  List<String> get responseOptions => [];
 
   factory fromDomainModel(
     ImageCapturingQuestion question,
@@ -392,7 +392,7 @@ class AudioQuestionFormData({
   };
 
   @override
-  List<String> get responseOptions => kResponseOptions.keys.toList();
+  List<String> get responseOptions => [];
 
   factory fromDomainModel(
     AudioRecordingQuestion question,

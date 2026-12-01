@@ -1510,6 +1510,12 @@ abstract class AppLocalizations {
   /// **'The maximum recording duration is {count} seconds'**
   String audio_recording_max_duration_rangevalid_max(num count);
 
+  /// No description provided for @media_question_logic_not_supported.
+  ///
+  /// In en, this message translates to:
+  /// **'Image and audio questions collect responses without eligibility rules.'**
+  String get media_question_logic_not_supported;
+
   /// No description provided for @free_text_question_logic_not_supported.
   ///
   /// In en, this message translates to:

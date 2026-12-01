@@ -820,6 +820,10 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String get media_question_logic_not_supported =>
+      'Bild- und Audiofragen erfassen Antworten ohne Regeln zur Teilnahmeberechtigung.';
+
+  @override
   String get free_text_question_logic_not_supported =>
       'Logik ist für Freitext-Fragen noch nicht verfügbar';
 
