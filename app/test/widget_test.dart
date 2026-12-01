@@ -267,18 +267,20 @@ void main() {
 
     // A paste that arrives after the dialog closed must be ignored.
     await nativePaste('https://app.studyu.health/invite/late');
+    ByteData? lateReply;
     await messenger.handlePlatformMessage(
       '${invitePasteControlViewType}_$firstViewId',
       const StandardMethodCodec().encodeMethodCall(
         const MethodCall('paste', 'https://app.studyu.health/invite/late'),
       ),
-      (_) {},
+      (reply) => lateReply = reply,
     );
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
+    expect(lateReply, isNull, reason: 'the handler is removed on dispose');
   }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
-  for (final code in ['study.2026', 'Studie /2026+#%2F']) {
+  for (final code in ['study.2026', 'study:2026', 'Studie /2026+#%2F']) {
     for (final useLink in [false, true]) {
       testWidgets('invite dialog accepts $code with useLink=$useLink', (
         tester,

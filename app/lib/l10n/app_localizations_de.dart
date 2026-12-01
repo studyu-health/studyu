@@ -1769,20 +1769,20 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get invite_landing_copy_error =>
-      'Der Einladungslink konnte nicht kopiert werden. Sie können die App trotzdem installieren und den folgenden Code eingeben.';
+      'Der Einladungslink konnte nicht kopiert werden. Du kannst die App trotzdem installieren und den folgenden Code eingeben.';
 
   @override
   String get invite_landing_open_error =>
-      'Die App oder der Store konnte nicht geöffnet werden. Bitte versuchen Sie es erneut.';
+      'Die App oder der Store konnte nicht geöffnet werden. Bitte versuche es erneut.';
 
   @override
   String get invite_paste => 'Einfügen';
 
   @override
   String get invite_paste_invalid =>
-      'Kopieren Sie einen StudyU-Einladungslink oder Einladungscode und versuchen Sie es erneut.';
+      'Kopiere einen StudyU-Einladungslink oder Einladungscode und versuche es erneut.';
 
   @override
   String get invite_paste_error =>
-      'Die Zwischenablage konnte nicht gelesen werden. Erlauben Sie das Einfügen oder geben Sie Ihren Einladungscode manuell ein.';
+      'Die Zwischenablage konnte nicht gelesen werden. Erlaube das Einfügen oder gib deinen Einladungscode manuell ein.';
 }

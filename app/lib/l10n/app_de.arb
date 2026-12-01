@@ -637,9 +637,9 @@
   "invite_landing_paste_after_install": "Diese Schaltfläche kopiert deinen Einladungslink. Öffne nach der Installation die App und schließe die Einführung ab. Tippe auf „Mit einem Einladungscode beitreten“, füge den Link ein und fahre fort.",
   "invite_landing_troubleshoot": "Link funktioniert nicht?",
   "invite_landing_manual_steps": "Öffne StudyU Health. Tippe auf „Mit einem Einladungscode beitreten“ und gib diesen Code ein:",
-  "invite_landing_copy_error": "Der Einladungslink konnte nicht kopiert werden. Sie können die App trotzdem installieren und den folgenden Code eingeben.",
-  "invite_landing_open_error": "Die App oder der Store konnte nicht geöffnet werden. Bitte versuchen Sie es erneut.",
+  "invite_landing_copy_error": "Der Einladungslink konnte nicht kopiert werden. Du kannst die App trotzdem installieren und den folgenden Code eingeben.",
+  "invite_landing_open_error": "Die App oder der Store konnte nicht geöffnet werden. Bitte versuche es erneut.",
   "invite_paste": "Einfügen",
-  "invite_paste_invalid": "Kopieren Sie einen StudyU-Einladungslink oder Einladungscode und versuchen Sie es erneut.",
-  "invite_paste_error": "Die Zwischenablage konnte nicht gelesen werden. Erlauben Sie das Einfügen oder geben Sie Ihren Einladungscode manuell ein."
+  "invite_paste_invalid": "Kopiere einen StudyU-Einladungslink oder Einladungscode und versuche es erneut.",
+  "invite_paste_error": "Die Zwischenablage konnte nicht gelesen werden. Erlaube das Einfügen oder gib deinen Einladungscode manuell ein."
 }

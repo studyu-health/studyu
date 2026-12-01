@@ -5,12 +5,13 @@ String? inviteCodeFromPaste(String value) {
   final input = value.trim();
   if (input.isEmpty) return null;
   final uri = Uri.tryParse(input);
-  if (uri == null) return null;
-  if (!uri.hasScheme && !uri.hasAuthority) return input;
-  if (!uri.hasScheme || uri.userInfo.isNotEmpty) return null;
+  if (uri == null) return input;
+  if (uri.userInfo.isNotEmpty) return null;
   final code = inviteCodeFromScan(input);
-  if (code == input || code == null || code.trim().isEmpty) return null;
-  return code;
+  if (code != input) return code == null || code.trim().isEmpty ? null : code;
+  // Designer codes may contain ':', so only reject text that is clearly a link.
+  const linkSchemes = {'http', 'https', 'studyu-app', 'javascript'};
+  return uri.hasAuthority || linkSchemes.contains(uri.scheme) ? null : input;
 }
 
 /// Extracts an invite code from a supported URL or returns a raw code.

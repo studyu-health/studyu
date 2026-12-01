@@ -20,6 +20,7 @@ void main() {
     test('accepts custom codes without a character allowlist', () {
       for (final code in [
         'study.2026',
+        'study:2026',
         'study+2026',
         'study/2026#part%25',
         'AbC?xyz=123',

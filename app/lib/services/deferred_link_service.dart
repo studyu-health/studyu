@@ -107,13 +107,11 @@ class DeferredLinkService() {
       if (defaultTargetPlatform == TargetPlatform.android) {
         final info = await StackDeferredLink.getInstallReferrerAndroid();
         final referrer = info.installReferrer; // capture to local for promotion
-        await SecureStorage.write(
-          'debug_install_referrer',
-          'Raw: $referrer\nParams: ${info.asQueryParameters}',
-        );
+        // No decoded params here: one malformed value would throw and drop the invite.
+        await SecureStorage.write('debug_install_referrer', 'Raw: $referrer');
         deferredLink = parseAndroidDeferredLink(
-          inviteCode: info.getParam('invite'),
-          studyId: info.getParam('study'),
+          inviteCode: null,
+          studyId: null,
           referrer: referrer,
         );
       } else if (defaultTargetPlatform == TargetPlatform.iOS) {
