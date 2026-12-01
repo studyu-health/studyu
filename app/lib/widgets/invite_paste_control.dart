@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:studyu_app/theme.dart';
 
 const invitePasteControlViewType = 'studyu/invite_paste_control';
 
@@ -22,7 +21,7 @@ class const InvitePasteControl({
           // Low emphasis like the TextButton on Android and web: Continue stays the main action.
           'backgroundColor': Theme.of(context).colorScheme.surfaceContainerHigh
               .toARGB32(),
-          'foregroundColor': inviteActionColor.toARGB32(),
+          'foregroundColor': Theme.of(context).colorScheme.primary.toARGB32(),
         },
         creationParamsCodec: const StandardMessageCodec(),
         onPlatformViewCreated: (id) =>

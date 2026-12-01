@@ -386,21 +386,21 @@ class _InviteCodeDialogState() extends State<InviteCodeDialog> {
         // Above 2x the keyboard hides the field; 2x still meets WCAG text resize.
         child: MediaQuery.withClampedTextScaling(
           maxScaleFactor: 2,
-          child: AlertDialog(
-            scrollable: true,
-            title: Text(l10n.private_study_invite_code),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(l10n.private_study_invite_code_description),
-                const SizedBox(height: 16),
-                Theme(
-                  data: Theme.of(context).copyWith(
-                    colorScheme: Theme.of(context).colorScheme
-                        .copyWith(primary: inviteActionColor),
-                  ),
-                  child: TextFormField(
+          child: Theme(
+            data: Theme.of(context).copyWith(
+              colorScheme: Theme.of(context).colorScheme
+                  .copyWith(primary: inviteActionColor),
+            ),
+            child: AlertDialog(
+              scrollable: true,
+              title: Text(l10n.private_study_invite_code),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(l10n.private_study_invite_code_description),
+                  const SizedBox(height: 16),
+                  TextFormField(
                     key: const ValueKey('invite_code_input'),
                     controller: _controller,
                     autofocus: true,
@@ -423,41 +423,36 @@ class _InviteCodeDialogState() extends State<InviteCodeDialog> {
                       ),
                     ),
                   ),
-                ),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  // iOS refuses a direct clipboard read, so it gets the system paste button.
-                  child: !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS
-                      ? Padding(
-                          padding: const EdgeInsets.only(top: 8),
-                          child: InvitePasteControl(
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    // iOS refuses a direct clipboard read, so it gets the system paste button.
+                    child:
+                        !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS
+                        ? Padding(
+                            padding: const EdgeInsets.only(top: 8),
+                            child: InvitePasteControl(
+                              key: const ValueKey('invite_code_paste'),
+                              label: l10n.invite_paste,
+                              onPaste: _applyPastedInvite,
+                            ),
+                          )
+                        : TextButton.icon(
                             key: const ValueKey('invite_code_paste'),
-                            label: l10n.invite_paste,
-                            onPaste: _applyPastedInvite,
+                            onPressed: _pastingInvite ? null : _pasteInvite,
+                            icon: const Icon(Icons.content_paste),
+                            label: Text(l10n.invite_paste),
                           ),
-                        )
-                      : TextButton.icon(
-                          style: TextButton.styleFrom(
-                            foregroundColor: inviteActionColor,
-                          ),
-                          key: const ValueKey('invite_code_paste'),
-                          onPressed: _pastingInvite ? null : _pasteInvite,
-                          icon: const Icon(Icons.content_paste),
-                          label: Text(l10n.invite_paste),
-                        ),
+                  ),
+                ],
+              ),
+              actions: [
+                FilledButton(
+                  key: const ValueKey('invite_code_continue'),
+                  onPressed: _submitInviteCode,
+                  child: Text(l10n.continue_label),
                 ),
               ],
             ),
-            actions: [
-              FilledButton(
-                style: FilledButton.styleFrom(
-                  backgroundColor: inviteActionColor,
-                ),
-                key: const ValueKey('invite_code_continue'),
-                onPressed: _submitInviteCode,
-                child: Text(l10n.continue_label),
-              ),
-            ],
           ),
         ),
       ),

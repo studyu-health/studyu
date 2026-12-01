@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:pretty_qr_code/pretty_qr_code.dart';
 import 'package:studyu_app/l10n/app_localizations.dart';
-import 'package:studyu_app/services/mobile_app_handoff.dart';
+import 'package:studyu_app/services/invite_store_links.dart';
 import 'package:studyu_app/theme.dart';
 import 'package:studyu_core/core.dart';
 import 'package:studyu_flutter_common/studyu_flutter_common.dart';
@@ -659,7 +659,10 @@ class _DeepLinkWebLandingPageState() extends State<DeepLinkWebLandingPage> {
     }
 
     final l10n = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
+    final baseTheme = Theme.of(context);
+    final theme = baseTheme.copyWith(
+      colorScheme: baseTheme.colorScheme.copyWith(primary: inviteActionColor),
+    );
     final storeLink = switch (defaultTargetPlatform) {
       TargetPlatform.android => _playStoreUrl(),
       TargetPlatform.iOS => _appStoreUrl(),
@@ -668,122 +671,120 @@ class _DeepLinkWebLandingPageState() extends State<DeepLinkWebLandingPage> {
     final storeLabel = defaultTargetPlatform == TargetPlatform.android
         ? l10n.invite_landing_google_play
         : l10n.invite_landing_app_store;
-    return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 440),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    widget.inviteCode != null
-                        ? l10n.you_have_been_invited
-                        : l10n.invite_landing_instruction_title,
-                    style: theme.textTheme.headlineSmall,
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 24),
-                  FilledButton.icon(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: inviteActionColor,
-                      minimumSize: const Size(0, 48),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 24,
-                        vertical: 12,
-                      ),
-                    ),
-                    key: const ValueKey('invite-open-or-download'),
-                    onPressed: _openOrDownloadApp,
-                    icon: const Icon(Icons.open_in_new),
-                    label: Text(
-                      l10n.invite_landing_open_or_download,
+    return Theme(
+      data: theme,
+      child: Scaffold(
+        body: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 440),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      widget.inviteCode != null
+                          ? l10n.you_have_been_invited
+                          : l10n.invite_landing_instruction_title,
+                      style: theme.textTheme.headlineSmall,
                       textAlign: TextAlign.center,
                     ),
-                  ),
-                  if (widget.inviteCode != null) ...[
-                    const SizedBox(height: 16),
-                    Text(
-                      l10n.invite_landing_paste_after_install,
-                      textAlign: TextAlign.center,
-                    ),
-                  ],
-                  if (_handoffError != null) ...[
-                    const SizedBox(height: 16),
-                    Text(
-                      _handoffError!,
-                      style: TextStyle(color: theme.colorScheme.error),
-                    ),
-                  ],
-                  if (widget.inviteCode != null || storeLink != null) ...[
-                    const SizedBox(height: 16),
-                    // Highlighted after a tap, so it is what the person sees after
-                    // dismissing the browser alert or returning from the store.
-                    ExpansionTile(
-                      key: _troubleshootKey,
-                      controller: _troubleshootController,
-                      backgroundColor: _handoffAttempted
-                          ? Colors.blue.shade50
-                          : null,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      iconColor: inviteActionColor,
-                      textColor: inviteActionColor,
-                      title: Text(l10n.invite_landing_troubleshoot),
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.all(16),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              if (storeLink != null)
-                                Link(
-                                  key: const ValueKey('invite-store-link'),
-                                  uri: storeLink,
-                                  target: LinkTarget.self,
-                                  builder: (context, followLink) =>
-                                      _handoffAttempted
-                                      ? FilledButton.tonalIcon(
-                                          style: FilledButton.styleFrom(
-                                            backgroundColor:
-                                                Colors.blue.shade100,
-                                            foregroundColor:
-                                                Colors.blue.shade900,
-                                          ),
-                                          onPressed: followLink,
-                                          icon: const Icon(Icons.download),
-                                          label: Text(storeLabel),
-                                        )
-                                      : TextButton.icon(
-                                          style: TextButton.styleFrom(
-                                            foregroundColor: inviteActionColor,
-                                          ),
-                                          onPressed: followLink,
-                                          icon: const Icon(Icons.download),
-                                          label: Text(storeLabel),
-                                        ),
-                                ),
-                              if (widget.inviteCode != null) ...[
-                                const SizedBox(height: 12),
-                                Text(l10n.invite_landing_manual_steps),
-                                const SizedBox(height: 12),
-                                SelectableText(
-                                  widget.inviteCode!,
-                                  key: const ValueKey('invite-manual-code'),
-                                  style: theme.textTheme.titleLarge,
-                                ),
-                              ],
-                            ],
-                          ),
+                    const SizedBox(height: 24),
+                    FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(0, 48),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 24,
+                          vertical: 12,
                         ),
-                      ],
+                      ),
+                      key: const ValueKey('invite-open-or-download'),
+                      onPressed: _openOrDownloadApp,
+                      icon: const Icon(Icons.open_in_new),
+                      label: Text(
+                        l10n.invite_landing_open_or_download,
+                        textAlign: TextAlign.center,
+                      ),
                     ),
+                    if (widget.inviteCode != null) ...[
+                      const SizedBox(height: 16),
+                      Text(
+                        l10n.invite_landing_paste_after_install,
+                        textAlign: TextAlign.center,
+                      ),
+                    ],
+                    if (_handoffError != null) ...[
+                      const SizedBox(height: 16),
+                      Text(
+                        _handoffError!,
+                        style: TextStyle(color: theme.colorScheme.error),
+                      ),
+                    ],
+                    if (widget.inviteCode != null || storeLink != null) ...[
+                      const SizedBox(height: 16),
+                      // Highlighted after a tap, so it is what the person sees after
+                      // dismissing the browser alert or returning from the store.
+                      ExpansionTile(
+                        key: _troubleshootKey,
+                        controller: _troubleshootController,
+                        backgroundColor: _handoffAttempted
+                            ? Colors.blue.shade50
+                            : null,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        textColor: theme.colorScheme.primary,
+                        title: Text(l10n.invite_landing_troubleshoot),
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.all(16),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                if (storeLink != null)
+                                  Link(
+                                    key: const ValueKey('invite-store-link'),
+                                    uri: storeLink,
+                                    target: LinkTarget.self,
+                                    builder: (context, followLink) =>
+                                        _handoffAttempted
+                                        ? FilledButton.tonalIcon(
+                                            style: FilledButton.styleFrom(
+                                              backgroundColor:
+                                                  Colors.blue.shade100,
+                                              foregroundColor:
+                                                  Colors.blue.shade900,
+                                            ),
+                                            onPressed: followLink,
+                                            icon: const Icon(Icons.download),
+                                            label: Text(storeLabel),
+                                          )
+                                        : TextButton.icon(
+                                            onPressed: followLink,
+                                            icon: const Icon(Icons.download),
+                                            label: Text(storeLabel),
+                                          ),
+                                  ),
+                                if (widget.inviteCode != null) ...[
+                                  const SizedBox(height: 12),
+                                  Text(l10n.invite_landing_manual_steps),
+                                  const SizedBox(height: 12),
+                                  SelectableText(
+                                    widget.inviteCode!,
+                                    key: const ValueKey('invite-manual-code'),
+                                    style: theme.textTheme.titleLarge,
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ],
-                ],
+                ),
               ),
             ),
           ),

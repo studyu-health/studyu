@@ -335,14 +335,17 @@ void main() {
 
   testWidgets('invite dialog action text meets 4.5:1 contrast', (tester) async {
     await openInviteDialog(tester, lookupInvite: (_) async => (null, null));
-    final continueButton = tester.widget<FilledButton>(
-      find.byKey(const ValueKey('invite_code_continue')),
+    Material materialOf(String key) => tester.widget<Material>(
+      find
+          .descendant(
+            of: find.byKey(ValueKey(key)),
+            matching: find.byType(Material),
+          )
+          .first,
     );
-    final background = continueButton.style!.backgroundColor!.resolve({})!;
-    final paste = tester.widget<TextButton>(
-      find.byKey(const ValueKey('invite_code_paste')),
-    );
-    final pasteText = paste.style!.foregroundColor!.resolve({})!;
+
+    final background = materialOf('invite_code_continue').color!;
+    final pasteText = materialOf('invite_code_paste').textStyle!.color!;
     double contrast(Color a, Color b) {
       final l1 = a.computeLuminance();
       final l2 = b.computeLuminance();

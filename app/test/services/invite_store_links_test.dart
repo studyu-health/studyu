@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:studyu_app/services/deferred_link_service.dart';
-import 'package:studyu_app/services/mobile_app_handoff.dart';
+import 'package:studyu_app/services/invite_store_links.dart';
 
 void main() {
   final appLink = Uri.parse('studyu-app://invite/AbC-123');
