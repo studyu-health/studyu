@@ -187,6 +187,38 @@ void main() {
     });
   }
 
+  testWidgets('a tap highlights the fallback section and its store button', (
+    tester,
+  ) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: DeepLinkWebLandingPage(inviteCode: 'smoke2026', navigate: (_) {}),
+      ),
+    );
+    expect(
+      tester.widget<ExpansionTile>(find.byType(ExpansionTile)).backgroundColor,
+      isNull,
+    );
+
+    await tester.tap(find.byKey(const ValueKey('invite-open-or-download')));
+    await tester.pumpAndSettle();
+
+    final tile = tester.widget<ExpansionTile>(find.byType(ExpansionTile));
+    expect(tile.backgroundColor, Colors.blue.shade50);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('invite-store-link')),
+        matching: find.byType(FilledButton),
+      ),
+      findsOneWidget,
+    );
+    debugDefaultTargetPlatformOverride = null;
+  });
+
   testWidgets('mobile invite action stays tappable at 320px and large text', (
     tester,
   ) async {

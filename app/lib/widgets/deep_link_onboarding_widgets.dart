@@ -43,6 +43,8 @@ class _DeepLinkWebLandingPageState() extends State<DeepLinkWebLandingPage> {
   Future<(StudyInvite?, Study?)>? _inviteFuture;
   Timer? _copyFeedbackTimer;
   final _troubleshootController = ExpansibleController();
+  final _troubleshootKey = GlobalKey();
+  bool _handoffAttempted = false;
   bool _inviteCodeCopied = false;
   String? _handoffError;
 
@@ -107,7 +109,10 @@ class _DeepLinkWebLandingPageState() extends State<DeepLinkWebLandingPage> {
 
   void _openOrDownloadApp() {
     final l10n = AppLocalizations.of(context)!;
-    setState(() => _handoffError = null);
+    setState(() {
+      _handoffError = null;
+      _handoffAttempted = true;
+    });
     if (widget.inviteCode != null) {
       // Start the copy during the tap. Do not delay navigation for its result.
       unawaited(_copyInviteForHandoff());
@@ -138,6 +143,12 @@ class _DeepLinkWebLandingPageState() extends State<DeepLinkWebLandingPage> {
     }
     // A web page cannot see whether the app opened, so show the store link and manual steps.
     _troubleshootController.expand();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final tile = _troubleshootKey.currentContext;
+      if (tile != null && tile.mounted) {
+        Scrollable.ensureVisible(tile, alignment: 0.5);
+      }
+    });
   }
 
   Future<void> _copyInviteForHandoff() async {
@@ -654,6 +665,9 @@ class _DeepLinkWebLandingPageState() extends State<DeepLinkWebLandingPage> {
       TargetPlatform.iOS => _appStoreUrl(),
       _ => null,
     };
+    final storeLabel = defaultTargetPlatform == TargetPlatform.android
+        ? l10n.invite_landing_google_play
+        : l10n.invite_landing_app_store;
     return Scaffold(
       body: SafeArea(
         child: Center(
@@ -706,8 +720,17 @@ class _DeepLinkWebLandingPageState() extends State<DeepLinkWebLandingPage> {
                   ],
                   if (widget.inviteCode != null || storeLink != null) ...[
                     const SizedBox(height: 16),
+                    // Highlighted after a tap, so it is what the person sees after
+                    // dismissing the browser alert or returning from the store.
                     ExpansionTile(
+                      key: _troubleshootKey,
                       controller: _troubleshootController,
+                      backgroundColor: _handoffAttempted
+                          ? Colors.blue.shade50
+                          : null,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
                       iconColor: inviteActionColor,
                       textColor: inviteActionColor,
                       title: Text(l10n.invite_landing_troubleshoot),
@@ -723,19 +746,26 @@ class _DeepLinkWebLandingPageState() extends State<DeepLinkWebLandingPage> {
                                   uri: storeLink,
                                   target: LinkTarget.self,
                                   builder: (context, followLink) =>
-                                      TextButton.icon(
-                                        style: TextButton.styleFrom(
-                                          foregroundColor: inviteActionColor,
+                                      _handoffAttempted
+                                      ? FilledButton.tonalIcon(
+                                          style: FilledButton.styleFrom(
+                                            backgroundColor:
+                                                Colors.blue.shade100,
+                                            foregroundColor:
+                                                Colors.blue.shade900,
+                                          ),
+                                          onPressed: followLink,
+                                          icon: const Icon(Icons.download),
+                                          label: Text(storeLabel),
+                                        )
+                                      : TextButton.icon(
+                                          style: TextButton.styleFrom(
+                                            foregroundColor: inviteActionColor,
+                                          ),
+                                          onPressed: followLink,
+                                          icon: const Icon(Icons.download),
+                                          label: Text(storeLabel),
                                         ),
-                                        onPressed: followLink,
-                                        icon: const Icon(Icons.download),
-                                        label: Text(
-                                          defaultTargetPlatform ==
-                                                  TargetPlatform.android
-                                              ? l10n.invite_landing_google_play
-                                              : l10n.invite_landing_app_store,
-                                        ),
-                                      ),
                                 ),
                               if (widget.inviteCode != null) ...[
                                 const SizedBox(height: 12),
