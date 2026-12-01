@@ -13,6 +13,27 @@ Map<String, dynamic> validateJson(
   String? section,
   bool schemaOnly = false,
 }) {
+  final validationLevel = switch (level) {
+    'draft' => ValidationLevel.draft,
+    'publish' => ValidationLevel.publish,
+    _ => null,
+  };
+  if (validationLevel == null) {
+    return _errorResult(
+      code: 'INVALID_ARGUMENT',
+      message: 'Unknown level "$level".',
+      fixHint: 'Use "draft" or "publish".',
+    );
+  }
+  final validateSection = section == null ? null : _sections[section];
+  if (section != null && validateSection == null) {
+    return _errorResult(
+      code: 'INVALID_ARGUMENT',
+      message: 'Unknown section "$section".',
+      fixHint: 'Use one of: ${_sections.keys.join(', ')}.',
+    );
+  }
+
   final data = _decodeObject(json);
   if (data case {'result': final Map<String, dynamic> result}) return result;
 
@@ -31,30 +52,21 @@ Map<String, dynamic> validateJson(
     );
   }
 
-  final validationLevel = switch (level) {
-    'draft' => ValidationLevel.draft,
-    'publish' => ValidationLevel.publish,
-    _ => throw ArgumentError.value(level, 'level', 'must be draft or publish'),
-  };
-
-  final result = switch (section) {
-    null => validateStudy(study, validationLevel),
-    'study_info' => validateStudyInfo(study, validationLevel),
-    'interventions' => validateInterventions(study, validationLevel),
-    'questionnaire' => validateQuestionnaire(
-      study.questionnaire,
-      r'$.questionnaire',
-      validationLevel,
-    ),
-    'schedule' => validateSchedule(study, validationLevel),
-    'consent' => validateConsent(study, validationLevel),
-    'observations' => validateObservations(study, validationLevel),
-    'report' => validateReport(study, validationLevel),
-    'eligibility' => validateEligibilityConsent(study, validationLevel),
-    _ => throw ArgumentError.value(section, 'section', 'unknown section'),
-  };
-  return result.toJson();
+  return (validateSection ?? validateStudy)(study, validationLevel).toJson();
 }
+
+final Map<String, ValidationResult Function(Study, ValidationLevel)> _sections =
+    {
+      'study_info': validateStudyInfo,
+      'interventions': validateInterventions,
+      'questionnaire': (study, level) =>
+          validateQuestionnaire(study.questionnaire, r'$.questionnaire', level),
+      'schedule': validateSchedule,
+      'consent': validateConsent,
+      'observations': validateObservations,
+      'report': validateReport,
+      'eligibility': validateEligibilityConsent,
+    };
 
 /// Returns the standalone validator's authored JSON Schema.
 String loadStudySchemaText() => studySchemaText();

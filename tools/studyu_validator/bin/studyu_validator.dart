@@ -74,7 +74,14 @@ void main(List<String> args) {
     case 'validate':
       _runValidate(command);
     case 'normalize':
-      stdout.writeln(normalizeJson(_readInput(command)));
+      final input = _readInput(command);
+      if (input == null) return;
+      try {
+        stdout.writeln(normalizeJson(input));
+      } on Object catch (error) {
+        stderr.writeln('Error: $error');
+        exitCode = 1;
+      }
     case 'schema':
       stdout.writeln(loadStudySchemaText());
   }
@@ -89,8 +96,10 @@ void _runValidate(ArgResults command) {
     return;
   }
 
+  final input = _readInput(command);
+  if (input == null) return;
   final result = validateJson(
-    _readInput(command),
+    input,
     level: command['level'] as String,
     section: section,
     schemaOnly: schemaOnly,
@@ -106,7 +115,7 @@ void _printUsage(ArgParser parser) {
   stdout.writeln(parser.usage);
 }
 
-String _readInput(ArgResults command) {
+String? _readInput(ArgResults command) {
   if (command['stdin'] as bool) {
     final lines = <String>[];
     String? line;
@@ -115,10 +124,16 @@ String _readInput(ArgResults command) {
     }
     return lines.join('\n');
   }
-  if (command.rest.isNotEmpty) {
-    return File(command.rest.first).readAsStringSync();
+  if (command.rest.isEmpty) {
+    stderr.writeln('Error: Provide a file path or --stdin');
+    exitCode = 1;
+    return null;
   }
-  stderr.writeln('Provide a file path or --stdin');
-  exitCode = 1;
-  return '';
+  try {
+    return File(command.rest.first).readAsStringSync();
+  } on FileSystemException catch (error) {
+    stderr.writeln('Error: ${error.message}: ${error.path}');
+    exitCode = 1;
+    return null;
+  }
 }

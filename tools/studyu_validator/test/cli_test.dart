@@ -231,4 +231,31 @@ void main() {
     expect(result.stderr.toString(), contains('--schema-only'));
     expect(result.stderr.toString(), isNot(contains('Provide a file path')));
   });
+
+  test('validate reports a missing file without a stack trace', () async {
+    final result = await _runCli(['validate', '/nonexistent/study.json']);
+
+    expect(result.exitCode, 1);
+    expect(result.stderr.toString(), startsWith('Error:'));
+    expect(result.stderr.toString(), isNot(contains('Unhandled exception')));
+  });
+
+  test('normalize without input reports an error', () async {
+    final result = await _runCli(['normalize']);
+
+    expect(result.exitCode, 1);
+    expect(result.stderr.toString(), contains('Provide a file path'));
+    expect(result.stderr.toString(), isNot(contains('Unhandled exception')));
+  });
+
+  test('normalize reports invalid JSON without a stack trace', () async {
+    final tmp = await File('/tmp/test_study_broken.json').create();
+    await tmp.writeAsString('{not json');
+
+    final result = await _runCli(['normalize', tmp.path]);
+
+    expect(result.exitCode, 1);
+    expect(result.stderr.toString(), startsWith('Error:'));
+    expect(result.stderr.toString(), isNot(contains('Unhandled exception')));
+  });
 }

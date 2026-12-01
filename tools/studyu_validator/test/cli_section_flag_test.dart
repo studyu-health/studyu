@@ -40,12 +40,25 @@ void main() {
     });
 
     test('rejects unknown sections at the adapter boundary', () {
+      final result = validateJson(
+        jsonEncode(StudyFixtures.minimal().toJson()),
+        section: 'unknown',
+      );
+
+      expect(result['valid'], isFalse);
       expect(
-        () => validateJson(
-          jsonEncode(StudyFixtures.minimal().toJson()),
-          section: 'unknown',
-        ),
-        throwsArgumentError,
+        (result['errors'] as List).cast<Map<String, dynamic>>().single['code'],
+        'INVALID_ARGUMENT',
+      );
+    });
+
+    test('rejects an unknown level before schema validation', () {
+      final result = validateJson('{}', level: 'published');
+
+      expect(result['valid'], isFalse);
+      expect(
+        (result['errors'] as List).cast<Map<String, dynamic>>().single['code'],
+        'INVALID_ARGUMENT',
       );
     });
   });
