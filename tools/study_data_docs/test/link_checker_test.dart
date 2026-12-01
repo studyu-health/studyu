@@ -105,4 +105,33 @@ void main() {
     final broken = checkLinks(tmp.path);
     expect(broken, isEmpty);
   });
+
+  test('matches GitHub slugs for underscores and repeated hyphens', () {
+    File(
+      p.join(tmp.path, 'a.md'),
+    ).writeAsStringSync('# A\n\n[S](b.md#snake_case)\n[D](b.md#a---b)\n');
+    File(
+      p.join(tmp.path, 'b.md'),
+    ).writeAsStringSync('# B\n\n## snake_case\n\n## A - B\n');
+
+    expect(checkLinks(tmp.path), isEmpty);
+  });
+
+  test('ignores non-http schemes and link titles', () {
+    File(
+      p.join(tmp.path, 'a.md'),
+    ).writeAsStringSync('# A\n\n[Mail](mailto:a@b.c)\n[B](b.md "Title")\n');
+    File(p.join(tmp.path, 'b.md')).writeAsStringSync('# B\n');
+
+    expect(checkLinks(tmp.path), isEmpty);
+  });
+
+  test('reports a malformed percent anchor instead of throwing', () {
+    File(
+      p.join(tmp.path, 'a.md'),
+    ).writeAsStringSync('# A\n\n[B](b.md#bad%zz)\n');
+    File(p.join(tmp.path, 'b.md')).writeAsStringSync('# B\n');
+
+    expect(checkLinks(tmp.path).single.href, 'b.md#bad%zz');
+  });
 }

@@ -35,11 +35,12 @@ List<BrokenLink> checkLinks(String docsDir) {
     final content = entity.readAsStringSync();
     final links = _extractMarkdownLinks(content);
 
-    for (final href in links) {
+    for (final rawHref in links) {
+      // Drop an optional link title: [text](file.md "title").
+      final href = rawHref.trim().split(RegExp(r'\s+')).first;
       // Only check relative links.
-      if (href.startsWith('http://') ||
-          href.startsWith('https://') ||
-          href.startsWith('#')) {
+      if (href.startsWith('#') ||
+          RegExp('^[a-z][a-z0-9+.-]*:', caseSensitive: false).hasMatch(href)) {
         continue;
       }
 
@@ -108,7 +109,12 @@ extension on String {
       );
     }
 
-    return anchors.contains(Uri.decodeComponent(anchor));
+    try {
+      return anchors.contains(Uri.decodeComponent(anchor));
+    } on Object {
+      // Uri.decodeComponent throws on malformed percent or UTF-8 sequences.
+      return anchors.contains(anchor);
+    }
   }
 }
 
@@ -117,8 +123,6 @@ String _githubHeadingSlug(String heading) {
       .trim()
       .toLowerCase()
       .replaceAll(RegExp('<[^>]*>'), '')
-      .replaceAll(RegExp('[`*_~\\[\\](){}:;,.!?/\\\\"\']'), '')
-      .replaceAll(RegExp(r'[^\p{L}\p{N}\s-]', unicode: true), '')
-      .replaceAll(RegExp(r'\s+'), '-')
-      .replaceAll(RegExp('-+'), '-');
+      .replaceAll(RegExp(r'[^\p{L}\p{M}\p{N}\p{Pc} -]', unicode: true), '')
+      .replaceAll(' ', '-');
 }
