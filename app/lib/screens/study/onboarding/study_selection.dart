@@ -8,6 +8,7 @@ import 'package:studyu_app/app_router.dart';
 import 'package:studyu_app/l10n/app_localizations.dart';
 import 'package:studyu_app/models/app_state.dart';
 import 'package:studyu_app/screens/study/onboarding/invite_qr_scanner.dart';
+import 'package:studyu_app/studyu_driver_state.dart';
 import 'package:studyu_app/widgets/study_onboarding_description.dart';
 import 'package:studyu_app/widgets/study_tile.dart';
 import 'package:studyu_app/widgets/why_dialog.dart';
@@ -126,8 +127,13 @@ class _StudySelectionScreenState() extends State<StudySelectionScreen> {
                         });
                       });
                     }
+                    assert(() {
+                      StudyUDriverState.visibleStudies = studies;
+                      return true;
+                    }());
 
                     return CustomScrollView(
+                      key: const ValueKey('study_selection_list'),
                       slivers: [
                         SliverPadding(
                           padding: const EdgeInsets.symmetric(horizontal: 24),
@@ -184,6 +190,7 @@ class _StudySelectionScreenState() extends State<StudySelectionScreen> {
                                     final study = studies[index];
                                     return Material(
                                       child: InkWell(
+                                        key: ValueKey('study_tile_${study.id}'),
                                         onTap: () {
                                           unawaited(
                                             navigateToStudyOverview(
