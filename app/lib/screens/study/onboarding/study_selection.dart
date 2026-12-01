@@ -1,6 +1,8 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_material_design_icons/flutter_material_design_icons.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
@@ -8,6 +10,9 @@ import 'package:studyu_app/app_router.dart';
 import 'package:studyu_app/l10n/app_localizations.dart';
 import 'package:studyu_app/models/app_state.dart';
 import 'package:studyu_app/screens/study/onboarding/invite_qr_scanner.dart';
+import 'package:studyu_app/services/invite_code_parser.dart';
+import 'package:studyu_app/theme.dart';
+import 'package:studyu_app/widgets/invite_paste_control.dart';
 import 'package:studyu_app/widgets/study_onboarding_description.dart';
 import 'package:studyu_app/widgets/study_tile.dart';
 import 'package:studyu_app/widgets/why_dialog.dart';
@@ -243,7 +248,11 @@ class const NoPublicStudiesWidget({super.key}) extends StatelessWidget {
   }
 }
 
-class const InviteCodeDialog({super.key}) extends StatefulWidget {
+class const InviteCodeDialog({
+  super.key,
+  @visibleForTesting
+  final Future<(StudyInvite?, Study?)> Function(String)? lookupInvite,
+}) extends StatefulWidget {
   @override
   State<InviteCodeDialog> createState() => _InviteCodeDialogState();
 }
@@ -251,6 +260,40 @@ class const InviteCodeDialog({super.key}) extends StatefulWidget {
 class _InviteCodeDialogState() extends State<InviteCodeDialog> {
   final _controller = TextEditingController();
   String? _errorMessage;
+  bool _pastingInvite = false;
+  // Paste already parsed this code; parsing it again could reject a code like `//abc`.
+  String? _pastedCode;
+
+  Future<void> _pasteInvite() async {
+    if (_pastingInvite) return;
+    final l10n = AppLocalizations.of(context)!;
+    setState(() => _pastingInvite = true);
+    try {
+      final clipboard = await Clipboard.getData(Clipboard.kTextPlain);
+      if (mounted) _applyPastedInvite(clipboard?.text);
+    } catch (_) {
+      if (mounted) setState(() => _errorMessage = l10n.invite_paste_error);
+    } finally {
+      if (mounted) setState(() => _pastingInvite = false);
+    }
+  }
+
+  void _applyPastedInvite(String? text) {
+    if (!mounted) return;
+    final code = inviteCodeFromPaste(text ?? '');
+    if (code == null) {
+      setState(
+        () =>
+            _errorMessage = AppLocalizations.of(context)!.invite_paste_invalid,
+      );
+      return;
+    }
+    _pastedCode = code;
+    _controller
+      ..text = code
+      ..selection = TextSelection.collapsed(offset: code.length);
+    setState(() => _errorMessage = null);
+  }
 
   Future<void> _scanInviteCode() async {
     final code = await Navigator.of(context).push<String>(
@@ -271,9 +314,18 @@ class _InviteCodeDialogState() extends State<InviteCodeDialog> {
   }
 
   Future<void> _submitInviteCode() async {
-    final code = _controller.text.trim();
+    final text = _controller.text;
+    // Typed and scanned text: extract StudyU links, look up anything else as a code.
+    final code = text == _pastedCode ? text : inviteCodeFromScan(text);
+    if (code == null) {
+      setState(
+        () => _errorMessage = AppLocalizations.of(context)!.invalid_invite_code,
+      );
+      return;
+    }
     try {
-      final (invite, study) = await Study.fetchByInviteCode(code);
+      final lookup = widget.lookupInvite ?? Study.fetchByInviteCode;
+      final (invite, study) = await lookup(code);
 
       if (!mounted) return;
 
@@ -301,7 +353,7 @@ class _InviteCodeDialogState() extends State<InviteCodeDialog> {
       await navigateToStudyOverview(
         context,
         study,
-        inviteCode: code,
+        inviteCode: invite?.code ?? code,
         preselectedIds: invite?.preselectedInterventionIds,
       );
     } catch (e) {
@@ -329,38 +381,86 @@ class _InviteCodeDialogState() extends State<InviteCodeDialog> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    return AlertDialog(
-      title: Text(l10n.private_study_invite_code),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(l10n.private_study_invite_code_description),
-          const SizedBox(height: 16),
-          TextFormField(
-            controller: _controller,
-            autofocus: true,
-            validator: (_) => _errorMessage,
-            autovalidateMode: AutovalidateMode.always,
-            textInputAction: TextInputAction.done,
-            onFieldSubmitted: (_) => unawaited(_submitInviteCode()),
-            decoration: InputDecoration(
-              labelText: l10n.invite_code,
-              suffixIcon: IconButton(
-                tooltip: l10n.scan_invite_code,
-                onPressed: _scanInviteCode,
-                icon: const Icon(Icons.qr_code_scanner),
+    // Dialog animates its keyboard inset, which clips the field after Flutter
+    // scrolls it into view. Apply the inset directly instead.
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: MediaQuery.removeViewInsets(
+        context: context,
+        removeBottom: true,
+        // Above 2x the keyboard hides the field; 2x still meets WCAG text resize.
+        child: MediaQuery.withClampedTextScaling(
+          maxScaleFactor: 2,
+          child: Theme(
+            data: Theme.of(context).copyWith(
+              colorScheme: Theme.of(context).colorScheme
+                  .copyWith(primary: inviteActionColor),
+            ),
+            child: AlertDialog(
+              scrollable: true,
+              title: Text(l10n.private_study_invite_code),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(l10n.private_study_invite_code_description),
+                  const SizedBox(height: 16),
+                  TextFormField(
+                    key: const ValueKey('invite_code_input'),
+                    controller: _controller,
+                    autofocus: true,
+                    validator: (_) => _errorMessage,
+                    autovalidateMode: AutovalidateMode.always,
+                    textInputAction: TextInputAction.done,
+                    onChanged: (_) {
+                      if (_errorMessage != null) {
+                        setState(() => _errorMessage = null);
+                      }
+                    },
+                    onFieldSubmitted: (_) => unawaited(_submitInviteCode()),
+                    decoration: InputDecoration(
+                      labelText: l10n.invite_code,
+                      errorMaxLines: 6,
+                      suffixIcon: IconButton(
+                        tooltip: l10n.scan_invite_code,
+                        onPressed: _scanInviteCode,
+                        icon: const Icon(Icons.qr_code_scanner),
+                      ),
+                    ),
+                  ),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    // iOS refuses a direct clipboard read, so it gets the system paste button.
+                    child:
+                        !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS
+                        ? Padding(
+                            padding: const EdgeInsets.only(top: 8),
+                            child: InvitePasteControl(
+                              key: const ValueKey('invite_code_paste'),
+                              label: l10n.invite_paste,
+                              onPaste: _applyPastedInvite,
+                            ),
+                          )
+                        : TextButton.icon(
+                            key: const ValueKey('invite_code_paste'),
+                            onPressed: _pastingInvite ? null : _pasteInvite,
+                            icon: const Icon(Icons.content_paste),
+                            label: Text(l10n.invite_paste),
+                          ),
+                  ),
+                ],
               ),
+              actions: [
+                FilledButton(
+                  key: const ValueKey('invite_code_continue'),
+                  onPressed: _submitInviteCode,
+                  child: Text(l10n.continue_label),
+                ),
+              ],
             ),
           ),
-        ],
-      ),
-      actions: [
-        FilledButton(
-          onPressed: _submitInviteCode,
-          child: Text(l10n.continue_label),
         ),
-      ],
+      ),
     );
   }
 }

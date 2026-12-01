@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:studyu_app/models/app_state.dart';
+import 'package:studyu_app/services/deferred_link_service.dart';
 import 'package:studyu_app/services/pending_deep_link_service.dart';
 import 'package:studyu_core/core.dart';
 
@@ -28,6 +29,33 @@ void main() {
   tearDown(() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, null);
+  });
+
+  test('pending invite survives onboarding and a new app state', () async {
+    const code = 'AbC%2F123';
+    await PendingDeepLinkService.persist(inviteCode: code);
+    await channel.invokeMethod<void>('write', {
+      'key': 'onboarded',
+      'value': 'true',
+    });
+    await channel.invokeMethod<void>('write', {
+      'key': 'has_processed_deferred_link',
+      'value': 'true',
+    });
+    final stored = await PendingDeepLinkService.readStorage();
+    final restored = pendingDeferredLinkFromStorageValues(
+      inviteCode: stored.inviteCode,
+      studyId: stored.studyId,
+    );
+    expect(restored?.inviteCode, code);
+    final newState = AppState();
+    PendingDeepLinkService.storeInState(
+      state: newState,
+      study: Study('study-1', 'owner-1'),
+      inviteCode: restored!.inviteCode,
+    );
+    expect(newState.hasPendingDeepLink, isTrue);
+    expect(newState.inviteCode, code);
   });
 
   test('clear removes a pending invite from memory and storage', () async {
