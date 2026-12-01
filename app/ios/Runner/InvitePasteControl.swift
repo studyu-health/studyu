@@ -72,9 +72,15 @@ private final class InvitePasteControl: NSObject, FlutterPlatformView {
     }
     // The system paste button draws nothing when its content does not fit the frame.
     control.maximumContentSizeCategory = .extraExtraExtraLarge
-    control.frame = target.bounds
-    control.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+    // Leading-aligned at its natural width, like the Material TextButton on Android and web.
+    control.translatesAutoresizingMaskIntoConstraints = false
     target.addSubview(control)
+    NSLayoutConstraint.activate([
+      control.leadingAnchor.constraint(equalTo: target.leadingAnchor),
+      control.trailingAnchor.constraint(lessThanOrEqualTo: target.trailingAnchor),
+      control.topAnchor.constraint(equalTo: target.topAnchor),
+      control.bottomAnchor.constraint(equalTo: target.bottomAnchor),
+    ])
   }
 
   func view() -> UIView { target }
