@@ -261,6 +261,8 @@ class _InviteCodeDialogState() extends State<InviteCodeDialog> {
   final _controller = TextEditingController();
   String? _errorMessage;
   bool _pastingInvite = false;
+  // Paste already parsed this code; parsing it again could reject a code like `//abc`.
+  String? _pastedCode;
 
   Future<void> _pasteInvite() async {
     if (_pastingInvite) return;
@@ -286,6 +288,7 @@ class _InviteCodeDialogState() extends State<InviteCodeDialog> {
       );
       return;
     }
+    _pastedCode = code;
     _controller
       ..text = code
       ..selection = TextSelection.collapsed(offset: code.length);
@@ -311,7 +314,8 @@ class _InviteCodeDialogState() extends State<InviteCodeDialog> {
   }
 
   Future<void> _submitInviteCode() async {
-    final code = inviteCodeFromPaste(_controller.text);
+    final text = _controller.text;
+    final code = text == _pastedCode ? text : inviteCodeFromPaste(text);
     if (code == null) {
       setState(
         () => _errorMessage = AppLocalizations.of(context)!.invalid_invite_code,

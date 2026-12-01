@@ -196,6 +196,43 @@ void main() {
     );
   });
 
+  for (final code in ['//study2026', 'http:2026']) {
+    testWidgets('a pasted link code $code reaches lookup unchanged', (
+      tester,
+    ) async {
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async => call.method == 'Clipboard.getData'
+            ? {
+                'text':
+                    'https://app.studyu.health/invite/${Uri.encodeComponent(code)}',
+              }
+            : null,
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          null,
+        ),
+      );
+      final lookedUp = <String>[];
+      await openInviteDialog(
+        tester,
+        lookupInvite: (value) async {
+          lookedUp.add(value);
+          final study = Study('study-1', 'owner-1');
+          return (StudyInvite(value, study.id), study);
+        },
+      );
+      await tester.tap(find.byKey(const ValueKey('invite_code_paste')));
+      await tester.pumpAndSettle();
+      expect(find.text(code), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('invite_code_continue')));
+      await tester.pumpAndSettle();
+      expect(lookedUp, [code]);
+    });
+  }
+
   testWidgets('iOS paste uses the system paste button, not a clipboard read', (
     tester,
   ) async {
