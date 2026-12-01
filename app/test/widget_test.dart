@@ -240,7 +240,6 @@ void main() {
     expect(find.byIcon(Icons.content_paste), findsNothing);
     expect(viewId, isNotNull);
     expect(creationParams?['label'], 'Paste');
-    expect(creationParams?['iconOnly'], isFalse);
     final firstViewId = viewId;
 
     Future<void> nativePaste(String? text) => messenger.handlePlatformMessage(
@@ -257,12 +256,6 @@ void main() {
     expect(find.text('AbC%2F123'), findsOneWidget);
     expect(find.textContaining('Copy a StudyU invite'), findsNothing);
     expect(reads, 0);
-
-    tester.platformDispatcher.textScaleFactorTestValue = 3;
-    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-    await tester.pumpAndSettle();
-    expect(viewId, isNot(firstViewId));
-    expect(creationParams?['iconOnly'], isTrue);
 
     await tester.tap(find.byKey(const ValueKey('invite_code_continue')));
     await tester.pumpAndSettle();

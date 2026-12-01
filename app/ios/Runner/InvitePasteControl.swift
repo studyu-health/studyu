@@ -43,11 +43,10 @@ private final class InvitePasteControl: NSObject, FlutterPlatformView {
 
     let background = (arguments["backgroundColor"] as? Int).map(UIColor.init(argb:))
     let foreground = (arguments["foregroundColor"] as? Int).map(UIColor.init(argb:))
-    let iconOnly = arguments["iconOnly"] as? Bool ?? false
     let control: UIControl
     if #available(iOS 16.0, *) {
       let configuration = UIPasteControl.Configuration()
-      configuration.displayMode = iconOnly ? .iconOnly : .iconAndLabel
+      configuration.displayMode = .iconAndLabel
       configuration.cornerStyle = .capsule
       configuration.baseBackgroundColor = background
       configuration.baseForegroundColor = foreground
@@ -59,7 +58,7 @@ private final class InvitePasteControl: NSObject, FlutterPlatformView {
       // iOS 15 reads the clipboard without a prompt, so a plain button is enough.
       var configuration = UIButton.Configuration.filled()
       configuration.image = UIImage(systemName: "doc.on.clipboard")
-      configuration.title = iconOnly ? nil : arguments["label"] as? String
+      configuration.title = arguments["label"] as? String
       configuration.cornerStyle = .capsule
       configuration.baseBackgroundColor = background
       configuration.baseForegroundColor = foreground
@@ -71,6 +70,8 @@ private final class InvitePasteControl: NSObject, FlutterPlatformView {
       )
       control = button
     }
+    // The system paste button draws nothing when its content does not fit the frame.
+    control.maximumContentSizeCategory = .extraExtraExtraLarge
     control.frame = target.bounds
     control.autoresizingMask = [.flexibleWidth, .flexibleHeight]
     target.addSubview(control)

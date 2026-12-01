@@ -12,17 +12,13 @@ class const InvitePasteControl({
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    // The system label is drawn blank at accessibility text sizes, so show the icon only.
-    final iconOnly = MediaQuery.textScalerOf(context).scale(14) >= 21;
     return SizedBox(
       width: 132,
       height: 44,
       child: UiKitView(
-        key: ValueKey(iconOnly),
         viewType: invitePasteControlViewType,
         creationParams: {
           'label': label,
-          'iconOnly': iconOnly,
           'backgroundColor': inviteActionColor.toARGB32(),
           'foregroundColor': Colors.white.toARGB32(),
         },
