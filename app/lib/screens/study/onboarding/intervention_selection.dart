@@ -109,6 +109,7 @@ class _InterventionSelectionScreenState()
   Widget build(BuildContext context) {
     final nav = BottomOnboardingNavigation(
       nextButtonKey: const ValueKey('intervention_selection_continue'),
+      backButtonKey: const ValueKey('intervention_selection_back'),
       onBack: context.canPop() ? _goBack : null,
       onNext: selectedInterventionIds.length == 2 ? onFinished : null,
       progress: OnboardingProgress.forPage(

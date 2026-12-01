@@ -32,6 +32,25 @@ class StudyUAppUiFlow {
     }
   }
 
+  /// Goes back from any study onboarding screen, then completes app onboarding.
+  Future<void> recoverToStudyList() async {
+    for (var i = 0; i < _backKeys.length; i++) {
+      final backKey = _backKeys[(await _readCurrentScreen()).screen];
+      if (backKey == null) break;
+      await _tapKey(backKey);
+    }
+    await completeOnboardingToStudyList();
+  }
+
+  static const _backKeys = {
+    StudyUAppScreen.studyOverview: StudyUAppKey.studyOverviewBack,
+    StudyUAppScreen.eligibility: StudyUAppKey.eligibilityBack,
+    StudyUAppScreen.interventionSelection:
+        StudyUAppKey.interventionSelectionBack,
+    StudyUAppScreen.journeyOverview: StudyUAppKey.journeyOverviewBack,
+    StudyUAppScreen.consent: StudyUAppKey.consentDecline,
+  };
+
   Future<void> completeOnboardingToStudyList() async {
     final snapshot = await _readCurrentScreen();
     switch (snapshot.screen) {
@@ -126,7 +145,6 @@ abstract final class StudyUAppKey {
   static const privacyCheckboxChecked = 'privacy_checkbox_checked';
   static const termsContinue = 'terms_continue';
   static const studySelectionList = 'study_selection_list';
-  static const studySelectionInviteCode = 'study_selection_invite_code';
   static const studyOverviewScreen = 'study_overview_screen';
   static const studyOverviewNext = 'study_overview_next';
   static const eligibilityScreen = 'eligibility_screen';
@@ -137,6 +155,11 @@ abstract final class StudyUAppKey {
   static const journeyOverviewScreen = 'journey_overview_screen';
   static const journeyOverviewNext = 'journey_overview_next';
   static const consentAccept = 'consent_accept';
+  static const studyOverviewBack = 'study_overview_back';
+  static const eligibilityBack = 'eligibility_back';
+  static const interventionSelectionBack = 'intervention_selection_back';
+  static const journeyOverviewBack = 'journey_overview_back';
+  static const consentDecline = 'consent_decline';
 
   static const all = [
     onboardingNext,
@@ -148,7 +171,6 @@ abstract final class StudyUAppKey {
     privacyCheckboxChecked,
     termsContinue,
     studySelectionList,
-    studySelectionInviteCode,
     studyOverviewScreen,
     studyOverviewNext,
     eligibilityScreen,

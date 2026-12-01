@@ -46,10 +46,10 @@ void addStudyUAppTools(Server server, StudyUAppUiDriver appDriver) {
   server.addTool(
     name: 'app_recover_state',
     description:
-        'Read current app state and recover to StudySelectionScreen when possible.',
+        'Go back from any study onboarding screen (study overview, eligibility, intervention selection, journey, consent) or finish app onboarding, until StudySelectionScreen is visible.',
     inputSchema: {'type': 'object', 'properties': {}},
     handler: (_) async {
-      final studies = await appDriver.completeOnboardingToStudyList();
+      final studies = await appDriver.recoverToStudyList();
       final snapshot = await appDriver.readScreen();
       return _jsonResult({...snapshot.toJson(), 'studies': studies});
     },

@@ -101,6 +101,7 @@ class _ConsentScreenState() extends State<ConsentScreen> {
     final appState = context.read<AppState>();
     final nav = BottomOnboardingNavigation(
       nextButtonKey: const ValueKey('consent_accept'),
+      backButtonKey: const ValueKey('consent_decline'),
       backLabel: AppLocalizations.of(context)!.decline,
       showBackIcon: false,
       onBack: _declineConsent,

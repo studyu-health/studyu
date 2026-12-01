@@ -97,6 +97,7 @@ class _JourneyOverviewScreen() extends State<JourneyOverviewScreen> {
   Widget build(BuildContext context) {
     final nav = BottomOnboardingNavigation(
       nextButtonKey: const ValueKey('journey_overview_next'),
+      backButtonKey: const ValueKey('journey_overview_back'),
       onBack: context.canPop() ? _goBack : null,
       onNext: () => getConsentAndNavigateToDashboard(context),
       progress: OnboardingProgress.forPage(

@@ -22,6 +22,15 @@ class StudyUAppUiDriver {
     return visibleStudies();
   }
 
+  Future<List<Object?>> recoverToStudyList() async {
+    await StudyUAppUiFlow(
+      waitForKey: _driver.waitForValueKey,
+      tapKey: _driver.tapByValueKey,
+      readScreen: _driver.readScreen,
+    ).recoverToStudyList();
+    return await visibleStudies();
+  }
+
   Future<List<Object?>> visibleStudies() async {
     final response = await _driver.requestData('visibleStudies');
     final message = response['message'] as String?;

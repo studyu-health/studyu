@@ -31,13 +31,9 @@ tools/studyu_mcp/
 
 ## Run the MCP server
 
-From the repository root:
-
-```bash
-fvm exec melos run mcp:studyu
-```
-
-Or directly:
+The server speaks JSON-RPC over stdout. Register this direct command in your MCP client. Do not
+use `melos run mcp:studyu` as the client command: Melos prints its own lines to stdout first, and
+the client handshake fails.
 
 ```bash
 cd tools/studyu_mcp
@@ -51,13 +47,13 @@ Start a driver-enabled app first.
 Participant app:
 
 ```bash
-fvm exec melos run local:app:driver
+fvm dart run melos run local:app:driver
 ```
 
 Designer v2:
 
 ```bash
-fvm exec melos run local:designer_v2:driver
+fvm dart run melos run local:designer_v2:driver
 ```
 
 Copy the VM service WebSocket URI from Flutter output:
@@ -75,7 +71,8 @@ Example:
 
 ```bash
 export STUDYU_UI_VM_SERVICE_URI='ws://127.0.0.1:<port>/<token>/ws'
-fvm exec melos run mcp:studyu
+cd tools/studyu_mcp
+fvm dart run bin/studyu_mcp.dart
 ```
 
 ## Docs

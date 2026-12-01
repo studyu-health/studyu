@@ -27,10 +27,6 @@ void main() {
     await flow.completeOnboardingToStudyList();
 
     expect(find.byKey(const ValueKey('study_selection_list')), findsOneWidget);
-    expect(
-      find.byKey(const ValueKey('study_selection_invite_code')),
-      findsOneWidget,
-    );
     expect(StudyUDriverState.visibleStudies, isNot(same(staleStudies)));
   });
 }

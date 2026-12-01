@@ -30,6 +30,9 @@ class StudyUUiDriver {
       );
     }
 
+    await _service?.dispose();
+    _service = null;
+    _isolateId = null;
     _service = await vmServiceConnectUri(normalizeVmServiceUri(uri));
     final isolates = (await _service!.getVM()).isolates ?? [];
     final mainIsolate = isolates
@@ -78,8 +81,10 @@ class StudyUUiDriver {
         'timeout': '${timeout.inMilliseconds}',
       });
       return true;
-    } catch (_) {
-      return false;
+    } on DriverCommandException catch (error) {
+      // The driver extension reports a waitFor timeout as an error response.
+      if (error.message.startsWith('Timeout while executing')) return false;
+      rethrow;
     }
   }
 
@@ -104,10 +109,19 @@ class StudyUUiDriver {
     if (json == null) return {};
     final isError = json['isError'] as bool? ?? false;
     if (isError) {
-      throw StateError('${json['response']}');
+      throw DriverCommandException('${json['response']}');
     }
     return (json['response'] as Map?)?.cast<String, dynamic>() ?? {};
   }
+}
+
+class DriverCommandException implements Exception {
+  const DriverCommandException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => message;
 }
 
 Map<String, String> _byValueKey(String key) => {

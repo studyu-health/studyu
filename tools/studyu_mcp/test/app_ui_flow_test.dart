@@ -1,4 +1,5 @@
 import 'package:studyu_mcp/ui/app/app_ui_flow.dart';
+import 'package:studyu_mcp/ui/ui_driver.dart';
 import 'package:test/test.dart';
 
 void main() {
@@ -108,5 +109,35 @@ void main() {
     expect(tappedKeys, isNot(contains(StudyUAppKey.termsCheckbox)));
     expect(tappedKeys, isNot(contains(StudyUAppKey.privacyCheckbox)));
     expect(visibleKeys, contains(StudyUAppKey.studySelectionList));
+  });
+
+  test('recoverToStudyList goes back from deep study onboarding', () async {
+    final stack = [
+      StudyUAppScreen.studySelection,
+      StudyUAppScreen.studyOverview,
+      StudyUAppScreen.eligibility,
+    ];
+    final tapped = <String>[];
+
+    await StudyUAppUiFlow(
+      shortTimeout: Duration.zero,
+      routeTimeout: Duration.zero,
+      finalTimeout: Duration.zero,
+      waitForKey: (key, {required timeout}) async =>
+          key == StudyUAppKey.studySelectionList &&
+          stack.last == StudyUAppScreen.studySelection,
+      tapKey: (key) async {
+        tapped.add(key);
+        stack.removeLast();
+      },
+      readScreen: () async =>
+          StudyUIScreenSnapshot(screen: stack.last, visibleKeys: const {}),
+    ).recoverToStudyList();
+
+    expect(tapped, [
+      StudyUAppKey.eligibilityBack,
+      StudyUAppKey.studyOverviewBack,
+    ]);
+    expect(stack.last, StudyUAppScreen.studySelection);
   });
 }

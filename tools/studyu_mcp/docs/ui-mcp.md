@@ -9,13 +9,13 @@ through the VM service.
 Participant app:
 
 ```bash
-fvm exec melos run local:app:driver
+fvm dart run melos run local:app:driver
 ```
 
 Designer v2:
 
 ```bash
-fvm exec melos run local:designer_v2:driver
+fvm dart run melos run local:designer_v2:driver
 ```
 
 Flutter prints a VM service URI:
@@ -28,7 +28,8 @@ Set it before starting the MCP server:
 
 ```bash
 export STUDYU_UI_VM_SERVICE_URI='ws://127.0.0.1:<port>/<token>/ws'
-fvm exec melos run mcp:studyu
+cd tools/studyu_mcp
+fvm dart run bin/studyu_mcp.dart
 ```
 
 You can also pass the URI to the `connect` tool. Connections are restricted to
@@ -75,7 +76,6 @@ Example output:
 {
   "screen": "StudySelectionScreen",
   "visibleKeys": [
-    "study_selection_invite_code",
     "study_selection_list"
   ]
 }
@@ -151,8 +151,10 @@ Returns the current study list. Use it only when the app is already on `StudySel
 
 ### `app_recover_state`
 
-Attempts to recover the app to `StudySelectionScreen`, then returns the screen snapshot and visible
-studies.
+Goes back from a study onboarding screen (study overview, eligibility, intervention selection,
+journey, consent) or completes app onboarding until `StudySelectionScreen` is visible. Then returns
+the screen snapshot and visible studies. Declining consent returns to the welcome screen, so the
+tool then runs app onboarding again.
 
 Current recovery behavior:
 
