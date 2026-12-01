@@ -19,8 +19,10 @@ class const InvitePasteControl({
         viewType: invitePasteControlViewType,
         creationParams: {
           'label': label,
-          'backgroundColor': inviteActionColor.toARGB32(),
-          'foregroundColor': Colors.white.toARGB32(),
+          // Low emphasis like the TextButton on Android and web: Continue stays the main action.
+          'backgroundColor': Theme.of(context).colorScheme.surfaceContainerHigh
+              .toARGB32(),
+          'foregroundColor': inviteActionColor.toARGB32(),
         },
         creationParamsCodec: const StandardMessageCodec(),
         onPlatformViewCreated: (id) =>

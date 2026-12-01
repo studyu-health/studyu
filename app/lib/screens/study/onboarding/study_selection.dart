@@ -376,76 +376,91 @@ class _InviteCodeDialogState() extends State<InviteCodeDialog> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    return AlertDialog(
-      scrollable: true,
-      title: Text(l10n.private_study_invite_code),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(l10n.private_study_invite_code_description),
-          const SizedBox(height: 16),
-          Theme(
-            data: Theme.of(context).copyWith(
-              colorScheme: Theme.of(context).colorScheme
-                  .copyWith(primary: inviteActionColor),
-            ),
-            child: TextFormField(
-              key: const ValueKey('invite_code_input'),
-              controller: _controller,
-              autofocus: true,
-              validator: (_) => _errorMessage,
-              autovalidateMode: AutovalidateMode.always,
-              textInputAction: TextInputAction.done,
-              onChanged: (_) {
-                if (_errorMessage != null) {
-                  setState(() => _errorMessage = null);
-                }
-              },
-              onFieldSubmitted: (_) => unawaited(_submitInviteCode()),
-              decoration: InputDecoration(
-                labelText: l10n.invite_code,
-                errorMaxLines: 6,
-                suffixIcon: IconButton(
-                  tooltip: l10n.scan_invite_code,
-                  onPressed: _scanInviteCode,
-                  icon: const Icon(Icons.qr_code_scanner),
-                ),
-              ),
-            ),
-          ),
-          Align(
-            alignment: Alignment.centerLeft,
-            // iOS refuses a direct clipboard read, so it gets the system paste button.
-            child: !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS
-                ? Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: InvitePasteControl(
-                      key: const ValueKey('invite_code_paste'),
-                      label: l10n.invite_paste,
-                      onPaste: _applyPastedInvite,
-                    ),
-                  )
-                : TextButton.icon(
-                    style: TextButton.styleFrom(
-                      foregroundColor: inviteActionColor,
-                    ),
-                    key: const ValueKey('invite_code_paste'),
-                    onPressed: _pastingInvite ? null : _pasteInvite,
-                    icon: const Icon(Icons.content_paste),
-                    label: Text(l10n.invite_paste),
+    // Dialog animates its keyboard inset, which clips the field after Flutter
+    // scrolls it into view. Apply the inset directly instead.
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: MediaQuery.removeViewInsets(
+        context: context,
+        removeBottom: true,
+        // Above 2x the keyboard hides the field; 2x still meets WCAG text resize.
+        child: MediaQuery.withClampedTextScaling(
+          maxScaleFactor: 2,
+          child: AlertDialog(
+            scrollable: true,
+            title: Text(l10n.private_study_invite_code),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(l10n.private_study_invite_code_description),
+                const SizedBox(height: 16),
+                Theme(
+                  data: Theme.of(context).copyWith(
+                    colorScheme: Theme.of(context).colorScheme
+                        .copyWith(primary: inviteActionColor),
                   ),
+                  child: TextFormField(
+                    key: const ValueKey('invite_code_input'),
+                    controller: _controller,
+                    autofocus: true,
+                    validator: (_) => _errorMessage,
+                    autovalidateMode: AutovalidateMode.always,
+                    textInputAction: TextInputAction.done,
+                    onChanged: (_) {
+                      if (_errorMessage != null) {
+                        setState(() => _errorMessage = null);
+                      }
+                    },
+                    onFieldSubmitted: (_) => unawaited(_submitInviteCode()),
+                    decoration: InputDecoration(
+                      labelText: l10n.invite_code,
+                      errorMaxLines: 6,
+                      suffixIcon: IconButton(
+                        tooltip: l10n.scan_invite_code,
+                        onPressed: _scanInviteCode,
+                        icon: const Icon(Icons.qr_code_scanner),
+                      ),
+                    ),
+                  ),
+                ),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  // iOS refuses a direct clipboard read, so it gets the system paste button.
+                  child: !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS
+                      ? Padding(
+                          padding: const EdgeInsets.only(top: 8),
+                          child: InvitePasteControl(
+                            key: const ValueKey('invite_code_paste'),
+                            label: l10n.invite_paste,
+                            onPaste: _applyPastedInvite,
+                          ),
+                        )
+                      : TextButton.icon(
+                          style: TextButton.styleFrom(
+                            foregroundColor: inviteActionColor,
+                          ),
+                          key: const ValueKey('invite_code_paste'),
+                          onPressed: _pastingInvite ? null : _pasteInvite,
+                          icon: const Icon(Icons.content_paste),
+                          label: Text(l10n.invite_paste),
+                        ),
+                ),
+              ],
+            ),
+            actions: [
+              FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: inviteActionColor,
+                ),
+                key: const ValueKey('invite_code_continue'),
+                onPressed: _submitInviteCode,
+                child: Text(l10n.continue_label),
+              ),
+            ],
           ),
-        ],
-      ),
-      actions: [
-        FilledButton(
-          style: FilledButton.styleFrom(backgroundColor: inviteActionColor),
-          key: const ValueKey('invite_code_continue'),
-          onPressed: _submitInviteCode,
-          child: Text(l10n.continue_label),
         ),
-      ],
+      ),
     );
   }
 }

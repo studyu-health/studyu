@@ -23,6 +23,7 @@ import 'package:studyu_app/screens/app_onboarding/terms.dart';
 import 'package:studyu_app/screens/app_onboarding/welcome.dart';
 import 'package:studyu_app/screens/study/dashboard/dashboard.dart';
 import 'package:studyu_app/screens/study/onboarding/study_selection.dart';
+import 'package:studyu_app/theme.dart';
 import 'package:studyu_app/widgets/invite_paste_control.dart';
 import 'package:studyu_core/core.dart';
 import 'package:studyu_flutter_common/studyu_flutter_common.dart';
@@ -238,6 +239,11 @@ void main() {
     expect(find.byIcon(Icons.content_paste), findsNothing);
     expect(viewId, isNotNull);
     expect(creationParams?['label'], 'Paste');
+    final dialogSurface = Theme.of(tester.element(find.byType(AlertDialog)))
+        .colorScheme
+        .surfaceContainerHigh;
+    expect(creationParams?['backgroundColor'], dialogSurface.toARGB32());
+    expect(creationParams?['foregroundColor'], inviteActionColor.toARGB32());
     final firstViewId = viewId;
 
     Future<void> nativePaste(String? text) => messenger.handlePlatformMessage(
@@ -381,6 +387,45 @@ void main() {
       expect(tester.getRect(target).top, greaterThanOrEqualTo(0));
     }
   });
+
+  testWidgets(
+    'invite field stays visible when the keyboard opens at huge text',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(402, 874);
+      tester.platformDispatcher.textScaleFactorTestValue = 3.1;
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetViewInsets);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await openInviteDialog(tester, lookupInvite: (_) async => (null, null));
+
+      final field = find.byKey(const ValueKey('invite_code_input'));
+      expect(
+        MediaQuery.textScalerOf(tester.element(field)).scale(10),
+        lessThanOrEqualTo(20),
+      );
+      for (var inset = 0.0; inset <= 340; inset += 34) {
+        tester.view.viewInsets = FakeViewPadding(bottom: inset);
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      await tester.pumpAndSettle();
+
+      final viewport = tester.getRect(
+        find
+            .descendant(
+              of: find.byType(AlertDialog),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      final input = tester.getRect(
+        find.descendant(of: field, matching: find.byType(EditableText)),
+      );
+      expect(input.top, greaterThanOrEqualTo(viewport.top));
+      expect(input.bottom, lessThanOrEqualTo(viewport.bottom));
+    },
+  );
 
   for (final failure in ['empty', 'unrelated', 'denied']) {
     testWidgets('paste handles $failure clipboard and keeps manual entry', (

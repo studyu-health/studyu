@@ -62,39 +62,6 @@ with testing data. You can log into the StudyU Designer by using the credentials
 Open [Supabase Studio](http://localhost:54323) to access the graphical interface of Supabase to
 manage the local instance.
 
-### Local invite codes
-
-Development seeds include the **Invite code test study** with these reusable codes:
-
-| Code | Intervention selection |
-| --- | --- |
-| `join2026` | Choose two interventions |
-| `study.2026` | Choose two interventions |
-| `studie /2026+#%2f` | Willow-Bark tea and Arnika |
-
-The app lowercases invite codes before lookup, so stored keys are lowercase. Enter `JOIN2026` or
-`Studie /2026+#%2F` to test the same codes.
-
-Use synthetic participant data. For the eligibility questions, select back pain, no pregnancy,
-and none of the listed conditions.
-
-To add these fixtures to an existing local database, apply only the invite seed:
-
-```bash
-psql 'postgresql://postgres:postgres@127.0.0.1:54322/postgres' \
-  -v ON_ERROR_STOP=1 -f supabase/seeds/dev/40_invite_codes.sql
-```
-
-The seed requires the demo study from `30_dev_studies.sql`. Reapplying the invite seed preserves existing studies, codes, and enrollments.
-
-For an Android emulator, forward the local API port before launching the app with `.env.local`:
-
-```bash
-adb reverse tcp:8082 tcp:8082
-fvm dart run melos exec --scope studyu_app -- \
-  "fvm flutter run -d emulator-5554 --dart-define=STUDYU_ENV=.env.local"
-```
-
 ## Database tests
 
 Database tests use a clean test baseline instead of development seed data. The reset command wipes
