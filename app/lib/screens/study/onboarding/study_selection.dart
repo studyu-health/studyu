@@ -315,7 +315,8 @@ class _InviteCodeDialogState() extends State<InviteCodeDialog> {
 
   Future<void> _submitInviteCode() async {
     final text = _controller.text;
-    final code = text == _pastedCode ? text : inviteCodeFromPaste(text);
+    // Typed and scanned text: extract StudyU links, look up anything else as a code.
+    final code = text == _pastedCode ? text : inviteCodeFromScan(text);
     if (code == null) {
       setState(
         () => _errorMessage = AppLocalizations.of(context)!.invalid_invite_code,

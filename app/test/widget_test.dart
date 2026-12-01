@@ -516,23 +516,24 @@ void main() {
     });
   }
 
-  testWidgets('unrelated invite URLs do not reach lookup', (tester) async {
-    var lookups = 0;
+  testWidgets('typed text that is not a StudyU link is looked up as is', (
+    tester,
+  ) async {
+    final lookedUp = <String>[];
     await openInviteDialog(
       tester,
-      lookupInvite: (_) async {
-        lookups++;
+      lookupInvite: (value) async {
+        lookedUp.add(value);
         return (null, null);
       },
     );
-    await tester.enterText(
-      find.byType(TextFormField),
-      'https://example.com/invite/code',
-    );
-    await tester.tap(find.byKey(const ValueKey('invite_code_continue')));
-    await tester.pumpAndSettle();
-    expect(lookups, 0);
-    expect(find.text('Not a valid invite code'), findsOneWidget);
+    for (final text in ['https://example.com/invite/code', 'http:2026']) {
+      await tester.enterText(find.byType(TextFormField), text);
+      await tester.tap(find.byKey(const ValueKey('invite_code_continue')));
+      await tester.pumpAndSettle();
+      expect(find.text('Not a valid invite code'), findsOneWidget);
+    }
+    expect(lookedUp, ['https://example.com/invite/code', 'http:2026']);
   });
 
   testWidgets('welcome prioritizes study discovery', (tester) async {
