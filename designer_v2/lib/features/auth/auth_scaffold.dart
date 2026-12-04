@@ -242,8 +242,9 @@ class _AuthScaffoldState() extends ConsumerState<AuthScaffold> {
     );
 
     return Align(
-      alignment: AlignmentDirectional.centerStart,
+      alignment: AlignmentDirectional.centerEnd,
       child: Wrap(
+        alignment: WrapAlignment.end,
         spacing: 12.0,
         runSpacing: 12.0,
         crossAxisAlignment: WrapCrossAlignment.center,
