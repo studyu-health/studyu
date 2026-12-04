@@ -250,48 +250,21 @@ class _AuthScaffoldState() extends ConsumerState<AuthScaffold> {
       ),
     );
 
-    if (isCompact) {
-      return Column(
-        children: [
-          SelectableText(
-            "© HPI Digital Health Cluster ${DateTime.now().year}",
-            style: footerTextStyle,
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: 16.0),
-          Wrap(
-            alignment: WrapAlignment.center,
-            spacing: 12.0,
-            runSpacing: 12.0,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [languageSwitcher, legalNoticeLink],
-          ),
-          const SizedBox(height: 16.0),
-          Center(child: versionLabel),
-        ],
-      );
-    }
-
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: SelectableText(
-                "© HPI Digital Health Cluster ${DateTime.now().year}",
-                style: footerTextStyle,
-              ),
-            ),
-            Wrap(
-              spacing: 12.0,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [languageSwitcher, legalNoticeLink],
-            ),
-          ],
+        Wrap(
+          alignment: isCompact ? WrapAlignment.center : WrapAlignment.end,
+          spacing: 12.0,
+          runSpacing: 12.0,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [languageSwitcher, legalNoticeLink],
         ),
-        const SizedBox(height: 12.0),
-        Align(alignment: Alignment.centerRight, child: versionLabel),
+        SizedBox(height: isCompact ? 16.0 : 12.0),
+        Align(
+          alignment: isCompact ? Alignment.center : Alignment.centerRight,
+          child: versionLabel,
+        ),
       ],
     );
   }
