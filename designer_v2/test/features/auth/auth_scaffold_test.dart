@@ -24,7 +24,7 @@ class _TestLocaleStateNotifier() extends LocaleStateNotifier {
 }
 
 void main() {
-  testWidgets('keeps footer controls in the compact and wide layouts', (
+  testWidgets('keeps the footer controls and version in one left-aligned row', (
     tester,
   ) async {
     AppTranslation.setForTesting(lookupAppLocalizations(const Locale('en')));
@@ -44,7 +44,7 @@ void main() {
               .overrideWith(_TestAuthFormController.new),
           localeStateProvider.overrideWith(_TestLocaleStateNotifier.new),
           appConfigProvider.overrideWith(
-            (ref) async => AppConfig(
+            (ref) => AppConfig(
               'prod',
               appMinVersion: '1.0.0',
               appPrivacy: {},
@@ -70,9 +70,21 @@ void main() {
       await tester.binding.setSurfaceSize(size);
       await tester.pumpAndSettle();
 
-      expect(find.text(tr.imprint), findsOneWidget);
-      expect(find.byTooltip(tr.language_select_tooltip), findsOneWidget);
-      expect(find.text('Version 1.0.0'), findsOneWidget);
+      final languagePicker = find.byTooltip(tr.language_select_tooltip);
+      final versionLabel = find.text('Version 1.0.0');
+      final footerRow = find.ancestor(
+        of: languagePicker,
+        matching: find.byType(Wrap),
+      );
+      expect(tester.widget<Wrap>(footerRow).alignment, WrapAlignment.start);
+      expect(
+        find.descendant(of: footerRow, matching: find.text(tr.imprint)),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: footerRow, matching: versionLabel),
+        findsOneWidget,
+      );
       expect(
         find.byWidgetPredicate(
           (widget) =>
