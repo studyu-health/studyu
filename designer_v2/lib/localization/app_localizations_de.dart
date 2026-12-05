@@ -101,6 +101,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get password_recover_page_title => 'Neues Passwort festlegen';
 
   @override
+  String get password_recover_confirm_description =>
+      'Fahre fort, um ein neues Passwort für dein StudyU-Konto festzulegen.';
+
+  @override
   String get form_field_email => 'Email';
 
   @override

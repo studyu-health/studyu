@@ -657,6 +657,7 @@
   "password_forgot_page_description": "가입한 이메일 주소를 입력하세요. 비밀번호 재설정 방법을 이메일로 보내드립니다.",
   "password_forgot_page_title": "비밀번호 재설정",
   "password_recover_page_title": "새 비밀번호 설정",
+  "password_recover_confirm_description": "계속하여 StudyU 계정의 새 비밀번호를 설정하세요.",
   "phase_sequence_alternating": "교대 (AB AB)",
   "phase_sequence_counterbalanced": "순서 균형 (AB BA)",
   "phase_sequence_custom": "사용자 지정",

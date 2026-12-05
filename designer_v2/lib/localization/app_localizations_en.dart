@@ -100,6 +100,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get password_recover_page_title => 'Set a new password';
 
   @override
+  String get password_recover_confirm_description =>
+      'Continue to choose a new password for your StudyU account.';
+
+  @override
   String get form_field_email => 'Email';
 
   @override

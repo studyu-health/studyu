@@ -32,6 +32,7 @@
   "password_forgot_page_title": "Reset password",
   "password_forgot_page_description": "Enter the email associated with your account and we'll send an email with instructions to reset your password",
   "password_recover_page_title": "Set a new password",
+  "password_recover_confirm_description": "Continue to choose a new password for your StudyU account.",
   "form_field_email": "Email",
   "form_field_email_hint": "Email",
   "form_field_password": "Password",

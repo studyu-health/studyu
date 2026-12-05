@@ -28,6 +28,7 @@ abstract class IAuthRepository() extends IAppDelegate {
   });
   Future<void> signOut();
   Future<void> resetPasswordForEmail({required String email});
+  Future<AuthResponse> verifyPasswordRecovery({required String tokenHash});
   Future<UserResponse> updateUser({required String newPassword});
   // - Lifecycle
   void dispose();
@@ -141,6 +142,16 @@ class AuthRepository({
   @override
   Future<void> resetPasswordForEmail({required String email}) async {
     return await authClient.resetPasswordForEmail(email);
+  }
+
+  @override
+  Future<AuthResponse> verifyPasswordRecovery({
+    required String tokenHash,
+  }) async {
+    return await authClient.verifyOTP(
+      type: OtpType.recovery,
+      tokenHash: tokenHash,
+    );
   }
 
   @override

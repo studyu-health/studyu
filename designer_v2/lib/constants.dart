@@ -45,4 +45,5 @@ const String loginRouteName = 'login';
 const String signupRouteName = 'signup';
 const String forgotPasswordRouteName = 'forgotPassword';
 const String recoverPasswordRouteName = 'recoverPassword';
+const String confirmPasswordRecoveryRouteName = 'confirmPasswordRecovery';
 const String errorRouteName = 'error';

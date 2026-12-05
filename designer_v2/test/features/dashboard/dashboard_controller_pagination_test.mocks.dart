@@ -614,6 +614,25 @@ class MockAuthRepository extends _i1.Mock implements _i3.AuthRepository {
       ) as _i13.Future<void>);
 
   @override
+  _i13.Future<_i7.AuthResponse> verifyPasswordRecovery({
+    required String? tokenHash,
+  }) => (super.noSuchMethod(
+    Invocation.method(#verifyPasswordRecovery, [], {#tokenHash: tokenHash}),
+    returnValue: _i13.Future<_i7.AuthResponse>.value(
+      _FakeAuthResponse_9(
+        this,
+        Invocation.method(#verifyPasswordRecovery, [], {#tokenHash: tokenHash}),
+      ),
+    ),
+    returnValueForMissingStub: _i13.Future<_i7.AuthResponse>.value(
+      _FakeAuthResponse_9(
+        this,
+        Invocation.method(#verifyPasswordRecovery, [], {#tokenHash: tokenHash}),
+      ),
+    ),
+  ) as _i13.Future<_i7.AuthResponse>);
+
+  @override
   _i13.Future<_i7.UserResponse> updateUser({required String? newPassword}) =>
       (super.noSuchMethod(
         Invocation.method(#updateUser, [], {#newPassword: newPassword}),

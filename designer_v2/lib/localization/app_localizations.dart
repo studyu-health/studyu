@@ -274,6 +274,12 @@ abstract class AppLocalizations {
   /// **'Set a new password'**
   String get password_recover_page_title;
 
+  /// No description provided for @password_recover_confirm_description.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue to choose a new password for your StudyU account.'**
+  String get password_recover_confirm_description;
+
   /// No description provided for @form_field_email.
   ///
   /// In en, this message translates to:

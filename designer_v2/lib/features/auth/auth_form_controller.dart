@@ -345,6 +345,19 @@ class AuthFormController() extends _$AuthFormController {
         .then((_) => _notificationService.show(Notifications.passwordReset));
   }
 
+  Future<void> confirmPasswordRecovery(String tokenHash) async {
+    try {
+      state = const AsyncValue.loading();
+      await _authRepository.verifyPasswordRecovery(tokenHash: tokenHash);
+      _authRepository.allowPasswordReset = true;
+      _router.dispatch(RoutingIntents.passwordRecovery);
+    } catch (e) {
+      state = AsyncValue.error(e, StackTrace.current);
+    } finally {
+      state = const AsyncValue.data(null);
+    }
+  }
+
   Future<void> recoverPassword() {
     final currentForm = getForm();
     if (currentForm == null || !currentForm.valid) {

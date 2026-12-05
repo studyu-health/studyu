@@ -99,6 +99,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get password_recover_page_title => '새 비밀번호 설정';
 
   @override
+  String get password_recover_confirm_description =>
+      '계속하여 StudyU 계정의 새 비밀번호를 설정하세요.';
+
+  @override
   String get form_field_email => '이메일';
 
   @override

@@ -59,7 +59,7 @@ final class AuthFormControllerProvider
 }
 
 String _$authFormControllerHash() =>
-    r'3e5ce90cda126c544cd08be2ae2af7914b552b38';
+    r'bcd41a1cd59bf2c9d31a2826b5ef9d1d59006d52';
 
 final class AuthFormControllerFamily extends $Family
     with

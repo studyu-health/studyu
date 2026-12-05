@@ -17,6 +17,7 @@ import 'package:studyu_designer_v2/features/auth/auth_form_controller.dart';
 import 'package:studyu_designer_v2/features/auth/auth_scaffold.dart';
 import 'package:studyu_designer_v2/features/auth/login_form_view.dart';
 import 'package:studyu_designer_v2/features/auth/password_forgot_form_view.dart';
+import 'package:studyu_designer_v2/features/auth/password_recovery_confirm_view.dart';
 import 'package:studyu_designer_v2/features/auth/password_recovery_form_view.dart';
 import 'package:studyu_designer_v2/features/auth/signup_form_view.dart';
 import 'package:studyu_designer_v2/features/dashboard/dashboard_page.dart';
@@ -94,6 +95,23 @@ class RouterConf() {
         child: AuthScaffold(
           formKey: AuthFormKey.passwordForgot,
           body: PasswordForgotForm(),
+        ),
+      ),
+    ),
+    GoRoute(
+      path: "/reset_password",
+      name: confirmPasswordRecoveryRouteName,
+      redirect: (context, state) =>
+          state.uri.queryParameters['token_hash'] == null
+          ? '/forgot_password'
+          : null,
+      pageBuilder: (context, state) => MaterialPage(
+        key: RouterKeys.authKey,
+        child: AuthScaffold(
+          formKey: AuthFormKey.passwordRecovery,
+          body: PasswordRecoveryConfirmForm(
+            tokenHash: state.uri.queryParameters['token_hash']!,
+          ),
         ),
       ),
     ),

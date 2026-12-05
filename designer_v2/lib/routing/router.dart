@@ -74,6 +74,13 @@ GoRouter router(Ref ref) {
       return router.namedLocation(name, queryParameters: qParams);
     }
 
+    // The email link carries a one-time token in the query string, which the
+    // splash redirect would drop
+    if (state.matchedLocation ==
+        router.namedLocation(confirmPasswordRecoveryRouteName)) {
+      return null;
+    }
+
     if (!isInitialized()) {
       // Redirect to splash screen while app is pending initialization
       return isOnSplashPage ? null : namedLocForwarded(splashRouteName);
