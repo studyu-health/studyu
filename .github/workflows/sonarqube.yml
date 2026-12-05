@@ -156,8 +156,7 @@ jobs:
       - name: Scan project for pull request
         id: scan_pr
         if: github.event_name == 'pull_request'
-        uses: "SonarSource/sonarqube-scan-action@\
-          c7ee0f9df90b7aa20e8dcf9695dcfe2e7da5b4f2" # v7
+        uses: SonarSource/sonarqube-scan-action@c7ee0f9df90b7aa20e8dcf9695dcfe2e7da5b4f2 # v7
         with:
           args: >
             -Dsonar.pullrequest.key=${{ github.event.pull_request.number }}
@@ -171,8 +170,7 @@ jobs:
       - name: Scan project
         id: scan_push
         if: github.event_name != 'pull_request'
-        uses: "SonarSource/sonarqube-scan-action@\
-          c7ee0f9df90b7aa20e8dcf9695dcfe2e7da5b4f2" # v7
+        uses: SonarSource/sonarqube-scan-action@c7ee0f9df90b7aa20e8dcf9695dcfe2e7da5b4f2 # v7
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
           SONAR_HOST_URL: ${{ vars.SONAR_HOST_URL }}
