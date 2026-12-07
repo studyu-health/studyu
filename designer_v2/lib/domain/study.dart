@@ -114,7 +114,6 @@ extension StudyDuplicateX on Study {
     copy.resultSharing = ResultSharing.private;
     copy.registryPublished = false;
     copy.results = [];
-    copy.collaboratorEmails = [];
     copy.fitbitCredentials = null;
     copy.createdAt = DateTime.now();
 

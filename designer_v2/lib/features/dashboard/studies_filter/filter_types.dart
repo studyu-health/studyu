@@ -37,7 +37,7 @@ enum StudyProperty() {
   resultSharing,
   registryPublished,
   owner, // derived from isOwner
-  editor, // derived from isEditor
+  editor, // legacy filter / disabled Shared With Me placeholder
 }
 
 abstract class const FilterElement() extends Equatable {

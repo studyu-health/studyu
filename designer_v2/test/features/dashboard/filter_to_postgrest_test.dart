@@ -240,7 +240,7 @@ void main() {
       );
     });
 
-    test('editor=true maps to collaborator_emails.cs.{<email>}', () {
+    test('disabled editor filter matches no study', () {
       final group = FilterGroup(
         children: [
           FilterCondition(
@@ -252,7 +252,7 @@ void main() {
       );
       expect(
         buildPostgrestFilterExpression(group, _user(email: 'alice@x.test')),
-        'collaborator_emails.cs.{"alice@x.test"}',
+        'id.is.null',
       );
     });
 

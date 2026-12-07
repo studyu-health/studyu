@@ -455,7 +455,7 @@
   "form_mode_visibility_readonly": "Bedingung anzeigen",
   "validation_number_required": "Die Eingabe muss eine Zahl sein",
   "banner_study_readonly_title": "Die Studie kann nicht bearbeitet werden.",
-  "banner_study_readonly_description": "Du kannst nur Studien bearbeiten, die du selbst erstellt hast oder die mit dir zur Mitarbeit geteilt wurden. Studien, die bereits gestartet sind, können grundsätzlich nicht mehr verändert werden.",
+  "banner_study_readonly_description": "Du kannst nur Studien bearbeiten, die du selbst erstellt hast. Studien, die bereits gestartet sind, können grundsätzlich nicht mehr verändert werden.",
   "banner_study_closed_title": "Diese Studie ist geschlossen.",
   "banner_study_closed_description": "Neue Teilnehmer können sich nicht in diese Studie einschreiben.",
   "form_section_scheduling": "Zeitplan & Einhaltung",

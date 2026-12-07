@@ -141,7 +141,6 @@ class StudyUApiClient({
     'title',
     'description',
     'user_id',
-    'collaborator_emails',
     'participation',
     'result_sharing',
     'status',
@@ -319,7 +318,8 @@ class StudyUApiClient({
       case StudiesFilter.owned:
         return q.eq('user_id', currentUser.id);
       case StudiesFilter.shared:
-        return q.contains('collaborator_emails', [currentUser.email ?? '']);
+        // Disabled until UUID-based study membership is implemented.
+        return q.isFilter('id', null);
       case StudiesFilter.public:
         return q.or('registry_published.eq.true,result_sharing.eq.public');
       case StudiesFilter.all:

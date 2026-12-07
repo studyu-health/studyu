@@ -37,7 +37,7 @@
   "banner_study_closed_description": "새로운 참여자는 더 이상 이 연구에 등록할 수 없습니다.",
   "banner_study_closed_title": "이 연구는 신규 등록이 마감되었습니다.",
   "banner_study_preview_unavailable": "다음 정보를 수정해야 미리보기를 사용할 수 있습니다:",
-  "banner_study_readonly_description": "소유자 또는 공동 작업자로 지정된 연구만 수정할 수 있습니다. 이미 시작된 연구는 누구도 수정할 수 없습니다.",
+  "banner_study_readonly_description": "본인이 소유한 연구만 수정할 수 있습니다. 이미 시작된 연구는 누구도 수정할 수 없습니다.",
   "banner_study_readonly_title": "이 연구는 편집할 수 없습니다.",
   "banner_study_test_unavailable": "다음 정보를 수정해야 테스트 모드를 사용할 수 있습니다:",
   "banner_text_study_analyze_draft": "아직 연구를 시작하지 않아 이 페이지에는 테스트 중 생성된 데이터가 표시됩니다.\n실제 참여자를 대상으로 연구를 시작하면 이 페이지의 테스트 데이터는 초기화됩니다.",

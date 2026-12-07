@@ -223,17 +223,7 @@ class StudyRepository({
         },
         isAvailable: model.canCopy(currentUser),
       ),
-      /*
-      TODO re-implement this properly
-      ModelAction(
-        type: StudyActionType.addCollaborator,
-        label: "Add collaborator".hardcoded,
-        onExecute: () {
-          print("Adding collaborator: ${study.title ?? ''}");
-        },
-        isAvailable: study.isOwner(authRepository.currentUser!),
-      ),
-       */
+      // Future collaboration must use UUID-based study membership.
       ModelAction(
         type: StudyActionType.export,
         label: StudyActionType.export.string,

@@ -78,8 +78,6 @@ class Study extends SupabaseObjectFunctions<Study>
   late ReportSpecification reportSpecification = ReportSpecification();
   @JsonKey(defaultValue: [])
   late List<StudyResult> results = [];
-  @JsonKey(name: 'collaborator_emails', defaultValue: [])
-  late List<String> collaboratorEmails = [];
   @JsonKey(name: 'registry_published', defaultValue: false)
   late bool registryPublished = false;
 
@@ -351,10 +349,7 @@ class Study extends SupabaseObjectFunctions<Study>
 
   bool isOwner(User? user) => user != null && userId == user.id;
 
-  bool isEditor(User? user) =>
-      user != null && collaboratorEmails.contains(user.email);
-
-  bool canEdit(User? user) => user != null && (isOwner(user) || isEditor(user));
+  bool canEdit(User? user) => isOwner(user);
 
   bool get hasEligibilityCheck =>
       eligibilityCriteria.isNotEmpty && questionnaire.questions.isNotEmpty;

@@ -66,7 +66,7 @@ class FilterEvaluator() {
       case StudyProperty.owner:
         return study.isOwner(user);
       case StudyProperty.editor:
-        return study.isEditor(user);
+        return false; // Collaboration is not implemented.
     }
   }
 

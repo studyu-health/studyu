@@ -34,8 +34,7 @@ INSERT INTO public.study (
   updated_at,
   user_id,
   participation,
-  result_sharing,
-  collaborator_emails
+  result_sharing
 ) VALUES(
   '{"email":"example@example.com","phone":"0123456789","website":"https://studyu.health","researchers":"StudyU Researcher","organization":"StudyU","institutionalReviewBoard":"This study has not been submitted to the IRB Board. It is for illustration purposes of StudyU only.","institutionalReviewBoardNumber":"N/A"}',
   'Study: status=running, registry_published=true, participation=open, result_sharing=public',
@@ -54,8 +53,7 @@ INSERT INTO public.study (
   -- participation ('open', 'invite')
   'open',
   -- result_sharing ('public', 'organization', 'private')
-  'public',
-  '{}'
+  'public'
 );
 
 INSERT INTO public.study (
@@ -77,8 +75,7 @@ INSERT INTO public.study (
   updated_at,
   user_id,
   participation,
-  result_sharing,
-  collaborator_emails
+  result_sharing
 ) VALUES(
   '{"email":"example@example.com","phone":"0123456789","website":"https://studyu.health","researchers":"StudyU Researcher","organization":"StudyU","institutionalReviewBoard":"This study has not been submitted to the IRB Board. It is for illustration purposes of StudyU only.","institutionalReviewBoardNumber":"N/A"}',
   'Study: status=running, registry_published=false, participation=open, result_sharing=public',
@@ -97,8 +94,7 @@ INSERT INTO public.study (
   -- participation ('open', 'invite')
   'open',
   -- result_sharing ('public', 'organization', 'private')
-  'public',
-  '{}'
+  'public'
 );
 
 INSERT INTO public.study (
@@ -120,8 +116,7 @@ INSERT INTO public.study (
   updated_at,
   user_id,
   participation,
-  result_sharing,
-  collaborator_emails
+  result_sharing
 ) VALUES(
   '{"email":"example@example.com","phone":"0123456789","website":"https://studyu.health","researchers":"StudyU Researcher","organization":"StudyU","institutionalReviewBoard":"This study has not been submitted to the IRB Board. It is for illustration purposes of StudyU only.","institutionalReviewBoardNumber":"N/A"}',
   'Study: status=running, registry_published=false, participation=invite, result_sharing=public',
@@ -140,8 +135,7 @@ INSERT INTO public.study (
   -- participation ('open', 'invite')
   'invite',
   -- result_sharing ('public', 'organization', 'private')
-  'public',
-  '{}'
+  'public'
 );
 
 -- only accessible with invite
@@ -164,8 +158,7 @@ INSERT INTO public.study (
   updated_at,
   user_id,
   participation,
-  result_sharing,
-  collaborator_emails
+  result_sharing
 ) VALUES(
   '{"email":"example@example.com","phone":"0123456789","website":"https://studyu.health","researchers":"StudyU Researcher","organization":"StudyU","institutionalReviewBoard":"This study has not been submitted to the IRB Board. It is for illustration purposes of StudyU only.","institutionalReviewBoardNumber":"N/A"}',
   'Study: status=running, registry_published=false, participation=invite, result_sharing=private',
@@ -184,8 +177,7 @@ INSERT INTO public.study (
   -- participation ('open', 'invite')
   'invite',
   -- result_sharing ('public', 'organization', 'private')
-  'private',
-  '{}'
+  'private'
 );
 
 --
@@ -212,8 +204,7 @@ INSERT INTO public.study (
   updated_at,
   user_id,
   participation,
-  result_sharing,
-  collaborator_emails
+  result_sharing
 ) VALUES(
   '{"email":"example@example.com","phone":"0123456789","website":"https://studyu.health","researchers":"StudyU Researcher","organization":"StudyU","institutionalReviewBoard":"This study has not been submitted to the IRB Board. It is for illustration purposes of StudyU only.","institutionalReviewBoardNumber":"N/A"}',
   'Study: status=draft, registry_published=true, participation=open, result_sharing=public',
@@ -232,8 +223,7 @@ INSERT INTO public.study (
   -- participation ('open', 'invite')
   'open',
   -- result_sharing ('public', 'organization', 'private')
-  'public',
-  '{}'
+  'public'
 );
 
 INSERT INTO public.study (
@@ -255,8 +245,7 @@ INSERT INTO public.study (
   updated_at,
   user_id,
   participation,
-  result_sharing,
-  collaborator_emails
+  result_sharing
 ) VALUES(
   '{"email":"example@example.com","phone":"0123456789","website":"https://studyu.health","researchers":"StudyU Researcher","organization":"StudyU","institutionalReviewBoard":"This study has not been submitted to the IRB Board. It is for illustration purposes of StudyU only.","institutionalReviewBoardNumber":"N/A"}',
   'Study: status=draft, registry_published=false, participation=invite, result_sharing=private',
@@ -275,8 +264,7 @@ INSERT INTO public.study (
   -- participation ('open', 'invite')
   'invite',
   -- result_sharing ('public', 'organization', 'private')
-  'private',
-  '{}'
+  'private'
 );
 
 --
@@ -284,7 +272,7 @@ INSERT INTO public.study (
 --
 
 -- plan tests in advance, this ensures the proper number of tests have been run.
-SELECT plan(28);
+SELECT plan(30);
 
 -- UNRESTRICTED TESTS
 
@@ -320,6 +308,19 @@ SELECT is(email, 'test_creator_1@studyu.health', 'Check if a user can only retri
 
 SELECT tests.authenticate_as('test_creator_2');
 SELECT is(email, 'test_creator_2@studyu.health', 'Check if a user can only retrieve his user') FROM public.user;
+
+-- Owner-only authorization: public read access must not confer editing.
+SELECT ok(
+  NOT public.can_edit(auth.uid(), s),
+  'Non-owner cannot edit another account''s public study'
+)
+FROM public.study s
+WHERE title = 'Study: status=running, registry_published=true, participation=open, result_sharing=public';
+
+SELECT tests.authenticate_as('test_creator_1');
+SELECT ok(public.can_edit(auth.uid(), s), 'Owner can edit own study')
+FROM public.study s
+WHERE title = 'Study: status=running, registry_published=true, participation=open, result_sharing=public';
 
 -- CONSUMER TESTS
 
@@ -408,8 +409,7 @@ INSERT INTO public.study (
   results,
   user_id,
   participation,
-  result_sharing,
-  collaborator_emails
+  result_sharing
 ) VALUES (
   '{"email":"cascade@example.com","phone":"0123456789","website":"https://studyu.health","researchers":"StudyU Researcher","organization":"StudyU","institutionalReviewBoard":"N/A","institutionalReviewBoardNumber":"N/A"}',
   'Study: delete cascade regression',
@@ -427,8 +427,7 @@ INSERT INTO public.study (
   '[]',
   (tests.get_supabase_user('test_creator_1') ->> 'id')::uuid,
   'invite',
-  'private',
-  '{}'
+  'private'
 );
 
 INSERT INTO public.study_invite (code, study_id, preselected_intervention_ids)

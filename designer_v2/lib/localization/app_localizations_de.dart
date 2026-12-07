@@ -1165,7 +1165,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get banner_study_readonly_description =>
-      'Du kannst nur Studien bearbeiten, die du selbst erstellt hast oder die mit dir zur Mitarbeit geteilt wurden. Studien, die bereits gestartet sind, können grundsätzlich nicht mehr verändert werden.';
+      'Du kannst nur Studien bearbeiten, die du selbst erstellt hast. Studien, die bereits gestartet sind, können grundsätzlich nicht mehr verändert werden.';
 
   @override
   String get banner_study_closed_title => 'Diese Studie ist geschlossen.';

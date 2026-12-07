@@ -29,8 +29,7 @@ BEGIN
       updated_at,
       user_id,
       participation,
-      result_sharing,
-      collaborator_emails
+      result_sharing
     ) VALUES(
       '{"email":"example@example.com","phone":"0123456789","website":"https://studyu.health","researchers":"StudyU Researcher","organization":"StudyU","institutionalReviewBoard":"This study has not been submitted to the IRB Board. It is for illustration purposes of StudyU only.","institutionalReviewBoardNumber":"N/A"}',
       'Public demo study of user1',
@@ -49,8 +48,7 @@ BEGIN
       -- participation ('open', 'invite')
       'open',
       -- result_sharing ('public', 'organization', 'private')
-      'public',
-      '{}'
+      'public'
     );
 END $$;
 

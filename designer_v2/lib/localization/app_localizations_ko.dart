@@ -1122,7 +1122,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get banner_study_readonly_description =>
-      '소유자 또는 공동 작업자로 지정된 연구만 수정할 수 있습니다. 이미 시작된 연구는 누구도 수정할 수 없습니다.';
+      '본인이 소유한 연구만 수정할 수 있습니다. 이미 시작된 연구는 누구도 수정할 수 없습니다.';
 
   @override
   String get banner_study_closed_title => '이 연구는 신규 등록이 마감되었습니다.';

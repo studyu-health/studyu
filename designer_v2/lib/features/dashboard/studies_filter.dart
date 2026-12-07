@@ -66,7 +66,7 @@ extension StudiesFilterByUser on StudiesFilter {
       case StudiesFilter.owned:
         return studies.where((s) => s.isOwner(user));
       case StudiesFilter.shared:
-        return studies.where((s) => s.isEditor(user));
+        return const <Study>[];
       case StudiesFilter.public:
         // show studies published to registry irrespective of their status
         return studies.where(

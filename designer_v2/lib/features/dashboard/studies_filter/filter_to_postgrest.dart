@@ -56,15 +56,13 @@ String _renderCondition(FilterCondition condition, User currentUser) {
   }
 
   if (property == StudyProperty.editor) {
+    // Legacy persisted filters and the disabled Shared With Me placeholder.
+    // Study IDs are non-null: no account currently has an editor role.
     final isEditor = condition.value == true;
     final eqOp = condition.operator == FilterOperator.notEquals
         ? !isEditor
         : isEditor;
-    final email = currentUser.email ?? '';
-    final emailLiteral = _formatScalar(email);
-    return eqOp
-        ? 'collaborator_emails.cs.{$emailLiteral}'
-        : 'collaborator_emails.not.cs.{$emailLiteral}';
+    return eqOp ? 'id.is.null' : 'id.not.is.null';
   }
 
   final column = _columnFor(property);

@@ -1152,7 +1152,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get banner_study_readonly_description =>
-      'You can only make changes to studies where you are an owner or collaborator. Studies that have been launched cannot be changed by anyone.';
+      'You can only make changes to studies that you own. Studies that have been launched cannot be changed by anyone.';
 
   @override
   String get banner_study_closed_title => 'This study is closed.';

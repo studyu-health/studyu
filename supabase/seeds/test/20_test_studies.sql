@@ -21,8 +21,7 @@ BEGIN;
       updated_at,
       user_id,
       participation,
-      result_sharing,
-      collaborator_emails
+      result_sharing
     ) VALUES(
       '22222222-2222-4222-8222-222222222222',
       '{"email":"example@example.com","phone":"0123456789","website":"https://studyu.health","researchers":"StudyU Researcher","organization":"StudyU","institutionalReviewBoard":"This study has not been submitted to the IRB Board. It is for illustration purposes of StudyU only.","institutionalReviewBoardNumber":"N/A"}',
@@ -42,8 +41,7 @@ BEGIN;
       -- participation ('open', 'invite')
       'open',
       -- result_sharing ('public', 'organization', 'private')
-      'public',
-      '{}'
+      'public'
     )
     ON CONFLICT (id) DO UPDATE SET
       user_id = EXCLUDED.user_id,
