@@ -30,6 +30,12 @@
       "minimumReleaseAge": "7 days"
     },
     {
+      "description": "Raise pub constraints for in-range releases; the default replace strategy skips them",
+      "matchManagers": ["pub"],
+      "matchDatasources": ["dart"],
+      "rangeStrategy": "bump"
+    },
+    {
       "description": "Group minor and patch updates into one PR",
       "matchUpdateTypes": ["minor", "patch"],
       "groupName": "all-non-major-dependencies"
@@ -47,6 +53,29 @@
         "This PR contains major (breaking) dependency updates. Review each dependency's changelog before merging.",
         "Remove the `Do not merge` label when the updates are approved."
       ]
+    },
+    {
+      "description": "A 0.x minor bump is breaking in semver; treat it like a major update",
+      "matchManagers": ["pub"],
+      "matchUpdateTypes": ["minor"],
+      "matchCurrentValue": "/^\\^0\\./",
+      "groupName": "major updates with breaking changes (review required)",
+      "groupSlug": "major-major-dependencies",
+      "addLabels": ["Do not merge"],
+      "commitMessageAction": "",
+      "commitMessageExtra": "",
+      "prTitleStrict": true,
+      "prBodyNotes": [
+        "This PR contains major (breaking) dependency updates. Review each dependency's changelog before merging.",
+        "Remove the `Do not merge` label when the updates are approved."
+      ]
+    },
+    {
+      "description": "CI runtime majors (Ruby, Java, Node) change deploy and release jobs; keep them out of the package PR",
+      "matchUpdateTypes": ["major"],
+      "matchDepNames": ["ruby", "java-jdk", "node"],
+      "groupName": "CI runtime major updates (review required)",
+      "groupSlug": "ci-runtime"
     },
     {
       "description": "Group Flutter and Dart SDK updates into one PR without release soak",
