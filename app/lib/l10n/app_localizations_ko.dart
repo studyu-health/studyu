@@ -523,7 +523,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get private_study_invite_code => '초대 코드 입력';
 
   @override
-  String get private_study_invite_code_description => '연구팀에서 받은 코드를 입력하세요.';
+  String get private_study_invite_code_description =>
+      '연구팀에서 받은 초대 코드나 링크를 입력하거나 붙여넣으세요.';
 
   @override
   String get invite_code => '초대 코드';
@@ -1296,9 +1297,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get you_have_been_invited => '연구에 초대되었습니다!';
 
   @override
-  String get download_app_join => 'StudyU 앱 다운로드 및 연구 참여';
-
-  @override
   String get deleted_study_error_title => '연구를 이용할 수 없습니다';
 
   @override
@@ -1612,9 +1610,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get scan_invite_code_description => '카메라를 연구 초대 QR 코드에 맞추세요.';
 
   @override
-  String get open_study_app => 'StudyU Health에서 열기';
-
-  @override
   String get invite_landing_google_play => 'Google Play에서 다운로드';
 
   @override
@@ -1628,7 +1623,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get invite_landing_step_join_description =>
-      '휴대전화에서 StudyU Health를 열고 “초대 코드로 참여”를 눌러 주세요. 초대 코드를 입력하거나 QR 코드를 스캔해 연구에 참여할 수 있습니다.';
+      '휴대전화에서 StudyU Health를 열고 “초대 코드로 참여”를 누르세요. 코드를 입력하거나 붙여넣거나 QR 코드를 스캔한 뒤 “계속”을 누르세요.';
 
   @override
   String get invite_landing_invited_title => '연구 참여 초대를 받았습니다';
@@ -1679,4 +1674,35 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get time_format_24_hour => '24시간제 (14:30)';
+
+  @override
+  String get invite_landing_open_or_download => '앱 열기 또는 설치';
+
+  @override
+  String get invite_landing_paste_after_install =>
+      '초대 링크가 복사됩니다. 설치 후 앱을 열어 소개를 마치고, “초대 코드로 참여”에서 링크를 붙여넣고 계속하세요.';
+
+  @override
+  String get invite_landing_troubleshoot => '링크가 작동하지 않나요?';
+
+  @override
+  String get invite_landing_manual_steps =>
+      'StudyU Health를 여세요. “초대 코드로 참여”를 누르고 다음 코드를 입력하세요:';
+
+  @override
+  String get invite_landing_copy_error =>
+      '초대 링크를 복사하지 못했습니다. 앱을 설치한 후 아래 코드를 입력할 수 있습니다.';
+
+  @override
+  String get invite_landing_open_error => '앱이나 스토어를 열지 못했습니다. 다시 시도해 주세요.';
+
+  @override
+  String get invite_paste => '붙여넣기';
+
+  @override
+  String get invite_paste_invalid => 'StudyU 초대 링크 또는 초대 코드를 복사한 후 다시 시도해 주세요.';
+
+  @override
+  String get invite_paste_error =>
+      '클립보드를 읽지 못했습니다. 붙여넣기를 허용하거나 초대 코드를 직접 입력해 주세요.';
 }

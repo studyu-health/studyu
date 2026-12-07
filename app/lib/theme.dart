@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 const primaryColor = Colors.blue;
 const accentColor = Colors.orange;
+// Blue 800 keeps text at 4.5:1 or more on white and tinted surfaces; Colors.blue gives 3.1:1.
+final inviteActionColor = Colors.blue.shade800;
 
 class ThemeConfig() {
   static SliderThemeData coloredSliderTheme(ThemeData theme) => SliderThemeData(
