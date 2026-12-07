@@ -65,13 +65,13 @@ jobs:
       - name: Set up ruby env
         uses: ruby/setup-ruby@v1
         with:
-          ruby-version: "3.4" # do not use head
+          ruby-version: "4.0" # do not use head
           bundler-cache: true
 
       - name: Set up java env
         uses: actions/setup-java@v5
         with:
-          java-version: 17
+          java-version: 25
           distribution: temurin
 
       - name: Bundle install for Android Gemfile
@@ -139,7 +139,7 @@ jobs:
       - name: Set up ruby env
         uses: ruby/setup-ruby@v1
         with:
-          ruby-version: "3.4" # do not use head
+          ruby-version: "4.0" # do not use head
           # todo
           bundler-cache: false
 
