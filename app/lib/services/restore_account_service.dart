@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:studyu_app/models/app_state.dart';
 import 'package:studyu_app/services/pending_deep_link_service.dart';
@@ -6,6 +8,7 @@ import 'package:studyu_app/util/schedule_notifications.dart';
 import 'package:studyu_core/core.dart';
 import 'package:studyu_flutter_common/studyu_flutter_common.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:uuid/uuid.dart';
 
 const bool Function() _defaultUserLoggedIn = isUserLoggedIn;
 
@@ -177,12 +180,12 @@ class RestoreAccountService() {
 
   static Future<bool> _confirmRecovery() async {
     try {
-      return await Supabase.instance.client.rpc('confirm_recovered_account') ==
-          true;
-    } catch (e) {
-      StudyULogger.warning('Error confirming recovered account: $e');
-      return false;
+      await SecureStorage.delete(participantRecoveryAttemptKey);
+    } catch (_) {
+      // Sign-in succeeded. A local cleanup failure must not undo recovery.
+      StudyULogger.warning('Could not clear local recovery attempt');
     }
+    return true;
   }
 
   static Future<List<String>?> getRecoveryPhrase() async {
@@ -206,8 +209,8 @@ class RestoreAccountService() {
       final id = BigInt.parse(sanitizedId, radix: 16);
       _cachedUserId = currentUserId;
       return _cachedPhrase = encode(id);
-    } on FormatException catch (e) {
-      StudyULogger.warning('Failed to parse recovery ID: $e');
+    } on FormatException {
+      StudyULogger.warning('Failed to parse recovery ID');
       return null;
     }
   }
@@ -261,8 +264,8 @@ class RestoreAccountService() {
         StudyULogger.warning('Failed to get recovery_id: $error');
         return null;
       }
-    } catch (e) {
-      StudyULogger.warning('Error getting recovery_id: $e');
+    } catch (_) {
+      StudyULogger.warning('Error getting recovery ID');
       return null;
     }
   }
@@ -282,7 +285,7 @@ class RestoreAccountService() {
       _cachedUserId = currentUserId;
       return phrase;
     } on FormatException catch (e) {
-      StudyULogger.warning('Failed to parse rotated recovery ID: $e');
+      StudyULogger.warning('Failed to parse rotated recovery ID');
       return null;
     }
   }
@@ -293,8 +296,8 @@ class RestoreAccountService() {
       if (response is String) return response;
       StudyULogger.warning('Unexpected rotate_recovery_id response');
       return null;
-    } catch (e) {
-      StudyULogger.warning('Error rotating recovery_id: $e');
+    } catch (_) {
+      StudyULogger.warning('Error rotating recovery ID');
       return null;
     }
   }
@@ -359,19 +362,62 @@ class RestoreAccountService() {
       if (uuidString == null) {
         return RecoveryResult(success: false, error: 'invalid_recovery_id');
       }
+      // Save the attempt before the RPC. A lost response or app restart can
+      // retry with the same credential, without storing it on the server.
+      final saved = await SecureStorage.read(participantRecoveryAttemptKey);
+      Map<String, dynamic>? attempt;
+      if (saved != null) {
+        try {
+          final decoded = jsonDecode(saved);
+          if (decoded is Map<String, dynamic> &&
+              decoded['recovery_id'] == uuidString &&
+              decoded['attempt_id'] is String &&
+              decoded['password'] is String) {
+            attempt = decoded;
+          }
+        } on FormatException {
+          // Replace invalid local state with a new attempt.
+        }
+      }
+      final currentAttempt = attempt ??
+          <String, dynamic>{
+            'recovery_id': uuidString,
+            'attempt_id': const Uuid().v4(),
+            'password': const Uuid().v4(),
+          };
+      await SecureStorage.write(
+        participantRecoveryAttemptKey,
+        jsonEncode(currentAttempt),
+      );
       final response = await Supabase.instance.client.rpc(
-        'recover_account',
-        params: {'p_recovery_id': uuidString},
+        'recover_account_v2',
+        params: {
+          'p_recovery_id': uuidString,
+          'p_new_password': currentAttempt['password'],
+          'p_attempt_id': currentAttempt['attempt_id'],
+        },
       );
 
       if (response is Map<String, dynamic>) {
+        if (response['success'] == true) {
+          return RecoveryResult.fromJson({
+            ...response,
+            'password': currentAttempt['password'],
+          });
+        }
+        if (response['error'] == 'recovery_restart_required') {
+          // Do not automatically supersede a newer recovery. The participant
+          // can explicitly start a new attempt.
+          await SecureStorage.delete(participantRecoveryAttemptKey);
+          return RecoveryResult(success: false, error: 'recovery_failed');
+        }
         return RecoveryResult.fromJson(response);
       } else {
-        StudyULogger.warning('Unexpected response format: $response');
+        StudyULogger.warning('Unexpected recovery response format');
         return RecoveryResult(success: false, error: 'recovery_failed');
       }
-    } catch (e) {
-      StudyULogger.warning('RPC call failed: $e');
+    } catch (_) {
+      StudyULogger.warning('Recovery RPC call failed');
       return RecoveryResult(success: false, error: 'recovery_network_error');
     }
   }
@@ -442,8 +488,8 @@ class RestoreAccountService() {
               email: result.email,
               password: result.password,
             );
-    } catch (e, stackTrace) {
-      StudyULogger.warning('Error in performRecovery: $e\n$stackTrace');
+    } catch (_) {
+      StudyULogger.warning('Account recovery failed');
       return RecoveryResult(success: false, error: 'recovery_network_error');
     }
   }

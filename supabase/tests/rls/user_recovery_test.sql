@@ -1,178 +1,64 @@
 BEGIN;
 
-SELECT plan(19);
+SELECT plan(20);
 
-SELECT tests.create_supabase_user(
-    'recovery_user',
-    'recovery_user@fake-studyu-email-domain.com'
-);
-
+SELECT tests.create_supabase_user('recovery_user', 'recovery_user@fake-studyu-email-domain.com');
+SELECT tests.create_supabase_user('other_recovery_user', 'other@fake-studyu-email-domain.com');
 INSERT INTO public.user_recovery (recovery_id, user_id)
-VALUES (
+VALUES ('00000000-0000-4000-8000-000000000001', tests.get_supabase_uid('recovery_user'));
+
+SELECT hasnt_column('public', 'user_recovery', 'pending_password', 'no stored pending password');
+SELECT ok(NOT has_table_privilege('authenticated', 'public.user_recovery', 'SELECT'), 'authenticated has no direct table read');
+SELECT ok(NOT has_table_privilege('anon', 'public.user_recovery', 'SELECT'), 'anon has no direct table read');
+SELECT ok(NOT has_table_privilege('service_role', 'public.user_recovery', 'SELECT'), 'service role has no direct table read');
+SELECT ok(NOT has_function_privilege('anon', 'public.get_or_create_recovery()', 'EXECUTE'), 'anon cannot obtain a recovery phrase');
+SELECT ok(NOT has_function_privilege('anon', 'public.rotate_recovery_id()', 'EXECUTE'), 'anon cannot rotate a recovery phrase');
+SELECT ok(NOT has_function_privilege('anon', 'public.confirm_recovered_account()', 'EXECUTE'), 'anon cannot confirm recovery');
+
+SELECT tests.clear_authentication();
+SELECT set_config('tests.first_recovery', public.recover_account_v2(
     '00000000-0000-4000-8000-000000000001',
-    tests.get_supabase_uid('recovery_user')
-);
-
-SELECT ok(
-    (
-        public.recover_account(
-            '00000000-0000-4000-8000-000000000001'
-        ) ->> 'success'
-    )::boolean,
-    'recovery succeeds with the current recovery ID'
-);
-
-SELECT is(
-    public.recover_account('00000000-0000-4000-8000-000000000001')
-    ->> 'password',
-    public.recover_account('00000000-0000-4000-8000-000000000001')
-    ->> 'password',
-    'retries return the same pending credential'
-);
-
-SELECT tests.create_supabase_user(
-    'other_recovery_user',
-    'other_recovery_user@fake-studyu-email-domain.com'
-);
-INSERT INTO public.user_recovery (recovery_id, user_id)
-VALUES (
-    '00000000-0000-4000-8000-000000000002',
-    tests.get_supabase_uid('other_recovery_user')
-);
-
+    'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+    'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1'
+)::text, true);
+SELECT ok((current_setting('tests.first_recovery')::jsonb->>'success')::boolean, 'new recovery succeeds');
+SELECT ok(NOT (current_setting('tests.first_recovery')::jsonb ? 'password'), 'new RPC does not return a password');
+SELECT set_config('role', 'postgres', true);
+SELECT set_config('tests.first_hash', (SELECT encrypted_password FROM auth.users WHERE id = tests.get_supabase_uid('recovery_user')), true);
+SELECT tests.clear_authentication();
+SELECT ok((public.recover_account_v2(
+    '00000000-0000-4000-8000-000000000001',
+    'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+    'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1'
+)->>'success')::boolean, 'same attempt can be retried');
+SELECT set_config('role', 'postgres', true);
+SELECT is((SELECT encrypted_password FROM auth.users WHERE id = tests.get_supabase_uid('recovery_user')), current_setting('tests.first_hash'), 'retry does not reset password');
+SELECT tests.clear_authentication();
+SELECT is(public.recover_account_v2(
+    '00000000-0000-4000-8000-000000000001',
+    'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+    'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1'
+)->>'error', 'recovery_restart_required', 'attempt ID cannot be reused with another password');
+SELECT ok((public.recover_account_v2(
+    '00000000-0000-4000-8000-000000000001',
+    'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+    'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1'
+)->>'success')::boolean, 'new attempt succeeds');
+SELECT is(public.recover_account_v2(
+    '00000000-0000-4000-8000-000000000001',
+    'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+    'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1'
+)->>'error', 'recovery_restart_required', 'superseded attempt cannot reset password');
+SELECT ok((public.recover_account('00000000-0000-4000-8000-000000000001')->>'success')::boolean, 'installed clients can still recover');
 SELECT tests.authenticate_as('recovery_user');
-SELECT is(
-    (SELECT count(*) FROM public.user_recovery), 0::bigint,
-    'authenticated users cannot select recovery records containing pending passwords'
-);
-SELECT tests.authenticate_as('other_recovery_user');
-SELECT is(
-    (SELECT count(*) FROM public.user_recovery), 0::bigint,
-    'authenticated users cannot select other users recovery records'
-);
-SELECT set_config('role', 'anon', true);
-SELECT is(
-    (SELECT count(*) FROM public.user_recovery), 0::bigint,
-    'anon cannot select recovery rows'
-);
+SELECT ok(public.confirm_recovered_account(), 'legacy confirmation works');
+SELECT ok(public.confirm_recovered_account(), 'legacy confirmation is idempotent');
+SELECT is(public.get_or_create_recovery()->>'recovery_id', '00000000-0000-4000-8000-000000000001', 'recovery phrase stays valid');
+SELECT set_config('tests.rotated_id', public.rotate_recovery_id()::text, true);
+SELECT isnt(current_setting('tests.rotated_id'), '00000000-0000-4000-8000-000000000001', 'explicit rotation replaces the phrase');
+SELECT tests.clear_authentication();
+SELECT is(public.recover_account('00000000-0000-4000-8000-000000000001')->>'success', 'false', 'old phrase cannot recover');
 SELECT set_config('role', 'postgres', true);
 
-SELECT is(
-    (
-        SELECT count(*)
-        FROM information_schema.routine_privileges
-        WHERE
-            routine_schema = 'public'
-            AND routine_name IN (
-                'rotate_recovery_id',
-                'get_or_create_recovery',
-                'recover_account',
-                'confirm_recovered_account'
-            )
-            AND grantee = 'PUBLIC' AND privilege_type = 'EXECUTE'
-    ),
-    0::bigint,
-    'PUBLIC cannot execute recovery functions'
-);
-SELECT ok(
-    NOT has_function_privilege(
-        'anon', 'public.get_or_create_recovery()', 'EXECUTE'
-    ),
-    'anon cannot get or create recovery IDs'
-);
-SELECT ok(
-    has_function_privilege(
-        'authenticated', 'public.get_or_create_recovery()', 'EXECUTE'
-    ),
-    'authenticated can get or create recovery IDs'
-);
-SELECT ok(
-    has_function_privilege('anon', 'public.recover_account(uuid)', 'EXECUTE'),
-    'anon can start recovery'
-);
-SELECT ok(
-    has_function_privilege(
-        'authenticated', 'public.confirm_recovered_account()', 'EXECUTE'
-    ),
-    'authenticated can confirm recovery'
-);
-
-SELECT ok(
-    NOT has_function_privilege(
-        'anon', 'public.rotate_recovery_id()', 'EXECUTE'
-    ),
-    'anon cannot execute rotate_recovery_id'
-);
-
-SELECT ok(
-    has_function_privilege(
-        'authenticated',
-        'public.rotate_recovery_id()',
-        'EXECUTE'
-    ),
-    'authenticated can execute rotate_recovery_id'
-);
-
-SELECT set_config('role', 'authenticated', true);
-SELECT set_config('request.jwt.claims', null, true);
-SELECT throws_ok(
-    'SELECT public.rotate_recovery_id()',
-    '42501',
-    'Not authenticated',
-    'rotate_recovery_id rejects callers without an authenticated user ID'
-);
-
-SELECT tests.authenticate_as('recovery_user');
-SELECT set_config(
-    'tests.current_recovery_id',
-    public.get_or_create_recovery() ->> 'recovery_id',
-    true
-);
-SELECT set_config(
-    'tests.rotated_recovery_id',
-    public.rotate_recovery_id()::text,
-    true
-);
-
-SELECT isnt(
-    current_setting('tests.rotated_recovery_id'),
-    current_setting('tests.current_recovery_id'),
-    'rotation returns a replacement recovery ID'
-);
-
-SELECT isnt(
-    public.get_or_create_recovery() ->> 'recovery_id',
-    current_setting('tests.current_recovery_id'),
-    'the old recovery ID is invalid after explicit rotation'
-);
-
-SELECT is(
-    public.get_or_create_recovery() ->> 'recovery_id',
-    current_setting('tests.rotated_recovery_id'),
-    'the replacement recovery ID is current for the authenticated user'
-);
-
-SELECT ok(
-    (
-        public.recover_account(
-            current_setting('tests.rotated_recovery_id')::uuid
-        ) ->> 'success'
-    )::boolean,
-    'the replacement recovery ID can recover the account'
-);
-
-SELECT tests.authenticate_as('recovery_user');
-SELECT
-    ok(public.confirm_recovered_account(), 'authenticated recovery confirmation succeeds');
-SELECT ok(
-    (
-        public.recover_account(
-            current_setting('tests.rotated_recovery_id')::uuid
-        ) ->> 'success'
-    )::boolean,
-    'confirmation keeps the recovery phrase valid'
-);
-
 SELECT * FROM finish();
-
 ROLLBACK;

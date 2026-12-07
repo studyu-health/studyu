@@ -7,6 +7,7 @@ const fakeStudyUEmailDomain = 'fake-studyu-email-domain.com';
 String selectedSubjectIdKey = 'selected_study_object_id';
 const userEmailKey = 'user_email';
 const userPasswordKey = 'user_password';
+const participantRecoveryAttemptKey = 'participant_recovery_attempt';
 const cacheSubjectKey = "cache_subject";
 
 Future<void> storeFakeUserEmailAndPassword(
@@ -89,6 +90,7 @@ Future<void> deleteActiveStudyReference() async {
 Future<void> deleteLocalData() async {
   await SecureStorage.delete(userEmailKey);
   await SecureStorage.delete(userPasswordKey);
+  await SecureStorage.delete(participantRecoveryAttemptKey);
   await SecureStorage.delete(selectedSubjectIdKey);
   await SecureStorage.delete(cacheSubjectKey);
 }
