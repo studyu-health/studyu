@@ -750,19 +750,6 @@ class MockUserRepository extends _i1.Mock implements _i17.UserRepository {
   ) as _i13.Future<_i5.StudyUUser>);
 
   @override
-  _i13.Future<_i5.StudyUUser> updateLanguage(
-    String? language,
-  ) => (super.noSuchMethod(
-    Invocation.method(#updateLanguage, [language]),
-    returnValue: _i13.Future<_i5.StudyUUser>.value(
-      _FakeStudyUUser_11(this, Invocation.method(#updateLanguage, [language])),
-    ),
-    returnValueForMissingStub: _i13.Future<_i5.StudyUUser>.value(
-      _FakeStudyUUser_11(this, Invocation.method(#updateLanguage, [language])),
-    ),
-  ) as _i13.Future<_i5.StudyUUser>);
-
-  @override
   _i13.Future<_i5.StudyUUser> saveCustomPreset(
     _i15.SavedFilter? filter,
   ) => (super.noSuchMethod(

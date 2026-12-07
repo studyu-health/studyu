@@ -254,6 +254,10 @@ otp_expiry = 3600
 # subject = "You have been invited"
 # content_path = "./supabase/templates/invite.html"
 
+[auth.email.template.recovery]
+subject = '{{ if eq (printf "%v" .Data.locale) "de" }}Setze dein StudyU-Passwort zurück{{ else if eq (printf "%v" .Data.locale) "ko" }}StudyU 비밀번호 재설정{{ else }}Reset your StudyU password{{ end }}'
+content_path = "./supabase/templates/password-recovery.html"
+
 # Uncomment to customize notification email template
 # [auth.email.notification.password_changed]
 # enabled = true

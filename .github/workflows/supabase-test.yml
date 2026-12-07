@@ -4,6 +4,8 @@ on:
     paths:
       - "database/**"
       - "supabase/**"
+      - "scripts/recovery_email_test.go"
+      - "designer_v2/web/email/**"
       - ".github/workflows/supabase-test.yml"
   workflow_dispatch:
 
@@ -14,6 +16,15 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
+
+      - name: Set up Go for native email templates
+        uses: actions/setup-go@v6
+        with:
+          go-version: '1.27.x'
+          cache: false
+
+      - name: Render recovery subject and body
+        run: go test scripts/recovery_email_test.go
 
       - name: Set up Supabase CLI
         uses: supabase/setup-cli@v2

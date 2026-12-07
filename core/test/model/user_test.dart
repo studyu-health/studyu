@@ -26,7 +26,6 @@ void main() {
 
   test('serializes date and time preferences', () {
     final preferences = Preferences(
-      language: 'de',
       dateFormat: DateFormatPreference.german,
       timeFormat: TimeFormatPreference.h24,
     );
@@ -38,6 +37,11 @@ void main() {
     expect(json['time_format'], 'h24');
     expect(restored.dateFormat, DateFormatPreference.german);
     expect(restored.timeFormat, TimeFormatPreference.h24);
+  });
+
+  test('legacy language is ignored and not serialized back to profiles', () {
+    final preferences = Preferences.fromJson({'lang': 'de'});
+    expect(preferences.toJson(), isNot(contains('lang')));
   });
 
   test('omits unset date and time preferences', () {
