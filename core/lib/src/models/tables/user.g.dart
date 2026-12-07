@@ -8,7 +8,6 @@ part of 'user.dart';
 
 StudyUUser _$StudyUUserFromJson(Map<String, dynamic> json) => StudyUUser(
   id: json['id'] as String,
-  email: json['email'] as String,
   preferences: json['preferences'] == null
       ? null
       : Preferences.fromJson(json['preferences'] as Map<String, dynamic>),
@@ -17,7 +16,6 @@ StudyUUser _$StudyUUserFromJson(Map<String, dynamic> json) => StudyUUser(
 Map<String, dynamic> _$StudyUUserToJson(StudyUUser instance) =>
     <String, dynamic>{
       'id': instance.id,
-      'email': instance.email,
       'preferences': instance.preferences.toJson(),
     };
 

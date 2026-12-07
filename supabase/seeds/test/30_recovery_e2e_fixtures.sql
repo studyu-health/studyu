@@ -143,30 +143,26 @@ ON CONFLICT (provider, provider_id) DO UPDATE SET
     identity_data = excluded.identity_data,
     updated_at = excluded.updated_at;
 
-INSERT INTO public.user (id, email, preferences)
+INSERT INTO public.user (id, preferences)
 VALUES
 (
     '33333333-3333-4333-8333-333333333333',
-    'recovery-active@local.studyu.test',
-    NULL
+    '{}'::jsonb
 ),
 (
     '44444444-4444-4444-8444-444444444444',
-    'recovery-no-study@local.studyu.test',
-    NULL
+    '{}'::jsonb
 ),
 (
     '55555555-5555-4555-8555-555555555555',
-    'recovery-signed-in@local.studyu.test',
-    NULL
+    '{}'::jsonb
 ),
 (
     '77777777-7777-4777-8777-777777777777',
-    'recovery-confirmation@local.studyu.test',
-    NULL
+    '{}'::jsonb
 )
 ON CONFLICT (id) DO UPDATE
-    SET email = excluded.email, preferences = excluded.preferences;
+    SET preferences = excluded.preferences;
 
 -- Upsert fixed IDs so rerunning the test seed restores IDs rotated by recovery.
 INSERT INTO public.user_recovery (recovery_id, user_id)

@@ -77,7 +77,10 @@ abstract class StudyUApi() {
 
   Future<StudyUUser> fetchUser(String userId);
 
-  Future<StudyUUser> saveUser(StudyUUser user);
+  Future<StudyUUser> patchUserPreferences(
+    String userId,
+    Map<String, dynamic> patch,
+  );
 
   Future<StudyFitbitCredentials> saveStudyFitbitCredentials(
     StudyFitbitCredentials credentials,
@@ -540,9 +543,12 @@ class StudyUApiClient({
   }
 
   @override
-  Future<StudyUUser> saveUser(StudyUUser user) async {
+  Future<StudyUUser> patchUserPreferences(
+    String userId,
+    Map<String, dynamic> patch,
+  ) async {
     await _testDelay();
-    final request = user.save();
+    final request = StudyUUser.patchPreferences(userId, patch);
     return await _awaitGuarded<StudyUUser>(request);
   }
 
