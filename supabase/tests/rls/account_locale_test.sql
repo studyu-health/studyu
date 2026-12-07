@@ -1,8 +1,10 @@
 BEGIN;
-SELECT plan(6);
+SELECT plan(9);
 
 SELECT tests.create_supabase_user('locale_owner', 'locale@studyu.test', NULL,
   '{"locale":"de","display_name":"Example"}'::jsonb);
+SELECT tests.create_supabase_user('locale_unset', 'locale-unset@studyu.test', NULL,
+  '{"display_name":"Unset","optional":null}'::jsonb);
 
 SELECT is(
   (SELECT raw_user_meta_data ->> 'locale' FROM auth.users
@@ -17,6 +19,11 @@ SELECT ok(
   NOT EXISTS (SELECT 1 FROM public."user" WHERE preferences ? 'lang'),
   'No migrated profile retains the legacy language key'
 );
+SELECT ok(
+  NOT (SELECT raw_user_meta_data ? 'locale' FROM auth.users
+    WHERE id = tests.get_supabase_uid('locale_unset')),
+  'An account can leave its language unset for UI and email fallback'
+);
 
 SELECT tests.authenticate_as('locale_owner');
 SELECT throws_ok(
@@ -28,7 +35,20 @@ SELECT is(
   'german', 'Other preferences still use the profile RPC'
 );
 
+SELECT tests.authenticate_as('locale_unset');
+SELECT public.patch_user_preferences(auth.uid(), '{"time_format":"h24"}');
+
 RESET ROLE;
+SELECT ok(
+  NOT (SELECT raw_user_meta_data ? 'locale' FROM auth.users
+    WHERE id = tests.get_supabase_uid('locale_unset')),
+  'Profile updates do not create an explicit account language'
+);
+SELECT is(
+  (SELECT raw_user_meta_data -> 'optional' FROM auth.users
+   WHERE id = tests.get_supabase_uid('locale_unset')),
+  'null'::jsonb, 'Unrelated null metadata stays unchanged'
+);
 SELECT is(
   (SELECT raw_user_meta_data ->> 'display_name' FROM auth.users
    WHERE id = tests.get_supabase_uid('locale_owner')),

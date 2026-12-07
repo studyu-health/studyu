@@ -31,16 +31,23 @@ AS $$
 $$;
 
 -- Preserve an existing supported Auth preference before using the old value.
--- Merge one key so unrelated metadata stays unchanged.
-UPDATE auth.users AS account
-SET raw_user_meta_data = coalesce(account.raw_user_meta_data, '{}'::jsonb)
-  || jsonb_build_object('locale', coalesce(
+-- Leave an absent preference unset. The email template supplies its fallback.
+WITH account_languages AS (
+  SELECT account.id, coalesce(
     pg_temp.account_language(account.raw_user_meta_data -> 'locale'),
-    pg_temp.account_language(profile.preferences -> 'lang'),
-    'en'
-  ))
-FROM public."user" AS profile
-WHERE profile.id = account.id;
+    pg_temp.account_language(profile.preferences -> 'lang')
+  ) AS locale
+  FROM auth.users AS account
+  JOIN public."user" AS profile ON profile.id = account.id
+)
+UPDATE auth.users AS account
+SET raw_user_meta_data = CASE WHEN account_languages.locale IS NULL
+  THEN coalesce(account.raw_user_meta_data, '{}'::jsonb) - 'locale'
+  ELSE coalesce(account.raw_user_meta_data, '{}'::jsonb)
+    || jsonb_build_object('locale', account_languages.locale)
+  END
+FROM account_languages
+WHERE account_languages.id = account.id;
 
 UPDATE public."user"
 SET preferences = preferences - 'lang'

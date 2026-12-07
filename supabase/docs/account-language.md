@@ -16,7 +16,8 @@ Apply the profile-hardening changes before
 
 1. Retains an existing supported Auth locale, including a normalized regional tag.
 2. Otherwise copies the supported `public.user.preferences.lang` value.
-3. Uses `en` when neither value is supported.
+3. Leaves the Auth locale unset when neither value is supported. It removes an
+   unsupported locale key without setting a new account preference.
 4. Preserves other Auth metadata, account UUIDs, and other preferences.
 5. Removes `preferences.lang` and prevents clients from recreating it.
 
@@ -31,7 +32,10 @@ an existing session can see the backfill without waiting for a refreshed JWT.
 The clients keep their local/device fallback for UI language. Selecting the
 device language in the App clears the explicit Auth preference. Recovery emails
 use English when the locale is absent, unsupported, or malformed. A language
-selected while signed out is stored locally and synchronized after sign-in.
+selected while signed out is stored locally. It is synchronized after sign-in
+only when the account has no supported language. An existing account language
+takes precedence. The migration does not replace device/local UI fallback with
+an explicit English preference.
 
 ## Native mailer configuration
 
