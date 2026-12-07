@@ -1,4 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:studyu_core/core.dart';
+import 'package:studyu_designer_v2/features/dashboard/studies_filter.dart';
+import 'package:studyu_designer_v2/features/dashboard/studies_filter/filter_evaluator.dart';
 import 'package:studyu_designer_v2/features/dashboard/studies_filter/filter_to_postgrest.dart';
 import 'package:studyu_designer_v2/features/dashboard/studies_filter/filter_types.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -240,18 +243,45 @@ void main() {
       );
     });
 
-    test('disabled editor filter matches no study', () {
-      final group = FilterGroup(
-        children: [
-          FilterCondition(
-            property: StudyProperty.editor,
-            operator: FilterOperator.equals,
-            value: true,
-          ),
-        ],
-      );
+    for (final (operator, value, matches) in [
+      (FilterOperator.equals, true, false),
+      (FilterOperator.equals, false, true),
+      (FilterOperator.notEquals, true, true),
+      (FilterOperator.notEquals, false, false),
+    ]) {
+      test('disabled editor filter: ${operator.name} $value', () {
+        final group = FilterGroup(
+          children: [
+            FilterCondition(
+              property: StudyProperty.editor,
+              operator: operator,
+              value: value,
+            ),
+          ],
+        );
+        for (final user in [_user(), _user(id: 'u2', email: null)]) {
+          expect(
+            buildPostgrestFilterExpression(group, user),
+            matches ? 'id.not.is.null' : 'id.is.null',
+          );
+          expect(
+            FilterEvaluator.evaluate(group, Study('study', 'u1'), user),
+            matches,
+          );
+        }
+      });
+    }
+
+    test('shared placeholder returns no studies in both filter paths', () {
+      final user = _user();
+      final studies = [Study('owned', user.id), Study('public', 'u2')];
+
+      expect(StudiesFilter.shared.apply(studies: studies, user: user), isEmpty);
       expect(
-        buildPostgrestFilterExpression(group, _user(email: 'alice@x.test')),
+        buildPostgrestFilterExpression(
+          StudiesFilter.shared.toFilterGroup(user),
+          user,
+        ),
         'id.is.null',
       );
     });

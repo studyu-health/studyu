@@ -1,5 +1,8 @@
 BEGIN;
 
+-- Prevent writes between the data check and the column removal.
+LOCK TABLE public.study IN ACCESS EXCLUSIVE MODE;
+
 -- Fail closed rather than silently revoke access if an installation used the
 -- legacy field despite the disabled collaboration UI.
 DO $$
