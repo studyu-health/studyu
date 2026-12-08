@@ -438,16 +438,24 @@ class MockStudyUApiClient extends _i1.Mock implements _i13.StudyUApiClient {
   ) as _i5.Future<_i4.StudyUUser>);
 
   @override
-  _i5.Future<_i4.StudyUUser> saveUser(_i4.StudyUUser? user) =>
-      (super.noSuchMethod(
-        Invocation.method(#saveUser, [user]),
-        returnValue: _i5.Future<_i4.StudyUUser>.value(
-          _FakeStudyUUser_5(this, Invocation.method(#saveUser, [user])),
-        ),
-        returnValueForMissingStub: _i5.Future<_i4.StudyUUser>.value(
-          _FakeStudyUUser_5(this, Invocation.method(#saveUser, [user])),
-        ),
-      ) as _i5.Future<_i4.StudyUUser>);
+  _i5.Future<_i4.StudyUUser> patchUserPreferences(
+    String? userId,
+    Map<String, dynamic>? patch,
+  ) => (super.noSuchMethod(
+    Invocation.method(#patchUserPreferences, [userId, patch]),
+    returnValue: _i5.Future<_i4.StudyUUser>.value(
+      _FakeStudyUUser_5(
+        this,
+        Invocation.method(#patchUserPreferences, [userId, patch]),
+      ),
+    ),
+    returnValueForMissingStub: _i5.Future<_i4.StudyUUser>.value(
+      _FakeStudyUUser_5(
+        this,
+        Invocation.method(#patchUserPreferences, [userId, patch]),
+      ),
+    ),
+  ) as _i5.Future<_i4.StudyUUser>);
 
   @override
   _i5.Future<_i4.StudyFitbitCredentials> saveStudyFitbitCredentials(

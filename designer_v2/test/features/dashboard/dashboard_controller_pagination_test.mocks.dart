@@ -704,17 +704,6 @@ class MockUserRepository extends _i1.Mock implements _i17.UserRepository {
   ) as _i13.Future<_i5.StudyUUser>);
 
   @override
-  _i13.Future<_i5.StudyUUser> saveUser() => (super.noSuchMethod(
-    Invocation.method(#saveUser, []),
-    returnValue: _i13.Future<_i5.StudyUUser>.value(
-      _FakeStudyUUser_11(this, Invocation.method(#saveUser, [])),
-    ),
-    returnValueForMissingStub: _i13.Future<_i5.StudyUUser>.value(
-      _FakeStudyUUser_11(this, Invocation.method(#saveUser, [])),
-    ),
-  ) as _i13.Future<_i5.StudyUUser>);
-
-  @override
   _i13.Future<_i5.StudyUUser> updatePreferences(
     _i17.PreferenceAction? pinAction,
     String? modelId,

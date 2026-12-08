@@ -31,6 +31,9 @@ private and secure.
 - `supabase/seeds/test/`: deterministic baseline loaded by `scripts/reset-test-db.sh` before database tests.
 - `supabase/tests/_helpers/`: test-only SQL helpers.
 
+See [User profiles](user-profiles.md) for the profile API, account UUIDs, and
+client upgrade requirements.
+
 ### Production deployments
 
 Production applies migrations only — never development or test seeds:

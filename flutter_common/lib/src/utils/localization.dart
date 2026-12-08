@@ -59,8 +59,9 @@ class AppLanguage(final List<Locale> supportedLocales) extends ChangeNotifier {
       }
 
       if (_appLocale != null) {
-        user.preferences.language = _appLocale!.toLanguageTag();
-        await user.save(onlyUpdate: true);
+        await StudyUUser.patchPreferences(userId, {
+          'lang': _appLocale!.toLanguageTag(),
+        });
       }
     } catch (e, stackTrace) {
       StudyULogger.warning(
@@ -105,9 +106,9 @@ class AppLanguage(final List<Locale> supportedLocales) extends ChangeNotifier {
     if (userId == null) return;
 
     try {
-      final user = await SupabaseQuery.getById<StudyUUser>(userId);
-      user.preferences.language = locale?.toLanguageTag() ?? '';
-      await user.save(onlyUpdate: true);
+      await StudyUUser.patchPreferences(userId, {
+        'lang': locale?.toLanguageTag(),
+      });
     } catch (e, stackTrace) {
       StudyULogger.warning(
         'Failed to save language to server',

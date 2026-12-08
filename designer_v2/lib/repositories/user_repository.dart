@@ -10,7 +10,6 @@ abstract class IUserRepository() {
   StudyUUser get user;
   StudyUUser? get cachedUser;
   Future<StudyUUser> fetchUser();
-  Future<StudyUUser> saveUser();
   Future<StudyUUser> updatePreferences(
     PreferenceAction pinAction,
     String modelId,
@@ -82,16 +81,6 @@ class UserRepository({
   }
 
   @override
-  Future<StudyUUser> saveUser() {
-    return _queuePreferenceUpdate(() async {
-      await fetchUser();
-      final savedUser = await apiClient.saveUser(user);
-      _user = savedUser;
-      return savedUser;
-    });
-  }
-
-  @override
   Future<StudyUUser> updatePreferences(
     PreferenceAction pinAction,
     String modelId,
@@ -104,39 +93,34 @@ class UserRepository({
         case PreferenceAction.pinOff:
           pinnedStudies.remove(modelId);
       }
-      preferences.pinnedStudies = pinnedStudies;
+      return {'pinned_studies': pinnedStudies.toList()};
     });
   }
 
   @override
   Future<StudyUUser> updateDateFormat(DateFormatPreference? value) {
-    return _savePreferenceUpdate(
-      (preferences) => preferences.dateFormat = value,
-    );
+    return _savePreferenceUpdate((_) => {'date_format': value?.name});
   }
 
   @override
   Future<StudyUUser> updateTimeFormat(TimeFormatPreference? value) {
-    return _savePreferenceUpdate(
-      (preferences) => preferences.timeFormat = value,
-    );
+    return _savePreferenceUpdate((_) => {'time_format': value?.name});
   }
 
   @override
   Future<StudyUUser> updateLanguage(String language) {
-    return _savePreferenceUpdate(
-      (preferences) => preferences.language = language,
-    );
+    return _savePreferenceUpdate((_) => {'lang': language});
   }
 
   Future<StudyUUser> _savePreferenceUpdate(
-    void Function(Preferences preferences) update,
+    Map<String, dynamic> Function(Preferences preferences) patch,
   ) {
     return _queuePreferenceUpdate(() async {
       await fetchUser();
-      final updatedUser = _copyUser();
-      update(updatedUser.preferences);
-      final savedUser = await apiClient.saveUser(updatedUser);
+      final savedUser = await apiClient.patchUserPreferences(
+        user.id,
+        patch(user.preferences),
+      );
       _user = savedUser;
       return savedUser;
     });
@@ -150,23 +134,6 @@ class UserRepository({
     return operation;
   }
 
-  StudyUUser _copyUser() {
-    final currentUser = user;
-    return StudyUUser(
-      id: currentUser.id,
-      email: currentUser.email,
-      preferences: Preferences(
-        language: currentUser.preferences.language,
-        dateFormat: currentUser.preferences.dateFormat,
-        timeFormat: currentUser.preferences.timeFormat,
-        pinnedStudies: Set<String>.from(currentUser.preferences.pinnedStudies),
-        studyFiltering: Map<String, dynamic>.from(
-          currentUser.preferences.studyFiltering,
-        ),
-      ),
-    );
-  }
-
   @override
   Future<StudyUUser> saveCustomPreset(SavedFilter filter) {
     return _savePreferenceUpdate((preferences) {
@@ -177,11 +144,11 @@ class UserRepository({
       } else {
         presets[index] = filter;
       }
-      final filtering = Map<String, dynamic>.from(preferences.studyFiltering);
-      filtering['custom_presets'] = presets
-          .map((preset) => preset.toJson())
-          .toList();
-      preferences.studyFiltering = filtering;
+      return {
+        'study_filtering': {
+          'custom_presets': presets.map((preset) => preset.toJson()).toList(),
+        },
+      };
     });
   }
 
@@ -190,11 +157,11 @@ class UserRepository({
     return _savePreferenceUpdate((preferences) {
       final presets = _getCustomPresets(preferences)
         ..removeWhere((preset) => preset.id == id);
-      final filtering = Map<String, dynamic>.from(preferences.studyFiltering);
-      filtering['custom_presets'] = presets
-          .map((preset) => preset.toJson())
-          .toList();
-      preferences.studyFiltering = filtering;
+      return {
+        'study_filtering': {
+          'custom_presets': presets.map((preset) => preset.toJson()).toList(),
+        },
+      };
     });
   }
 
@@ -217,20 +184,18 @@ class UserRepository({
     String? presetId,
     FilterGroup? filterGroup,
   }) {
-    return _savePreferenceUpdate((preferences) {
-      final filtering = Map<String, dynamic>.from(preferences.studyFiltering);
-      final activeFilters = Map<String, dynamic>.from(
-        filtering['active_filters'] as Map? ?? {},
-      );
-
-      activeFilters[page] = {
-        'preset_id': ?presetId,
-        if (filterGroup != null) 'filter_group': filterGroup.toJson(),
-      };
-
-      filtering['active_filters'] = activeFilters;
-      preferences.studyFiltering = filtering;
-    });
+    return _savePreferenceUpdate(
+      (_) => {
+        'study_filtering': {
+          'active_filters': {
+            page: {
+              'preset_id': presetId,
+              'filter_group': filterGroup?.toJson(),
+            },
+          },
+        },
+      },
+    );
   }
 
   @override
@@ -272,20 +237,15 @@ class UserRepository({
     required String sortColumn,
     required bool sortAscending,
   }) {
-    return _savePreferenceUpdate((preferences) {
-      final filtering = Map<String, dynamic>.from(preferences.studyFiltering);
-      final activeSort = Map<String, dynamic>.from(
-        filtering['active_sort'] as Map? ?? {},
-      );
-
-      activeSort[page] = {
-        'sort_column': sortColumn,
-        'sort_ascending': sortAscending,
-      };
-
-      filtering['active_sort'] = activeSort;
-      preferences.studyFiltering = filtering;
-    });
+    return _savePreferenceUpdate(
+      (_) => {
+        'study_filtering': {
+          'active_sort': {
+            page: {'sort_column': sortColumn, 'sort_ascending': sortAscending},
+          },
+        },
+      },
+    );
   }
 }
 
