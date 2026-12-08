@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:studyu_designer_v2/common_views/dialog.dart';
 import 'package:studyu_designer_v2/common_views/layout_single_column.dart';
 import 'package:studyu_designer_v2/common_views/layout_two_column.dart';
 import 'package:studyu_designer_v2/common_views/pages/error_page.dart';
@@ -19,6 +20,7 @@ import 'package:studyu_designer_v2/features/auth/login_form_view.dart';
 import 'package:studyu_designer_v2/features/auth/password_forgot_form_view.dart';
 import 'package:studyu_designer_v2/features/auth/password_recovery_form_view.dart';
 import 'package:studyu_designer_v2/features/auth/signup_form_view.dart';
+import 'package:studyu_designer_v2/features/collaboration/study_activity_view.dart';
 import 'package:studyu_designer_v2/features/dashboard/dashboard_page.dart';
 import 'package:studyu_designer_v2/features/dashboard/studies_filter.dart';
 import 'package:studyu_designer_v2/features/design/enrollment/enrollment_form_view.dart';
@@ -41,6 +43,7 @@ import 'package:studyu_designer_v2/features/study/settings/study_settings_dialog
 import 'package:studyu_designer_v2/features/study/study_navbar.dart';
 import 'package:studyu_designer_v2/features/study/study_scaffold.dart';
 import 'package:studyu_designer_v2/features/study/study_test_page.dart';
+import 'package:studyu_designer_v2/localization/app_translation.dart';
 import 'package:studyu_designer_v2/routing/router_intent.dart';
 import 'package:studyu_designer_v2/routing/router_utils.dart';
 
@@ -370,6 +373,20 @@ class RouterConf() {
         context,
         state,
         StudyAccessDialog(studyId: state.pathParameters[RouteParams.studyId]!),
+      ),
+    ),
+    GoRoute(
+      path: "/studies/:${RouteParams.studyId}/activity",
+      name: studyActivityRouteName,
+      pageBuilder: (context, state) => buildModalTransitionPage(
+        context,
+        state,
+        StandardDialog(
+          titleText: tr.collaboration_my_activity,
+          body: StudyActivityView(
+            studyId: state.pathParameters[RouteParams.studyId]!,
+          ),
+        ),
       ),
     ),
     GoRoute(

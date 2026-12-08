@@ -6,6 +6,7 @@ import 'package:studyu_designer_v2/localization/app_localizations.dart';
 import 'package:studyu_designer_v2/localization/app_translation.dart';
 import 'package:studyu_designer_v2/localization/locale_providers.dart';
 import 'package:studyu_designer_v2/localization/string_hardcoded.dart';
+import 'package:studyu_designer_v2/repositories/collaboration_repository.dart';
 import 'package:studyu_designer_v2/routing/router.dart';
 import 'package:studyu_designer_v2/services/notification_dispatcher.dart';
 import 'package:studyu_designer_v2/theme.dart';
@@ -41,15 +42,35 @@ class _AppContentState() extends ConsumerState<AppContent> {
     ),
   );
 
+  late final AppLifecycleListener _lifecycle;
+
   @override
   void initState() {
     super.initState();
+    _lifecycle = AppLifecycleListener(
+      onResume: () {
+        final account = ref.read(collaborationAccountProvider).value;
+        if (account != null) {
+          ref.invalidate(collaborationInboxProvider(account));
+        }
+      },
+    );
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     AppTranslation.init(ref);
     final router = ref.watch(routerProvider);
+    final account = ref.watch(collaborationAccountProvider).value;
+    if (account != null) {
+      ref.listen(collaborationInboxProvider(account), (_, _) {});
+    }
 
     return DynamicColorBuilder(
       builder: (lightDynamic, darkDynamic) => ThemeProvider(

@@ -39,6 +39,7 @@ const String studyRecruitRouteName = 'studyRecruit';
 const String studyMonitorRouteName = 'studyMonitor';
 const String studyAnalyzeRouteName = 'studyAnalyze';
 const String studyAccessRouteName = 'studyAccess';
+const String studyActivityRouteName = 'studyActivity';
 const String studySettingsRouteName = 'studySettings';
 const String accountSettingsRouteName = 'accountSettings';
 const String splashRouteName = 'splash';

@@ -8,6 +8,7 @@ import 'package:studyu_designer_v2/utils/performance.dart';
 import 'package:studyu_flutter_common/studyu_flutter_common.dart';
 
 import 'test_log.dart';
+import 'tests/collaboration_test_flow.dart';
 import 'tests/test_1.dart';
 
 void main() {
@@ -44,6 +45,11 @@ void main() {
   });
 
   group('Test all', () {
+    patrolWidgetTest(
+      'Collaboration activity and notifications',
+      testCollaboration,
+      config: const PatrolTesterConfig(printLogs: true),
+    );
     patrolWidgetTest(
       'Create study',
       config: const PatrolTesterConfig(printLogs: true),

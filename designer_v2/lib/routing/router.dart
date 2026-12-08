@@ -141,6 +141,7 @@ GoRouter router(Ref ref) {
         'monitor' => study.canMonitor(user),
         'analyze' => study.canAnalyze(user),
         'access' || 'settings' => study.isOwner(user),
+        'activity' => study.membership != null,
         _ => false,
       };
       if (allowed && authRepository.currentUser?.id == accountId) {

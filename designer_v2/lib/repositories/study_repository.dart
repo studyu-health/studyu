@@ -234,6 +234,16 @@ class StudyRepository({
         isAvailable: model.isOwner(currentUser),
       ),
       ModelAction(
+        type: StudyActionType.myActivity,
+        label: StudyActionType.myActivity.string,
+        onExecute: () {
+          ref
+              .read(routerProvider)
+              .dispatch(RoutingIntents.studyActivity(model.id));
+        },
+        isAvailable: model.membership != null && !model.isOwner(currentUser),
+      ),
+      ModelAction(
         type: StudyActionType.export,
         label: StudyActionType.export.string,
         onExecute: () {
