@@ -520,28 +520,21 @@ class StudyUApiClient({
   }
 
   @override
-  Future<void> deleteStudyInvite(StudyInvite invite) async {
-    await _testDelay();
-    // Delegate to [SupabaseObjectMethods]
-    final request = invite.delete(); // upsert will override existing record
-    return await _awaitGuarded<void>(request);
-  }
+  Future<void> deleteStudyInvite(StudyInvite invite) =>
+      _revokeStudyInvites(invite.studyId, code: invite.code);
 
   @override
-  Future<void> deleteStudyInvites(StudyID studyId) async {
+  Future<void> deleteStudyInvites(StudyID studyId) =>
+      _revokeStudyInvites(studyId);
+
+  Future<void> _revokeStudyInvites(StudyID studyId, {String? code}) async {
     await _testDelay();
-    try {
-      await supabaseClient
-          .from(StudyInvite.tableName)
-          .delete()
-          .eq('study_id', studyId);
-    } on PostgrestException catch (error) {
-      throw SupabaseQueryError(
-        statusCode: error.code,
-        message: error.message,
-        details: error.details,
-      );
-    }
+    await _awaitGuarded(
+      executeRpc(
+        'revoke_delegated_study_invite',
+        params: {'study_uuid': studyId, 'invite_code': ?code},
+      ),
+    );
   }
 
   @override

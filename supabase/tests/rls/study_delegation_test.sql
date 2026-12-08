@@ -124,6 +124,10 @@ SELECT is(count(*)::int, 3, 'Both flags permit listing invites')
 FROM public.list_delegated_study_invites('d1000000-0000-4000-8000-000000000001');
 SELECT is(count(*)::int, 1, 'Both flags permit monitoring')
 FROM public.list_delegated_study_progress('d1000000-0000-4000-8000-000000000001');
+SELECT throws_ok(
+  $$SELECT public.revoke_delegated_study_invite('d1000000-0000-4000-8000-000000000001')$$,
+  '42501', 'Owner access is required to revoke all codes', 'Only an owner can revoke all codes'
+);
 SELECT is(
   public.revoke_delegated_study_invite('d1000000-0000-4000-8000-000000000001', 'delegation-used'),
   true, 'Delegate can revoke a used code'
@@ -136,11 +140,23 @@ SELECT is(
 SELECT tests.authenticate_as('delegation_participant');
 SELECT is(count(*)::int, 1, 'Revocation preserves the participant record')
 FROM public.study_subject
-WHERE id = 'd2000000-0000-4000-8000-000000000001' AND invite_code IS NULL;
+WHERE id = 'd2000000-0000-4000-8000-000000000001' AND invite_code = 'delegation-used';
+WITH changed AS (
+  UPDATE public.study_subject SET invite_code = 'delegation-used'
+  WHERE id = 'd2000000-0000-4000-8000-000000000001'
+  RETURNING 1
+)
+SELECT is(count(*)::int, 1, 'An enrolled participant can save with the revoked code') FROM changed;
 SELECT is(count(*)::int, 1, 'The participant can still read their own progress')
 FROM public.subject_progress WHERE subject_id = 'd2000000-0000-4000-8000-000000000001';
 
 SELECT tests.authenticate_as('delegation_owner');
+SELECT is(count(*)::int, 0, 'Revoked codes are hidden from the owner invite list')
+FROM public.study_invite WHERE code = 'delegation-used';
+SELECT is(
+  public.revoke_delegated_study_invite('d1000000-0000-4000-8000-000000000001'),
+  true, 'Owner can revoke all active codes'
+);
 UPDATE public.study_membership SET manage_invites = false, monitor_progress = false
 WHERE study_id = 'd1000000-0000-4000-8000-000000000001'
   AND account_id = tests.get_supabase_uid('delegation_both');

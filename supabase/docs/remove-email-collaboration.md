@@ -5,8 +5,8 @@ one role. **View and test** can read the design and run a preview. **Editor**
 can also save draft design changes.
 
 Owners can give either role permission to manage invite codes, monitor
-participant progress, or both. Revoking a code preserves the participant and
-their progress. The participant record no longer references the revoked code.
+participant progress, or both. A revoked code blocks new enrollments.
+Participants who used that code retain their enrollment and progress.
 
 ## Check existing access
 

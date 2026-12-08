@@ -1,9 +1,15 @@
 BEGIN;
 
+ALTER TABLE public.study_invite ADD COLUMN revoked_at timestamptz;
+
 ALTER TABLE public.study_subject
   DROP CONSTRAINT "study_subject_loginCode_fkey",
   ADD CONSTRAINT "study_subject_loginCode_fkey"
-    FOREIGN KEY (invite_code) REFERENCES public.study_invite(code) ON DELETE SET NULL;
+    FOREIGN KEY (invite_code) REFERENCES public.study_invite(code);
+
+CREATE POLICY "Clients can read active invite codes"
+ON public.study_invite AS RESTRICTIVE FOR SELECT TO authenticated
+USING (revoked_at IS NULL);
 
 CREATE INDEX study_subject_invite_code_idx ON public.study_subject(invite_code)
 WHERE invite_code IS NOT NULL;
@@ -13,6 +19,43 @@ WHERE NOT is_deleted;
 
 CREATE INDEX subject_progress_subject_completed_idx
 ON public.subject_progress(subject_id, completed_at);
+
+CREATE OR REPLACE FUNCTION public.get_study_record_from_invite(invite_code text)
+RETURNS jsonb
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+  SELECT jsonb_build_object(
+    'id', s.id,
+    -- Study.fromJson requires user_id, but invite callers do not need the
+    -- owner UUID. Return a neutral UUID instead of leaking editor identity.
+    'user_id', '00000000-0000-0000-0000-000000000000',
+    'title', s.title,
+    'description', s.description,
+    'participation', s.participation,
+    'result_sharing', s.result_sharing,
+    'contact', s.contact,
+    'icon_name', s.icon_name,
+    'published', s.published,
+    'status', s.status,
+    'questionnaire', s.questionnaire,
+    'eligibility_criteria', s.eligibility_criteria,
+    'consent', s.consent,
+    'interventions', s.interventions,
+    'observations', s.observations,
+    'schedule', s.schedule,
+    'report_specification', s.report_specification,
+    'results', CASE WHEN s.result_sharing = 'public' OR s.user_id = auth.uid()
+      THEN s.results ELSE '[]'::jsonb END,
+    'registry_published', s.registry_published,
+    'preselected_intervention_ids', si.preselected_intervention_ids
+  )
+  FROM public.study s
+  JOIN public.study_invite si ON si.study_id = s.id
+  WHERE si.code = lower(trim(invite_code)) AND si.revoked_at IS NULL;
+$$;
 
 CREATE FUNCTION private.can_delegate_study_operation(study_uuid uuid, capability text)
 RETURNS boolean
@@ -51,7 +94,7 @@ BEGIN
     WHERE ss.study_id = si.study_id AND ss.invite_code = si.code
   )
   FROM public.study_invite si
-  WHERE si.study_id = study_uuid
+  WHERE si.study_id = study_uuid AND si.revoked_at IS NULL
   ORDER BY si.code
   LIMIT least(greatest(page_size, 1), 100) OFFSET greatest(page_offset, 0);
 END;
@@ -89,7 +132,9 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.revoke_delegated_study_invite(study_uuid uuid, invite_code text)
+CREATE FUNCTION public.revoke_delegated_study_invite(
+  study_uuid uuid, invite_code text DEFAULT NULL
+)
 RETURNS boolean
 LANGUAGE plpgsql SECURITY DEFINER
 SET search_path = ''
@@ -99,6 +144,9 @@ DECLARE
 BEGIN
   SELECT s.user_id INTO owner_id FROM public.study s WHERE s.id = study_uuid FOR SHARE;
   IF owner_id IS DISTINCT FROM (SELECT auth.uid()) THEN
+    IF invite_code IS NULL THEN
+      RAISE EXCEPTION 'Owner access is required to revoke all codes' USING ERRCODE = '42501';
+    END IF;
     PERFORM 1 FROM public.study_membership m
     WHERE m.study_id = study_uuid AND m.account_id = (SELECT auth.uid())
       AND m.manage_invites
@@ -108,8 +156,10 @@ BEGIN
     END IF;
   END IF;
 
-  DELETE FROM public.study_invite si
-  WHERE si.study_id = study_uuid AND si.code = invite_code;
+  UPDATE public.study_invite si
+  SET revoked_at = statement_timestamp()
+  WHERE si.study_id = study_uuid AND si.revoked_at IS NULL
+    AND (invite_code IS NULL OR si.code = invite_code);
   RETURN FOUND;
 END;
 $$;
