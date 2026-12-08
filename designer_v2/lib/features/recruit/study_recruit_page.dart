@@ -20,6 +20,7 @@ import 'package:studyu_designer_v2/features/recruit/invite_code_form_view.dart';
 import 'package:studyu_designer_v2/features/recruit/invite_codes_table.dart';
 import 'package:studyu_designer_v2/features/recruit/study_recruit_controller.dart';
 import 'package:studyu_designer_v2/features/recruit/study_recruit_controller_state.dart';
+import 'package:studyu_designer_v2/features/study/study_controller.dart';
 import 'package:studyu_designer_v2/features/study/study_page_view.dart';
 import 'package:studyu_designer_v2/localization/app_translation.dart';
 import 'package:studyu_designer_v2/services/clipboard.dart';
@@ -72,6 +73,9 @@ class const StudyRecruitScreen(super.studyId, {super.key})
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final access = ref.watch(studyControllerProvider(studyId));
+    if (!access.isRecruitTabEnabled) return const SizedBox.shrink();
+
     final state = ref.watch(studyRecruitControllerProvider(studyId));
     final controller = ref.watch(
       studyRecruitControllerProvider(studyId).notifier,
@@ -168,6 +172,9 @@ class const StudyRecruitScreen(super.studyId, {super.key})
 
   @override
   Widget? banner(BuildContext context, WidgetRef ref) {
+    if (!ref.watch(studyControllerProvider(studyId)).isRecruitTabEnabled) {
+      return null;
+    }
     final state = ref.watch(studyRecruitControllerProvider(studyId));
     final isStudyClosed = state.studyWithMetadata?.model.isClosed;
 

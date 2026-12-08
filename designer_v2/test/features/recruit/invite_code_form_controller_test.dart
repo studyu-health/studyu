@@ -10,6 +10,7 @@ class _FakeInviteCodeRepository({Set<String>? usedCodes})
     implements InviteCodeFormRepository {
   final Set<String> _usedCodes = usedCodes ?? <String>{};
   final List<String> lookedUpCodes = <String>[];
+  final List<bool> editModes = <bool>[];
   final List<StudyInvite> savedInvites = <StudyInvite>[];
   final List<String> deletedCodes = <String>[];
 
@@ -23,7 +24,9 @@ class _FakeInviteCodeRepository({Set<String>? usedCodes})
   Future<WrappedModel<StudyInvite>?> save(
     StudyInvite invite, {
     bool runOptimistically = true,
+    bool editExisting = false,
   }) async {
+    editModes.add(editExisting);
     savedInvites.add(invite);
     return WrappedModel(invite);
   }
@@ -116,6 +119,22 @@ void main() {
       expect(controller.codeControl.enabled, isFalse);
     });
 
+    test('saves intervention order with a new invite', () async {
+      final controller = InviteCodeFormViewModel(
+        study: study,
+        inviteCodeRepository: inviteCodeRepository,
+      );
+      controller.codeControl.value = 'custom-code';
+      controller.isPreconfiguredScheduleControl.value = true;
+      controller.interventionAControl.value = 'A';
+      controller.interventionBControl.value = 'B';
+
+      final saved = await controller.save();
+
+      expect(saved.preselectedInterventionIds, ['A', 'B']);
+      expect(inviteCodeRepository.editModes, [false]);
+    });
+
     test('preserves existing code when saving an edited invite', () async {
       final existingInvite = StudyInvite('existing-code', study.id);
 
@@ -133,6 +152,7 @@ void main() {
       final savedInvite = await controller.save();
 
       expect(savedInvite.code, existingInvite.code);
+      expect(inviteCodeRepository.editModes, [true]);
       expect(
         inviteCodeRepository.savedInvites.single.code,
         existingInvite.code,

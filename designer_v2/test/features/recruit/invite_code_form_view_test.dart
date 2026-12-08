@@ -36,6 +36,7 @@ class _FakeInviteCodeRepository() implements InviteCodeFormRepository {
   Future<WrappedModel<StudyInvite>?> save(
     StudyInvite invite, {
     bool runOptimistically = true,
+    bool editExisting = false,
   }) async => WrappedModel(invite);
 
   @override
@@ -57,83 +58,99 @@ void main() {
     );
   });
 
-  testWidgets('invite link and QR code follow the code field', (tester) async {
-    final study = Study('study-12345678', 'owner-id')..title = 'Test study';
-    final viewModel = InviteCodeFormViewModel(
-      study: study,
-      inviteCodeRepository: _FakeInviteCodeRepository(),
-    );
-    final clipboard = _FakeClipboardService();
+  for (final role in ['owner', 'invite manager']) {
+    testWidgets('invite link and QR code follow the code field ($role)', (
+      tester,
+    ) async {
+      final study = Study('study-12345678', 'owner-id')..title = 'Test study';
+      if (role == 'invite manager') {
+        study.membership = const StudyMembership(
+          role: StudyMembershipRole.viewer,
+          manageInvites: true,
+          monitorProgress: false,
+        );
+      }
+      final viewModel = InviteCodeFormViewModel(
+        study: study,
+        inviteCodeRepository: _FakeInviteCodeRepository(),
+      );
+      final clipboard = _FakeClipboardService();
 
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [clipboardServiceProvider.overrideWithValue(clipboard)],
-        child: MaterialApp(
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: Scaffold(
-            body: ReactiveForm(
-              formGroup: viewModel.form,
-              child: SingleChildScrollView(
-                child: InviteCodeFormView(formViewModel: viewModel),
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [clipboardServiceProvider.overrideWithValue(clipboard)],
+          child: MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: ReactiveForm(
+                formGroup: viewModel.form,
+                child: SingleChildScrollView(
+                  child: InviteCodeFormView(formViewModel: viewModel),
+                ),
               ),
             ),
           ),
         ),
-      ),
-    );
+      );
 
-    await tester.enterText(find.byType(TextField).first, ' New-Code ');
-    await tester.pump(const Duration(milliseconds: 250));
+      expect(
+        find.text(tr.form_field_is_preconfigured_schedule),
+        findsOneWidget,
+      );
 
-    const expectedLink = 'https://app.studyu.health/invite/new-code';
-    expect(find.text(expectedLink), findsOneWidget);
-    final qrCodePreview = tester.widget<QrCodePreview>(
-      find.byType(QrCodePreview),
-    );
-    expect(qrCodePreview.data, expectedLink);
-    expect(qrCodePreview.downloadFilename, 'studyu-invite-new-code');
+      await tester.enterText(find.byType(TextField).first, ' New-Code ');
+      await tester.pump(const Duration(milliseconds: 250));
 
-    final downloadButton = tester.widget<PrimaryButton>(
-      find.byType(PrimaryButton),
-    );
-    expect(downloadButton.text, tr.action_qr_code_download);
-    expect(downloadButton.icon, Icons.download);
+      const expectedLink = 'https://app.studyu.health/invite/new-code';
+      expect(find.text(expectedLink), findsOneWidget);
+      final qrCodePreview = tester.widget<QrCodePreview>(
+        find.byType(QrCodePreview),
+      );
+      expect(qrCodePreview.data, expectedLink);
+      expect(qrCodePreview.downloadFilename, 'studyu-invite-new-code');
 
-    final invitationHeader = find.text(tr.form_field_invitation_message);
-    await tester.ensureVisible(invitationHeader);
-    await tester.tap(invitationHeader);
-    await tester.pump();
+      final downloadButton = tester.widget<PrimaryButton>(
+        find.byType(PrimaryButton),
+      );
+      expect(downloadButton.text, tr.action_qr_code_download);
+      expect(downloadButton.icon, Icons.download);
 
-    final invitationMessage = tester.widget<Text>(
-      find.byKey(const ValueKey('invitation_message_preview')),
-    );
-    final expectedInvitationMessage = [
-      tr.invitation_message_intro('Test study'),
-      '',
-      tr.invitation_message_install_app,
-      tr.invitation_message_android(
-        'https://play.google.com/store/apps/details?id=com.example.studyu&referrer=invite%3Dnew-code',
-      ),
-      tr.invitation_message_ios('https://apps.apple.com/app/id123456789'),
-      '',
-      tr.invitation_message_open_link,
-      expectedLink,
-      '',
-      tr.invitation_message_alternative,
-      'new-code',
-    ].join('\n');
-    expect(invitationMessage.data, expectedInvitationMessage);
+      final invitationHeader = find.text(tr.form_field_invitation_message);
+      await tester.ensureVisible(invitationHeader);
+      await tester.tap(invitationHeader);
+      await tester.pump();
 
-    await tester.tap(find.byTooltip(tr.action_copy_invitation));
-    await tester.pump();
-    expect(clipboard.copiedText, expectedInvitationMessage);
+      final invitationMessage = tester.widget<Text>(
+        find.byKey(const ValueKey('invitation_message_preview')),
+      );
+      final expectedInvitationMessage = [
+        tr.invitation_message_intro('Test study'),
+        '',
+        tr.invitation_message_install_app,
+        tr.invitation_message_android(
+          'https://play.google.com/store/apps/details?id=com.example.studyu&referrer=invite%3Dnew-code',
+        ),
+        tr.invitation_message_ios('https://apps.apple.com/app/id123456789'),
+        '',
+        tr.invitation_message_open_link,
+        expectedLink,
+        '',
+        tr.invitation_message_alternative,
+        'new-code',
+      ].join('\n');
+      expect(invitationMessage.data, expectedInvitationMessage);
 
-    final copyInviteCodeButton = find.byTooltip(tr.action_copy_invite_code);
-    await tester.ensureVisible(copyInviteCodeButton);
-    await tester.tap(copyInviteCodeButton);
-    await tester.pump();
+      await tester.tap(find.byTooltip(tr.action_copy_invitation));
+      await tester.pump();
+      expect(clipboard.copiedText, expectedInvitationMessage);
 
-    expect(clipboard.copiedText, 'new-code');
-  });
+      final copyInviteCodeButton = find.byTooltip(tr.action_copy_invite_code);
+      await tester.ensureVisible(copyInviteCodeButton);
+      await tester.tap(copyInviteCodeButton);
+      await tester.pump();
+
+      expect(clipboard.copiedText, 'new-code');
+    });
+  }
 }

@@ -31,6 +31,51 @@ class _FakeStudyRepository(Study study) implements IStudyRepository {
 class _FakeApiClient() implements StudyUApi {
   final pages = <List<StudyInvite>>[];
   final deletedInvites = <StudyInvite>[];
+  final savedInvites = <({StudyInvite invite, bool editExisting})>[];
+
+  @override
+  Future<List<StudyInvite>> fetchDelegatedStudyInvitesPage(
+    StudyID studyId, {
+    required int offset,
+    required int limit,
+    required String? query,
+    required InviteCodesSortColumn sortBy,
+    required bool ascending,
+  }) async {
+    expect(studyId, 'study-id');
+    expect(offset, 10);
+    expect(limit, 5);
+    expect(query, 'used');
+    expect(sortBy, InviteCodesSortColumn.enrolled);
+    expect(ascending, isFalse);
+    return [
+      StudyInvite(
+        'used-code',
+        studyId,
+        preselectedInterventionIds: ['A', 'B'],
+        participantCount: 2,
+      ),
+    ];
+  }
+
+  @override
+  Future<int> countDelegatedStudyInvites(
+    StudyID studyId, {
+    String? query,
+  }) async {
+    expect(studyId, 'study-id');
+    expect(query, 'used');
+    return 12;
+  }
+
+  @override
+  Future<StudyInvite> saveDelegatedStudyInvite(
+    StudyInvite invite, {
+    required bool editExisting,
+  }) async {
+    savedInvites.add((invite: invite, editExisting: editExisting));
+    return invite;
+  }
 
   @override
   Future<List<StudyInvite>> fetchStudyInvitesPage(
@@ -135,6 +180,43 @@ void main() {
     expect(await deletedEvent, isA<IsDeleted<StudyInvite>>());
     expect(repository.get(invite.code), isNull);
     expect(study.invites, isNull);
+  });
+
+  test('a shared study counts, lists, creates, and edits invites through delegation', () async {
+    study.membership = const StudyMembership(
+      role: StudyMembershipRole.viewer,
+      manageInvites: true,
+      monitorProgress: false,
+    );
+
+    expect(await repository.count(query: 'used'), 12);
+    final invites = await repository.fetchPage(
+      offset: 10,
+      limit: 5,
+      query: 'used',
+      sortBy: InviteCodesSortColumn.enrolled,
+      ascending: false,
+    );
+    expect(invites.single.participantCount, 2);
+    expect(invites.single.preselectedInterventionIds, ['A', 'B']);
+
+    final invite = StudyInvite(
+      'custom-code',
+      study.id,
+      preselectedInterventionIds: ['A', 'B'],
+    );
+    final saved = await repository.save(invite, runOptimistically: false);
+    expect(apiClient.savedInvites.single.editExisting, isFalse);
+    expect(saved?.model.code, 'custom-code');
+    expect(saved?.model.preselectedInterventionIds, ['A', 'B']);
+
+    final edited = await repository.save(
+      StudyInvite('custom-code', study.id),
+      editExisting: true,
+      runOptimistically: false,
+    );
+    expect(apiClient.savedInvites.last.editExisting, isTrue);
+    expect(edited?.model.preselectedInterventionIds, isNull);
   });
 
   test('dispose closes all model change streams', () async {

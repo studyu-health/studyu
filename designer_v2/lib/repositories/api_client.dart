@@ -58,6 +58,22 @@ abstract class StudyUApi() {
 
   Future<int> countStudyInvites(StudyID studyId, {String? query});
 
+  Future<List<StudyInvite>> fetchDelegatedStudyInvitesPage(
+    StudyID studyId, {
+    required int offset,
+    required int limit,
+    required String? query,
+    required InviteCodesSortColumn sortBy,
+    required bool ascending,
+  });
+
+  Future<int> countDelegatedStudyInvites(StudyID studyId, {String? query});
+
+  Future<StudyInvite> saveDelegatedStudyInvite(
+    StudyInvite invite, {
+    required bool editExisting,
+  });
+
   Future<Study> fetchStudyFromInvite(String code);
 
   Future<void> deleteStudyInvite(StudyInvite invite);
@@ -464,6 +480,67 @@ class StudyUApiClient({
   }
 
   @override
+  Future<List<StudyInvite>> fetchDelegatedStudyInvitesPage(
+    StudyID studyId, {
+    required int offset,
+    required int limit,
+    required String? query,
+    required InviteCodesSortColumn sortBy,
+    required bool ascending,
+  }) async {
+    final rows = await _awaitGuarded(
+      supabaseClient.rpc<List<dynamic>>(
+        'list_delegated_study_invites',
+        params: {
+          'study_uuid': studyId,
+          'page_offset': offset,
+          'page_size': limit,
+          'search_query': ?query,
+          'sort_by_enrolled': sortBy == InviteCodesSortColumn.enrolled,
+          'ascending': ascending,
+        },
+      ),
+    );
+    return [
+      for (final row in rows.cast<Map<String, dynamic>>())
+        StudyInvite.fromJson({...row, 'study_id': studyId}),
+    ];
+  }
+
+  @override
+  Future<int> countDelegatedStudyInvites(StudyID studyId, {String? query}) =>
+      _awaitGuarded(
+        supabaseClient.rpc<int>(
+          'count_delegated_study_invites',
+          params: {'study_uuid': studyId, 'search_query': ?query},
+        ),
+      );
+
+  @override
+  Future<StudyInvite> saveDelegatedStudyInvite(
+    StudyInvite invite, {
+    required bool editExisting,
+  }) async {
+    final code = await _awaitGuarded(
+      supabaseClient.rpc<String>(
+        'save_delegated_study_invite',
+        params: {
+          'study_uuid': invite.studyId,
+          'requested_code': invite.code,
+          'intervention_ids': ?invite.preselectedInterventionIds,
+          'edit_existing': editExisting,
+        },
+      ),
+    );
+    return StudyInvite(
+      code,
+      invite.studyId,
+      preselectedInterventionIds: invite.preselectedInterventionIds,
+      participantCount: invite.participantCount,
+    );
+  }
+
+  @override
   Future<Study> fetchStudyFromInvite(String code) async {
     final cleanCode = code.trim().toLowerCase();
     await _testDelay();
@@ -520,28 +597,21 @@ class StudyUApiClient({
   }
 
   @override
-  Future<void> deleteStudyInvite(StudyInvite invite) async {
-    await _testDelay();
-    // Delegate to [SupabaseObjectMethods]
-    final request = invite.delete(); // upsert will override existing record
-    return await _awaitGuarded<void>(request);
-  }
+  Future<void> deleteStudyInvite(StudyInvite invite) =>
+      _revokeStudyInvites(invite.studyId, code: invite.code);
 
   @override
-  Future<void> deleteStudyInvites(StudyID studyId) async {
+  Future<void> deleteStudyInvites(StudyID studyId) =>
+      _revokeStudyInvites(studyId);
+
+  Future<void> _revokeStudyInvites(StudyID studyId, {String? code}) async {
     await _testDelay();
-    try {
-      await supabaseClient
-          .from(StudyInvite.tableName)
-          .delete()
-          .eq('study_id', studyId);
-    } on PostgrestException catch (error) {
-      throw SupabaseQueryError(
-        statusCode: error.code,
-        message: error.message,
-        details: error.details,
-      );
-    }
+    await _awaitGuarded(
+      executeRpc(
+        'revoke_delegated_study_invite',
+        params: {'study_uuid': studyId, 'invite_code': ?code},
+      ),
+    );
   }
 
   @override

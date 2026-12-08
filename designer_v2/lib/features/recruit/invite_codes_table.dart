@@ -92,16 +92,9 @@ class const StudyInvitesTable({
     final columns = [
       InviteCodesTableColumn.code,
       InviteCodesTableColumn.enrolled,
-      InviteCodesTableColumn.interventionA,
-      InviteCodesTableColumn.interventionB,
+      if (width >= _narrowBreakpoint) InviteCodesTableColumn.interventionA,
+      if (width >= _compactBreakpoint) InviteCodesTableColumn.interventionB,
     ];
-
-    if (width < _compactBreakpoint) {
-      columns.remove(InviteCodesTableColumn.interventionB);
-    }
-    if (width < _narrowBreakpoint) {
-      columns.remove(InviteCodesTableColumn.interventionA);
-    }
     return columns;
   }
 

@@ -376,6 +376,74 @@ class MockStudyUApiClient extends _i1.Mock implements _i13.StudyUApiClient {
       ) as _i5.Future<int>);
 
   @override
+  _i5.Future<List<_i4.StudyInvite>> fetchDelegatedStudyInvitesPage(
+    String? studyId, {
+    required int? offset,
+    required int? limit,
+    required String? query,
+    required _i16.InviteCodesSortColumn? sortBy,
+    required bool? ascending,
+  }) => (super.noSuchMethod(
+    Invocation.method(
+      #fetchDelegatedStudyInvitesPage,
+      [studyId],
+      {
+        #offset: offset,
+        #limit: limit,
+        #query: query,
+        #sortBy: sortBy,
+        #ascending: ascending,
+      },
+    ),
+    returnValue: _i5.Future<List<_i4.StudyInvite>>.value(<_i4.StudyInvite>[]),
+    returnValueForMissingStub: _i5.Future<List<_i4.StudyInvite>>.value(
+      <_i4.StudyInvite>[],
+    ),
+  ) as _i5.Future<List<_i4.StudyInvite>>);
+
+  @override
+  _i5.Future<int> countDelegatedStudyInvites(
+    String? studyId, {
+    String? query,
+  }) => (super.noSuchMethod(
+    Invocation.method(#countDelegatedStudyInvites, [studyId], {#query: query}),
+    returnValue: _i5.Future<int>.value(0),
+    returnValueForMissingStub: _i5.Future<int>.value(0),
+  ) as _i5.Future<int>);
+
+  @override
+  _i5.Future<_i4.StudyInvite> saveDelegatedStudyInvite(
+    _i4.StudyInvite? invite, {
+    required bool? editExisting,
+  }) => (super.noSuchMethod(
+    Invocation.method(
+      #saveDelegatedStudyInvite,
+      [invite],
+      {#editExisting: editExisting},
+    ),
+    returnValue: _i5.Future<_i4.StudyInvite>.value(
+      _FakeStudyInvite_3(
+        this,
+        Invocation.method(
+          #saveDelegatedStudyInvite,
+          [invite],
+          {#editExisting: editExisting},
+        ),
+      ),
+    ),
+    returnValueForMissingStub: _i5.Future<_i4.StudyInvite>.value(
+      _FakeStudyInvite_3(
+        this,
+        Invocation.method(
+          #saveDelegatedStudyInvite,
+          [invite],
+          {#editExisting: editExisting},
+        ),
+      ),
+    ),
+  ) as _i5.Future<_i4.StudyInvite>);
+
+  @override
   _i5.Future<_i4.Study> fetchStudyFromInvite(String? code) =>
       (super.noSuchMethod(
         Invocation.method(#fetchStudyFromInvite, [code]),
