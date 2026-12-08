@@ -2910,4 +2910,25 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get account_uuid_copied => '계정 UUID를 복사했습니다.';
+
+  @override
+  String get delegated_invite_create => '초대 코드 만들기';
+
+  @override
+  String get delegated_invite_share => '초대 링크 복사';
+
+  @override
+  String get delegated_invite_revoke => '코드 취소';
+
+  @override
+  String get delegated_invite_redeemed => '사용됨';
+
+  @override
+  String get delegated_invite_unused => '미사용';
+
+  @override
+  String get delegated_progress_label => '참가자 표시명';
+
+  @override
+  String get delegated_progress_completed => '완료한 과제';
 }

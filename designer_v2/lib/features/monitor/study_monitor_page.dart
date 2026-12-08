@@ -7,6 +7,7 @@ import 'package:studyu_designer_v2/common_views/form_buttons.dart';
 import 'package:studyu_designer_v2/common_views/sidesheet/sidesheet.dart';
 import 'package:studyu_designer_v2/common_views/utils.dart';
 import 'package:studyu_designer_v2/domain/study_monitoring.dart';
+import 'package:studyu_designer_v2/features/monitor/delegated_monitor_view.dart';
 import 'package:studyu_designer_v2/features/monitor/participant/participant_details_view.dart';
 import 'package:studyu_designer_v2/features/monitor/study_monitor_table.dart';
 import 'package:studyu_designer_v2/features/study/study_controller.dart';
@@ -21,6 +22,14 @@ class const StudyMonitorScreen(super.studyId, {super.key})
     return AsyncValueWidget<Study>(
       value: state.study,
       data: (study) {
+        if (!state.isMonitorTabEnabled) return const SizedBox.shrink();
+        if (!study.isOwner(state.currentUser) &&
+            study.membership?.monitorProgress == true) {
+          return DelegatedMonitorView(
+            key: ValueKey(study.id),
+            studyId: study.id,
+          );
+        }
         final studyMonitorData = study.monitorData;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,

@@ -5194,6 +5194,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Account UUID copied.'**
   String get account_uuid_copied;
+
+  /// No description provided for @delegated_invite_create.
+  ///
+  /// In en, this message translates to:
+  /// **'Create invite code'**
+  String get delegated_invite_create;
+
+  /// No description provided for @delegated_invite_share.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy invite link'**
+  String get delegated_invite_share;
+
+  /// No description provided for @delegated_invite_revoke.
+  ///
+  /// In en, this message translates to:
+  /// **'Revoke code'**
+  String get delegated_invite_revoke;
+
+  /// No description provided for @delegated_invite_redeemed.
+  ///
+  /// In en, this message translates to:
+  /// **'Redeemed'**
+  String get delegated_invite_redeemed;
+
+  /// No description provided for @delegated_invite_unused.
+  ///
+  /// In en, this message translates to:
+  /// **'Unused'**
+  String get delegated_invite_unused;
+
+  /// No description provided for @delegated_progress_label.
+  ///
+  /// In en, this message translates to:
+  /// **'Participant label'**
+  String get delegated_progress_label;
+
+  /// No description provided for @delegated_progress_completed.
+  ///
+  /// In en, this message translates to:
+  /// **'Completed tasks'**
+  String get delegated_progress_completed;
 }
 
 class _AppLocalizationsDelegate

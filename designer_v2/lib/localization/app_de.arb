@@ -1150,5 +1150,12 @@
   "study_access_revoke": "Zugriff entziehen",
   "account_uuid": "Konto-UUID",
   "account_uuid_copy": "Konto-UUID kopieren",
-  "account_uuid_copied": "Konto-UUID kopiert."
+  "account_uuid_copied": "Konto-UUID kopiert.",
+  "delegated_invite_create": "Einladungscode erstellen",
+  "delegated_invite_share": "Einladungslink kopieren",
+  "delegated_invite_revoke": "Code widerrufen",
+  "delegated_invite_redeemed": "Eingelöst",
+  "delegated_invite_unused": "Nicht eingelöst",
+  "delegated_progress_label": "Teilnahmekennung",
+  "delegated_progress_completed": "Abgeschlossene Aufgaben"
 }

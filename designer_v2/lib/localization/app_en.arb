@@ -1150,5 +1150,12 @@
   "study_access_revoke": "Revoke access",
   "account_uuid": "Account UUID",
   "account_uuid_copy": "Copy account UUID",
-  "account_uuid_copied": "Account UUID copied."
+  "account_uuid_copied": "Account UUID copied.",
+  "delegated_invite_create": "Create invite code",
+  "delegated_invite_share": "Copy invite link",
+  "delegated_invite_revoke": "Revoke code",
+  "delegated_invite_redeemed": "Redeemed",
+  "delegated_invite_unused": "Unused",
+  "delegated_progress_label": "Participant label",
+  "delegated_progress_completed": "Completed tasks"
 }

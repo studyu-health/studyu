@@ -3045,4 +3045,25 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get account_uuid_copied => 'Konto-UUID kopiert.';
+
+  @override
+  String get delegated_invite_create => 'Einladungscode erstellen';
+
+  @override
+  String get delegated_invite_share => 'Einladungslink kopieren';
+
+  @override
+  String get delegated_invite_revoke => 'Code widerrufen';
+
+  @override
+  String get delegated_invite_redeemed => 'Eingelöst';
+
+  @override
+  String get delegated_invite_unused => 'Nicht eingelöst';
+
+  @override
+  String get delegated_progress_label => 'Teilnahmekennung';
+
+  @override
+  String get delegated_progress_completed => 'Abgeschlossene Aufgaben';
 }
