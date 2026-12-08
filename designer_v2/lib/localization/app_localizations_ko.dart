@@ -1122,7 +1122,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get banner_study_readonly_description =>
-      '소유자 또는 공동 작업자로 지정된 연구만 수정할 수 있습니다. 이미 시작된 연구는 누구도 수정할 수 없습니다.';
+      '연구 소유자와 편집자는 연구가 초안일 때 변경할 수 있습니다.';
 
   @override
   String get banner_study_closed_title => '이 연구는 신규 등록이 마감되었습니다.';
@@ -2873,4 +2873,47 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get form_field_report_data_source_empty => '설정된 척도형 설문 문항이 없습니다';
+
+  @override
+  String get study_manage_access => '접근 권한 관리';
+
+  @override
+  String get study_access_view_and_test => '보기 및 테스트';
+
+  @override
+  String get study_access_editor => '편집자';
+
+  @override
+  String get study_access_manage_invites => '참가자 초대 코드 관리';
+
+  @override
+  String get study_access_monitor_progress => '참가자 진행 상황 확인';
+
+  @override
+  String get study_access_save_failed =>
+      '접근 권한을 저장할 수 없습니다. 계정을 확인한 후 다시 시도하세요.';
+
+  @override
+  String get study_access_grant => '접근 권한 부여';
+
+  @override
+  String get study_access_revoke => '접근 권한 취소';
+
+  @override
+  String get account_uuid => '계정 UUID';
+
+  @override
+  String get account_uuid_copy => '계정 UUID 복사';
+
+  @override
+  String get account_uuid_copied => '계정 UUID를 복사했습니다.';
+
+  @override
+  String get study_access_invalid_account => '이메일 주소 또는 계정 UUID를 입력하세요.';
+
+  @override
+  String get study_access_email_or_uuid => '이메일 주소 또는 계정 UUID';
+
+  @override
+  String get study_access_email_not_found => '이 이메일 주소를 사용하는 계정이 없습니다.';
 }

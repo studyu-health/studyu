@@ -55,16 +55,18 @@ String _renderCondition(FilterCondition condition, User currentUser) {
         : 'user_id.neq.${currentUser.id}';
   }
 
-  if (property == StudyProperty.editor) {
-    final isEditor = condition.value == true;
-    final eqOp = condition.operator == FilterOperator.notEquals
-        ? !isEditor
-        : isEditor;
-    final email = currentUser.email ?? '';
-    final emailLiteral = _formatScalar(email);
-    return eqOp
-        ? 'collaborator_emails.cs.{$emailLiteral}'
-        : 'collaborator_emails.not.cs.{$emailLiteral}';
+  if (property == StudyProperty.editor || property == StudyProperty.shared) {
+    final expected =
+        (condition.value == true) !=
+        (condition.operator == FilterOperator.notEquals);
+    if (property == StudyProperty.shared) {
+      return expected
+          ? 'membership_role.not.is.null'
+          : 'membership_role.is.null';
+    }
+    return expected
+        ? 'membership_role.eq.editor'
+        : 'or(membership_role.is.null,membership_role.neq.editor)';
   }
 
   final column = _columnFor(property);
@@ -142,6 +144,7 @@ String _columnFor(StudyProperty property) {
     case StudyProperty.missedDays:
     case StudyProperty.owner:
     case StudyProperty.editor:
+    case StudyProperty.shared:
       throw StateError('synthetic property: ${property.name}');
   }
 }

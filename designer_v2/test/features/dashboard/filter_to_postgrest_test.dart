@@ -1,4 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:studyu_core/core.dart';
+import 'package:studyu_designer_v2/features/dashboard/studies_filter.dart';
+import 'package:studyu_designer_v2/features/dashboard/studies_filter/filter_evaluator.dart';
 import 'package:studyu_designer_v2/features/dashboard/studies_filter/filter_to_postgrest.dart';
 import 'package:studyu_designer_v2/features/dashboard/studies_filter/filter_types.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -240,19 +243,78 @@ void main() {
       );
     });
 
-    test('editor=true maps to collaborator_emails.cs.{<email>}', () {
-      final group = FilterGroup(
-        children: [
-          FilterCondition(
-            property: StudyProperty.editor,
-            operator: FilterOperator.equals,
-            value: true,
+    for (final (operator, value, matches) in [
+      (FilterOperator.equals, true, false),
+      (FilterOperator.equals, false, true),
+      (FilterOperator.notEquals, true, true),
+      (FilterOperator.notEquals, false, false),
+    ]) {
+      test('editor membership filter: ${operator.name} $value', () {
+        final group = FilterGroup(
+          children: [
+            FilterCondition(
+              property: StudyProperty.editor,
+              operator: operator,
+              value: value,
+            ),
+          ],
+        );
+        for (final user in [_user(), _user(id: 'u2', email: null)]) {
+          expect(
+            buildPostgrestFilterExpression(group, user),
+            matches
+                ? 'or(membership_role.is.null,membership_role.neq.editor)'
+                : 'membership_role.eq.editor',
+          );
+          expect(
+            FilterEvaluator.evaluate(group, Study('study', 'u1'), user),
+            matches,
+          );
+        }
+      });
+    }
+
+    test('shared filter includes both membership roles', () {
+      final user = _user();
+      final viewed = Study('viewed', 'u2')
+        ..membership = const StudyMembership(
+          role: StudyMembershipRole.viewer,
+          manageInvites: false,
+          monitorProgress: false,
+        );
+      final edited = Study('edited', 'u2')
+        ..membership = const StudyMembership(
+          role: StudyMembershipRole.editor,
+          manageInvites: false,
+          monitorProgress: false,
+        );
+      final studies = [
+        Study('owned', user.id),
+        Study('public', 'u2'),
+        viewed,
+        edited,
+      ];
+
+      expect(StudiesFilter.shared.apply(studies: studies, user: user), [
+        viewed,
+        edited,
+      ]);
+      expect(
+        studies.where(
+          (study) => FilterEvaluator.evaluate(
+            StudiesFilter.shared.toFilterGroup(user),
+            study,
+            user,
           ),
-        ],
+        ),
+        [viewed, edited],
       );
       expect(
-        buildPostgrestFilterExpression(group, _user(email: 'alice@x.test')),
-        'collaborator_emails.cs.{"alice@x.test"}',
+        buildPostgrestFilterExpression(
+          StudiesFilter.shared.toFilterGroup(user),
+          user,
+        ),
+        'membership_role.not.is.null',
       );
     });
 

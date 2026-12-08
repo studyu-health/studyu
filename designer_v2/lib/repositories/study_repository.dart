@@ -223,17 +223,16 @@ class StudyRepository({
         },
         isAvailable: model.canCopy(currentUser),
       ),
-      /*
-      TODO re-implement this properly
       ModelAction(
-        type: StudyActionType.addCollaborator,
-        label: "Add collaborator".hardcoded,
+        type: StudyActionType.manageAccess,
+        label: StudyActionType.manageAccess.string,
         onExecute: () {
-          print("Adding collaborator: ${study.title ?? ''}");
+          ref
+              .read(routerProvider)
+              .dispatch(RoutingIntents.studyAccess(model.id));
         },
-        isAvailable: study.isOwner(authRepository.currentUser!),
+        isAvailable: model.isOwner(currentUser),
       ),
-       */
       ModelAction(
         type: StudyActionType.export,
         label: StudyActionType.export.string,

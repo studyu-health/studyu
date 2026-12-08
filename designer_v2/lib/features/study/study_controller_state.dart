@@ -43,44 +43,23 @@ class const StudyControllerState({
   // - IStudyNavViewModel
 
   @override
-  bool get isEditTabEnabled {
-    final studyVal = studyValue;
-    if (studyVal == null) {
-      return true;
-    }
-    return studyVal.canEdit(super.currentUser) ||
-        studyVal.publishedToRegistry ||
-        studyVal.publishedToRegistryResults;
-  }
+  bool get isEditTabEnabled => studyValue?.canViewDesign(currentUser) ?? false;
 
   @override
-  bool get isTestTabEnabled => isEditTabEnabled;
+  bool get isTestTabEnabled => studyValue?.canPreview(currentUser) ?? false;
 
   @override
-  bool get isRecruitTabEnabled {
-    final studyVal = studyValue;
-    if (studyVal == null) {
-      return true;
-    }
-    return studyVal.canEdit(super.currentUser);
-  }
+  bool get isRecruitTabEnabled =>
+      studyValue?.canManageInvites(currentUser) ?? false;
 
   @override
-  bool get isMonitorTabEnabled => isAnalyzeTabEnabled;
+  bool get isMonitorTabEnabled => studyValue?.canMonitor(currentUser) ?? false;
 
   @override
-  bool get isAnalyzeTabEnabled {
-    final studyVal = studyValue;
-    if (studyVal == null) {
-      return true;
-    }
-    return studyVal.canEdit(super.currentUser) ||
-        studyVal.publishedToRegistryResults;
-  }
+  bool get isAnalyzeTabEnabled => studyValue?.canAnalyze(currentUser) ?? false;
 
   @override
-  bool get isSettingsEnabled =>
-      studyValue?.canChangeSettings(super.currentUser!) ?? false;
+  bool get isSettingsEnabled => studyValue?.isOwner(currentUser) ?? false;
 
   // - IStudyAppBarViewModel
 
@@ -90,11 +69,11 @@ class const StudyControllerState({
 
   @override
   bool get isSyncIndicatorVisible =>
-      studyStatus != null && studyStatus == StudyStatus.draft;
+      studyValue?.canEditDraft(currentUser) ?? false;
 
   @override
   bool get isPublishVisible =>
-      studyWithMetadata?.model.status == StudyStatus.draft;
+      studyStatus == StudyStatus.draft && isSettingsEnabled;
 
   @override
   bool get isClosedVisible =>

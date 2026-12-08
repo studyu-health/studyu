@@ -45,11 +45,6 @@ Study _$StudyFromJson(
           ?.map((e) => StudyResult.fromJson(e as Map<String, dynamic>))
           .toList() ??
       []
-  ..collaboratorEmails =
-      (json['collaborator_emails'] as List<dynamic>?)
-          ?.map((e) => e as String)
-          .toList() ??
-      []
   ..registryPublished = json['registry_published'] as bool? ?? false;
 
 Map<String, dynamic> _$StudyToJson(Study instance) => <String, dynamic>{
@@ -73,7 +68,6 @@ Map<String, dynamic> _$StudyToJson(Study instance) => <String, dynamic>{
   'schedule': instance.schedule.toJson(),
   'report_specification': instance.reportSpecification.toJson(),
   'results': instance.results.map((e) => e.toJson()).toList(),
-  'collaborator_emails': instance.collaboratorEmails,
   'registry_published': instance.registryPublished,
 };
 

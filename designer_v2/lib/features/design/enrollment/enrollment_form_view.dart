@@ -35,6 +35,8 @@ class const StudyDesignEnrollmentFormView(super.studyId, {super.key})
         final formViewModel = ref.watch(
           enrollmentFormViewModelProvider(studyId),
         );
+        final canChangeEnrollment =
+            !formViewModel.isReadonly && study.isOwner(state.currentUser);
         return ReactiveForm(
           formGroup: formViewModel.form,
           child: ReactiveFormConsumer(
@@ -54,7 +56,7 @@ class const StudyDesignEnrollmentFormView(super.studyId, {super.key})
                       input: RadioGroup<Participation>(
                         groupValue: formViewModel.enrollmentTypeControl.value,
                         onChanged: (Participation? value) {
-                          if (!formViewModel.isReadonly && value != null) {
+                          if (canChangeEnrollment && value != null) {
                             formViewModel.enrollmentTypeControl.value = value;
                           }
                         },
@@ -63,8 +65,7 @@ class const StudyDesignEnrollmentFormView(super.studyId, {super.key})
                               .map<Widget>(
                                 (option) => RadioListTile<Participation>(
                                   value: option.value,
-                                  enabled: !formViewModel.isReadonly,
-                                  // disables in readonly mode
+                                  enabled: canChangeEnrollment,
                                   title: Column(
                                     crossAxisAlignment:
                                         CrossAxisAlignment.start,
