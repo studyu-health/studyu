@@ -284,7 +284,7 @@ class RestoreAccountService() {
       _cachedPhrase = phrase;
       _cachedUserId = currentUserId;
       return phrase;
-    } on FormatException catch (e) {
+    } on FormatException {
       StudyULogger.warning('Failed to parse rotated recovery ID');
       return null;
     }
@@ -379,7 +379,8 @@ class RestoreAccountService() {
           // Replace invalid local state with a new attempt.
         }
       }
-      final currentAttempt = attempt ??
+      final currentAttempt =
+          attempt ??
           <String, dynamic>{
             'recovery_id': uuidString,
             'attempt_id': const Uuid().v4(),
