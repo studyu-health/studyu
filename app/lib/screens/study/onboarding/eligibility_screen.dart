@@ -239,6 +239,7 @@ class _EligibilityScreenState() extends State<EligibilityScreen> {
   Widget build(BuildContext context) {
     final nav = BottomOnboardingNavigation(
       onBack: context.canPop() ? () => context.pop() : null,
+      backButtonKey: const ValueKey('eligibility_back'),
       nextButtonKey: const ValueKey('eligibility_continue'),
       onNext: activeResult?.eligible == true || isDebugMode ? _finish : null,
       progress: OnboardingProgress.forPage(
