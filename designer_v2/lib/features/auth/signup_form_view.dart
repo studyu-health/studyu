@@ -125,8 +125,9 @@ class const SignupForm({super.key}) extends FormConsumerRefWidget {
           key: const ValueKey('login_link'),
           promptText: tr.link_login_description,
           actionText: tr.link_login,
-          onPressed: () =>
-              ref.read(routerProvider).dispatch(RoutingIntents.login),
+          onPressed: () => ref
+              .read(routerProvider)
+              .dispatch(RoutingIntents.authPage(context, RoutingIntents.login)),
         ),
       ],
     );

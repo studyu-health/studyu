@@ -20,48 +20,27 @@ FROM (VALUES
   ('b1000000-0000-4000-8000-000000000002', 'Other draft')
 ) AS fixture(id, title);
 
+-- These fixtures represent UUID memberships created before the invitation rollout.
+INSERT INTO public.study_membership (study_id, account_id, role) VALUES
+  ('b1000000-0000-4000-8000-000000000001', tests.get_supabase_uid('sharing_viewer'), 'viewer'),
+  ('b1000000-0000-4000-8000-000000000001', tests.get_supabase_uid('sharing_editor'), 'editor');
+
 SELECT tests.authenticate_as('sharing_owner');
-SELECT lives_ok(
-  $$INSERT INTO public.study_membership (study_id, account_id, role)
-    VALUES
-      ('b1000000-0000-4000-8000-000000000001', tests.get_supabase_uid('sharing_viewer'), 'viewer'),
-      ('b1000000-0000-4000-8000-000000000001', tests.get_supabase_uid('sharing_editor'), 'editor')$$,
-  'The owner can grant both membership roles'
-);
 SELECT is(count(*)::int, 2, 'The owner can list both members')
 FROM public.study_membership WHERE study_id = 'b1000000-0000-4000-8000-000000000001';
-
-SELECT is(
-  public.grant_study_access_by_email(
-    'b1000000-0000-4000-8000-000000000002', ' SHARING-OTHER@EXAMPLE.COM ',
-    'editor', true, true
-  ),
-  true, 'An owner can grant access by email'
+SELECT throws_ok(
+  $$INSERT INTO public.study_membership (study_id, account_id, role)
+    VALUES ('b1000000-0000-4000-8000-000000000002', tests.get_supabase_uid('sharing_other'), 'editor')$$,
+  '42501', 'permission denied for table study_membership', 'An owner cannot grant access directly'
 );
-SELECT results_eq(
-  $$SELECT role, manage_invites, monitor_progress FROM public.study_membership
-    WHERE study_id = 'b1000000-0000-4000-8000-000000000002'
-      AND account_id = tests.get_supabase_uid('sharing_other')$$,
-  $$VALUES ('editor'::text, true, true)$$,
-  'An email grant stores the selected permissions on the account UUID'
+SELECT throws_ok(
+  $$UPDATE public.study_membership SET account_id = tests.get_supabase_uid('sharing_other')
+    WHERE study_id = 'b1000000-0000-4000-8000-000000000001'$$,
+  '42501', 'permission denied for table study_membership', 'An owner cannot change a membership account'
 );
-SELECT is(
-  public.grant_study_access_by_email(
-    'b1000000-0000-4000-8000-000000000002', 'missing@example.com',
-    'viewer', false, false
-  ),
-  false, 'An unknown email creates no membership'
-);
-SELECT is(count(*)::int, 1, 'Only the known account has access to the second study')
-FROM public.study_membership WHERE study_id = 'b1000000-0000-4000-8000-000000000002';
+SELECT hasnt_function('public', 'grant_study_access_by_email', ARRAY['uuid', 'text', 'text', 'boolean', 'boolean']);
 
 SELECT tests.authenticate_as('sharing_viewer');
-SELECT throws_ok(
-  $$SELECT public.grant_study_access_by_email(
-    'b1000000-0000-4000-8000-000000000001', 'sharing-other@example.com',
-    'viewer', false, false)$$,
-  '42501', 'Study owner access is required', 'A member cannot grant access by email'
-);
 SELECT is(count(*)::int, 1, 'A member can read their own membership')
 FROM public.study_membership WHERE study_id = 'b1000000-0000-4000-8000-000000000001';
 SELECT is(count(*)::int, 1, 'Viewer sees a dashboard card')
@@ -89,7 +68,7 @@ SELECT throws_ok(
 SELECT throws_ok(
   $$INSERT INTO public.study_membership (study_id, account_id, role)
     VALUES ('b1000000-0000-4000-8000-000000000002', auth.uid(), 'editor')$$,
-  '42501', 'new row violates row-level security policy for table "study_membership"',
+  '42501', 'permission denied for table study_membership',
   'Viewer cannot grant access'
 );
 WITH updated AS (

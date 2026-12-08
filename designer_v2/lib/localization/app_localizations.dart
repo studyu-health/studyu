@@ -5159,12 +5159,6 @@ abstract class AppLocalizations {
   /// **'Could not save access. Check the account and try again.'**
   String get study_access_save_failed;
 
-  /// No description provided for @study_access_grant.
-  ///
-  /// In en, this message translates to:
-  /// **'Grant access'**
-  String get study_access_grant;
-
   /// No description provided for @study_access_revoke.
   ///
   /// In en, this message translates to:
@@ -5189,23 +5183,197 @@ abstract class AppLocalizations {
   /// **'Account UUID copied.'**
   String get account_uuid_copied;
 
-  /// No description provided for @study_access_invalid_account.
+  /// No description provided for @designer_invitation_requested.
   ///
   /// In en, this message translates to:
-  /// **'Enter an email address or account UUID.'**
-  String get study_access_invalid_account;
+  /// **'Invitation requested'**
+  String get designer_invitation_requested;
 
-  /// No description provided for @study_access_email_or_uuid.
+  /// No description provided for @designer_invitation_pending.
   ///
   /// In en, this message translates to:
-  /// **'Email address or account UUID'**
-  String get study_access_email_or_uuid;
+  /// **'Pending invitation'**
+  String get designer_invitation_pending;
 
-  /// No description provided for @study_access_email_not_found.
+  /// No description provided for @designer_invitations.
   ///
   /// In en, this message translates to:
-  /// **'No account uses this email address.'**
-  String get study_access_email_not_found;
+  /// **'Invitations'**
+  String get designer_invitations;
+
+  /// No description provided for @designer_invitation_count.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{1 pending invitation} other{{count} pending invitations}}'**
+  String designer_invitation_count(num count);
+
+  /// No description provided for @designer_invitation_review.
+  ///
+  /// In en, this message translates to:
+  /// **'Study invitation'**
+  String get designer_invitation_review;
+
+  /// No description provided for @designer_invitation_accept.
+  ///
+  /// In en, this message translates to:
+  /// **'Accept'**
+  String get designer_invitation_accept;
+
+  /// No description provided for @designer_invitation_decline.
+  ///
+  /// In en, this message translates to:
+  /// **'Decline'**
+  String get designer_invitation_decline;
+
+  /// No description provided for @designer_invitation_open.
+  ///
+  /// In en, this message translates to:
+  /// **'Open study'**
+  String get designer_invitation_open;
+
+  /// No description provided for @designer_invitation_send.
+  ///
+  /// In en, this message translates to:
+  /// **'Send invitation'**
+  String get designer_invitation_send;
+
+  /// No description provided for @designer_invitation_cancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel invitation'**
+  String get designer_invitation_cancel;
+
+  /// No description provided for @designer_invitation_expired.
+  ///
+  /// In en, this message translates to:
+  /// **'Invitation expired'**
+  String get designer_invitation_expired;
+
+  /// No description provided for @designer_invitation_delivery_failed.
+  ///
+  /// In en, this message translates to:
+  /// **'Delivery failed. You can resend this invitation.'**
+  String get designer_invitation_delivery_failed;
+
+  /// No description provided for @designer_invitations_load_failed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load invitations.'**
+  String get designer_invitations_load_failed;
+
+  /// No description provided for @designer_email_verify.
+  ///
+  /// In en, this message translates to:
+  /// **'Verify your email'**
+  String get designer_email_verify;
+
+  /// No description provided for @designer_email_resend.
+  ///
+  /// In en, this message translates to:
+  /// **'Resend'**
+  String get designer_email_resend;
+
+  /// No description provided for @designer_email_change.
+  ///
+  /// In en, this message translates to:
+  /// **'Change email'**
+  String get designer_email_change;
+
+  /// No description provided for @designer_email_change_confirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm new email'**
+  String get designer_email_change_confirm;
+
+  /// No description provided for @designer_email_address.
+  ///
+  /// In en, this message translates to:
+  /// **'Email address'**
+  String get designer_email_address;
+
+  /// No description provided for @designer_email_new.
+  ///
+  /// In en, this message translates to:
+  /// **'New email address'**
+  String get designer_email_new;
+
+  /// No description provided for @designer_email_invalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid email address.'**
+  String get designer_email_invalid;
+
+  /// No description provided for @designer_email_send_link.
+  ///
+  /// In en, this message translates to:
+  /// **'Send confirmation link'**
+  String get designer_email_send_link;
+
+  /// No description provided for @designer_email_change_help.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your current password. We will send the confirmation link to your new address.'**
+  String get designer_email_change_help;
+
+  /// No description provided for @designer_email_change_sent.
+  ///
+  /// In en, this message translates to:
+  /// **'Check your new inbox for the confirmation link.'**
+  String get designer_email_change_sent;
+
+  /// No description provided for @designer_email_verification_sent.
+  ///
+  /// In en, this message translates to:
+  /// **'Check your inbox for the verification link.'**
+  String get designer_email_verification_sent;
+
+  /// No description provided for @designer_email_verified.
+  ///
+  /// In en, this message translates to:
+  /// **'Email address verified.'**
+  String get designer_email_verified;
+
+  /// No description provided for @designer_email_changed.
+  ///
+  /// In en, this message translates to:
+  /// **'Email address changed.'**
+  String get designer_email_changed;
+
+  /// No description provided for @designer_email_link_unavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'This link is unavailable. Check that you signed in with the intended address and that the link is current.'**
+  String get designer_email_link_unavailable;
+
+  /// No description provided for @designer_email_incorrect_password.
+  ///
+  /// In en, this message translates to:
+  /// **'The current password is incorrect.'**
+  String get designer_email_incorrect_password;
+
+  /// No description provided for @designer_email_rate_limit.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many requests. Try again later.'**
+  String get designer_email_rate_limit;
+
+  /// No description provided for @designer_email_delivery_failed.
+  ///
+  /// In en, this message translates to:
+  /// **'Email delivery failed. Try again later.'**
+  String get designer_email_delivery_failed;
+
+  /// No description provided for @designer_email_change_failed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not change your email address. Check the link or request a new one.'**
+  String get designer_email_change_failed;
+
+  /// No description provided for @designer_email_invalid_request.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the details and try again.'**
+  String get designer_email_invalid_request;
 }
 
 class _AppLocalizationsDelegate

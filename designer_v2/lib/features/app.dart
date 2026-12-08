@@ -6,6 +6,7 @@ import 'package:studyu_designer_v2/localization/app_localizations.dart';
 import 'package:studyu_designer_v2/localization/app_translation.dart';
 import 'package:studyu_designer_v2/localization/locale_providers.dart';
 import 'package:studyu_designer_v2/localization/string_hardcoded.dart';
+import 'package:studyu_designer_v2/repositories/designer_email_repository.dart';
 import 'package:studyu_designer_v2/routing/router.dart';
 import 'package:studyu_designer_v2/services/notification_dispatcher.dart';
 import 'package:studyu_designer_v2/theme.dart';
@@ -50,6 +51,7 @@ class _AppContentState() extends ConsumerState<AppContent> {
   Widget build(BuildContext context) {
     AppTranslation.init(ref);
     final router = ref.watch(routerProvider);
+    ref.watch(designerEmailFirstSendProvider);
 
     return DynamicColorBuilder(
       builder: (lightDynamic, darkDynamic) => ThemeProvider(

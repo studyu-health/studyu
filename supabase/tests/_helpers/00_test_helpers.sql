@@ -53,6 +53,7 @@ BEGIN
     INSERT INTO auth.users (id, email, phone, raw_user_meta_data)
     VALUES (user_id, coalesce(email, concat(user_id, '@test.com')), phone, jsonb_build_object('test_identifier', identifier) || coalesce(metadata, '{}'::jsonb))
     RETURNING id INTO user_id;
+    INSERT INTO auth.sessions (id, user_id, created_at) VALUES (user_id, user_id, now());
 
     RETURN user_id;
 END;
@@ -152,7 +153,7 @@ CREATE OR REPLACE FUNCTION tests.authenticate_as (identifier text)
 
 
             perform set_config('role', 'authenticated', true);
-            perform set_config('request.jwt.claims', json_build_object('sub', user_data ->> 'id', 'email', user_data ->> 'email', 'phone', user_data ->> 'phone')::text, true);
+            perform set_config('request.jwt.claims', json_build_object('sub', user_data ->> 'id', 'email', user_data ->> 'email', 'phone', user_data ->> 'phone', 'session_id', user_data ->> 'id')::text, true);
 
         END
     $$ LANGUAGE plpgsql;
