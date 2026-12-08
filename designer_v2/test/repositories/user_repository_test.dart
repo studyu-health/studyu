@@ -116,7 +116,7 @@ void main() {
     expect(api.savedUsers, hasLength(2));
   });
 
-  test('overlapping date and language updates preserve both values', () async {
+  test('overlapping date and pin updates preserve both values', () async {
     final api = _FakeApi(initialUser)..firstSaveBlocker = Completer<void>();
     final container = createContainer(api);
     addTearDown(container.dispose);
@@ -125,18 +125,21 @@ void main() {
     await repository.fetchUser();
 
     final dateUpdate = repository.updateDateFormat(DateFormatPreference.iso);
-    final languageUpdate = repository.updateLanguage('de-DE');
+    final pinUpdate = repository.updatePreferences(
+      PreferenceAction.pin,
+      'study-two',
+    );
     await Future<void>.delayed(Duration.zero);
 
     expect(api.saveCalls, 1);
     api.firstSaveBlocker!.complete();
-    await Future.wait([dateUpdate, languageUpdate]);
+    await Future.wait([dateUpdate, pinUpdate]);
 
     expect(
       repository.cachedUser?.preferences.dateFormat,
       DateFormatPreference.iso,
     );
-    expect(repository.cachedUser?.preferences.language, 'de-DE');
+    expect(repository.cachedUser?.preferences.pinnedStudies, {'study-two'});
     expect(api.savedUsers, hasLength(2));
   });
 

@@ -383,7 +383,11 @@ class _LoadingScreenState() extends State<LoadingScreen> {
     final l10n = AppLocalizations.of(context)!;
     final appLanguage = context.read<AppLanguage>();
     try {
-      final previewHandledNavigation = await _initPreview(state, l10n);
+      final previewHandledNavigation = await _initPreview(
+        state,
+        l10n,
+        appLanguage,
+      );
       if (previewHandledNavigation) return;
     } catch (error, stackTrace) {
       StudyULogger.error(
@@ -538,15 +542,18 @@ class _LoadingScreenState() extends State<LoadingScreen> {
     return null;
   }
 
-  Future<bool> _initPreview(AppState state, AppLocalizations l10n) async {
+  Future<bool> _initPreview(
+    AppState state,
+    AppLocalizations l10n,
+    AppLanguage appLanguage,
+  ) async {
     if (state.isPreview) previewSubjectIdKey();
     if (widget.queryParameters == null || widget.queryParameters!.isEmpty) {
       return false;
     }
 
     StudyULogger.info('Preview: Found preview configuration');
-    final lang = AppLanguage(AppLocalizations.supportedLocales);
-    final preview = study_preview.Preview(widget.queryParameters, lang);
+    final preview = study_preview.Preview(widget.queryParameters);
     state.isPreview = true;
     _iFrameHelper.postPreviewStatus(status: 'loading');
     await preview.init();
@@ -561,7 +568,8 @@ class _LoadingScreenState() extends State<LoadingScreen> {
     final session = await sessionFuture;
     await studyFuture;
     final isAuthorized =
-        session != null && await preview.handleAuthorization(session);
+        session != null &&
+        await preview.handleAuthorization(session, appLanguage: appLanguage);
     if (!isAuthorized) {
       _iFrameHelper.postPreviewStatus(
         status: 'error',
@@ -722,7 +730,7 @@ class _LoadingScreenState() extends State<LoadingScreen> {
         final preview = study_preview.Preview({
           ...?widget.queryParameters,
           'route': ?route,
-        }, AppLanguage(AppLocalizations.supportedLocales));
+        });
         await preview.init();
         preview.study = state.selectedStudy;
         state.activeSubject = await preview.getStudySubject(

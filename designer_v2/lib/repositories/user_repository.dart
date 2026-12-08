@@ -16,7 +16,6 @@ abstract class IUserRepository() {
   );
   Future<StudyUUser> updateDateFormat(DateFormatPreference? value);
   Future<StudyUUser> updateTimeFormat(TimeFormatPreference? value);
-  Future<StudyUUser> updateLanguage(String language);
   Future<StudyUUser> saveCustomPreset(SavedFilter filter);
   Future<StudyUUser> deleteCustomPreset(String id);
   List<SavedFilter> getCustomPresets();
@@ -105,11 +104,6 @@ class UserRepository({
   @override
   Future<StudyUUser> updateTimeFormat(TimeFormatPreference? value) {
     return _savePreferenceUpdate((_) => {'time_format': value?.name});
-  }
-
-  @override
-  Future<StudyUUser> updateLanguage(String language) {
-    return _savePreferenceUpdate((_) => {'lang': language});
   }
 
   Future<StudyUUser> _savePreferenceUpdate(
