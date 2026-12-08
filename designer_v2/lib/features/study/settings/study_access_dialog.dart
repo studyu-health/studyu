@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:studyu_core/core.dart';
 import 'package:studyu_designer_v2/common_views/dialog.dart';
+import 'package:studyu_designer_v2/features/email/email_status.dart';
+import 'package:studyu_designer_v2/localization/app_localizations.dart';
 import 'package:studyu_designer_v2/localization/app_translation.dart';
+import 'package:studyu_designer_v2/repositories/designer_email_repository.dart';
 import 'package:studyu_designer_v2/repositories/supabase_client.dart';
 
 class const StudyAccessDialog({required final String studyId, super.key})
@@ -21,17 +24,13 @@ class _StudyAccessDialogState() extends ConsumerState<StudyAccessDialog> {
   var _busy = false;
   late Future<List<Map<String, dynamic>>> _members;
 
-  static final _uuid = RegExp(
-    r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$',
-    caseSensitive: false,
-  );
-
-  static final _email = RegExp(r'^[^\s@]+@[^\s@]+$');
+  late Future<List<Map<String, dynamic>>> _invitations;
 
   @override
   void initState() {
     super.initState();
     _members = _load();
+    _invitations = _loadInvitations();
   }
 
   @override
@@ -82,32 +81,16 @@ class _StudyAccessDialogState() extends ConsumerState<StudyAccessDialog> {
           'monitor_progress': _monitorProgress,
         };
         if (_selectedAccount == null) {
-          final account = _account.text.trim();
-          if (_uuid.hasMatch(account)) {
-            await table.insert({
+          await ref.read(designerEmailRepositoryProvider).request(
+            'invite_send',
+            {
               'study_id': widget.studyId,
-              'account_id': account,
+              'email': _account.text.trim(),
               ...values,
-            });
-          } else {
-            final granted = await client.rpc<bool>(
-              'grant_study_access_by_email',
-              params: {
-                'study_uuid': widget.studyId,
-                'recipient_email': account,
-                'member_role': _role.name,
-                'can_manage_invites': _manageInvites,
-                'can_monitor_progress': _monitorProgress,
-              },
-            );
-            if (!granted) {
-              if (mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text(tr.study_access_email_not_found)),
-                );
-              }
-              return;
-            }
+            },
+          );
+          if (mounted) {
+            showEmailStatus(context, tr.designer_invitation_requested);
           }
         } else {
           await table
@@ -122,15 +105,93 @@ class _StudyAccessDialogState() extends ConsumerState<StudyAccessDialog> {
       setState(() {
         _edit();
         _members = _load();
+        _invitations = _loadInvitations();
       });
-    } catch (_) {
+    } on Exception catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(tr.study_access_save_failed)));
+      showEmailStatus(
+        context,
+        error is DesignerEmailException
+            ? emailErrorText(AppLocalizations.of(context)!, error)
+            : tr.study_access_save_failed,
+      );
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
+
+  Future<List<Map<String, dynamic>>> _loadInvitations() => ref
+      .read(designerEmailRepositoryProvider)
+      .ownerInvitations(widget.studyId);
+
+  Future<void> _updateInvitation(String id, {required bool resend}) async {
+    setState(() => _busy = true);
+    try {
+      await ref.read(designerEmailRepositoryProvider).request(
+        resend ? 'invite_resend' : 'invite_cancel',
+        {'study_id': widget.studyId, 'id': id},
+      );
+    } on Exception catch (error) {
+      if (mounted) {
+        showEmailStatus(
+          context,
+          emailErrorText(AppLocalizations.of(context)!, error),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _invitations = _loadInvitations();
+        });
+      }
+    }
+  }
+
+  Widget _pendingInvitations() => FutureBuilder(
+    future: _invitations,
+    builder: (context, snapshot) {
+      if (snapshot.hasError) return Text(tr.designer_invitations_load_failed);
+      if (!snapshot.hasData) return const LinearProgressIndicator();
+      if (snapshot.data!.isEmpty) return const SizedBox.shrink();
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            tr.designer_invitations,
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+          for (final invite in snapshot.data!)
+            ListTile(
+              leading: const Icon(Icons.mail_outline),
+              title: Text(invite['email'] as String),
+              subtitle: Text(
+                invite['delivery_failed'] == true
+                    ? tr.designer_invitation_delivery_failed
+                    : invite['expired'] == true
+                    ? tr.designer_invitation_expired
+                    : tr.designer_invitation_pending,
+              ),
+              trailing: PopupMenuButton<bool>(
+                enabled: !_busy,
+                onSelected: (resend) =>
+                    _updateInvitation(invite['id'] as String, resend: resend),
+                itemBuilder: (_) => [
+                  PopupMenuItem(
+                    value: true,
+                    child: Text(tr.designer_email_resend),
+                  ),
+                  PopupMenuItem(
+                    value: false,
+                    child: Text(tr.designer_invitation_cancel),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      );
+    },
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -164,6 +225,7 @@ class _StudyAccessDialogState() extends ConsumerState<StudyAccessDialog> {
               );
             },
           ),
+          _pendingInvitations(),
           const Divider(),
           Form(
             key: _form,
@@ -176,14 +238,15 @@ class _StudyAccessDialogState() extends ConsumerState<StudyAccessDialog> {
                   keyboardType: TextInputType.emailAddress,
                   decoration: InputDecoration(
                     labelText: _selectedAccount == null
-                        ? tr.study_access_email_or_uuid
+                        ? tr.designer_email_address
                         : tr.account_uuid,
                   ),
                   validator: (value) {
                     final account = value?.trim() ?? '';
-                    return _uuid.hasMatch(account) || _email.hasMatch(account)
+                    return _selectedAccount != null ||
+                            isInvitationEmail(account)
                         ? null
-                        : tr.study_access_invalid_account;
+                        : tr.designer_email_invalid;
                   },
                 ),
                 DropdownButton<StudyMembershipRole>(
@@ -232,7 +295,7 @@ class _StudyAccessDialogState() extends ConsumerState<StudyAccessDialog> {
                       onPressed: _busy ? null : _mutate,
                       child: Text(
                         _selectedAccount == null
-                            ? tr.study_access_grant
+                            ? tr.designer_invitation_send
                             : tr.dialog_save,
                       ),
                     ),

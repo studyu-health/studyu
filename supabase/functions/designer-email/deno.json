@@ -1,0 +1,6 @@
+{
+  "nodeModulesDir": "none",
+  "imports": {
+    "nodemailer": "npm:nodemailer@10.6.4"
+  }
+}

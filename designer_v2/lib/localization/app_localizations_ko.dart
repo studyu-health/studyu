@@ -2894,9 +2894,6 @@ class AppLocalizationsKo extends AppLocalizations {
       '접근 권한을 저장할 수 없습니다. 계정을 확인한 후 다시 시도하세요.';
 
   @override
-  String get study_access_grant => '접근 권한 부여';
-
-  @override
   String get study_access_revoke => '접근 권한 취소';
 
   @override
@@ -2909,11 +2906,109 @@ class AppLocalizationsKo extends AppLocalizations {
   String get account_uuid_copied => '계정 UUID를 복사했습니다.';
 
   @override
-  String get study_access_invalid_account => '이메일 주소 또는 계정 UUID를 입력하세요.';
+  String get designer_invitation_requested => '초대를 요청했습니다';
 
   @override
-  String get study_access_email_or_uuid => '이메일 주소 또는 계정 UUID';
+  String get designer_invitation_pending => '응답 대기 중인 초대';
 
   @override
-  String get study_access_email_not_found => '이 이메일 주소를 사용하는 계정이 없습니다.';
+  String get designer_invitations => '초대';
+
+  @override
+  String designer_invitation_count(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '응답 대기 중인 초대 $count개',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get designer_invitation_review => '연구 초대';
+
+  @override
+  String get designer_invitation_accept => '수락';
+
+  @override
+  String get designer_invitation_decline => '거절';
+
+  @override
+  String get designer_invitation_open => '연구 열기';
+
+  @override
+  String get designer_invitation_send => '초대 보내기';
+
+  @override
+  String get designer_invitation_cancel => '초대 취소';
+
+  @override
+  String get designer_invitation_expired => '초대가 만료되었습니다';
+
+  @override
+  String get designer_invitation_delivery_failed =>
+      '전송에 실패했습니다. 이 초대를 다시 보낼 수 있습니다.';
+
+  @override
+  String get designer_invitations_load_failed => '초대를 불러올 수 없습니다.';
+
+  @override
+  String get designer_email_verify => '이메일 주소 확인';
+
+  @override
+  String get designer_email_resend => '다시 보내기';
+
+  @override
+  String get designer_email_change => '이메일 주소 변경';
+
+  @override
+  String get designer_email_change_confirm => '새 이메일 주소 확인';
+
+  @override
+  String get designer_email_address => '이메일 주소';
+
+  @override
+  String get designer_email_new => '새 이메일 주소';
+
+  @override
+  String get designer_email_invalid => '유효한 이메일 주소를 입력하세요.';
+
+  @override
+  String get designer_email_send_link => '확인 링크 보내기';
+
+  @override
+  String get designer_email_change_help =>
+      '현재 비밀번호를 입력하세요. 새 이메일 주소로 확인 링크를 보내드립니다.';
+
+  @override
+  String get designer_email_change_sent => '새 이메일 받은편지함에서 확인 링크를 확인하세요.';
+
+  @override
+  String get designer_email_verification_sent => '받은편지함에서 확인 링크를 확인하세요.';
+
+  @override
+  String get designer_email_verified => '이메일 주소가 확인되었습니다.';
+
+  @override
+  String get designer_email_changed => '이메일 주소가 변경되었습니다.';
+
+  @override
+  String get designer_email_link_unavailable =>
+      '이 링크를 사용할 수 없습니다. 지정된 이메일 주소로 로그인했는지, 최신 링크인지 확인하세요.';
+
+  @override
+  String get designer_email_incorrect_password => '현재 비밀번호가 올바르지 않습니다.';
+
+  @override
+  String get designer_email_rate_limit => '요청이 너무 많습니다. 나중에 다시 시도하세요.';
+
+  @override
+  String get designer_email_delivery_failed => '이메일을 전송하지 못했습니다. 나중에 다시 시도하세요.';
+
+  @override
+  String get designer_email_change_failed =>
+      '이메일 주소를 변경할 수 없습니다. 링크를 확인하거나 새로 요청하세요.';
+
+  @override
+  String get designer_email_invalid_request => '입력한 내용을 확인하고 다시 시도하세요.';
 }

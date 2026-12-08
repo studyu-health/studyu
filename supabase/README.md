@@ -82,3 +82,36 @@ Use `./scripts/reset-test-db.sh --yes` in CI or other non-interactive environmen
 Run `supabase db reset` to revert to the default local development database state. Find out more commands and
 features of the Supabase CLI on the [CLI reference](https://supabase.com/docs/reference/cli/introduction)
 pages.
+
+## Designer email and study sharing
+
+Release the migration, the `designer-email` Edge Function, and Designer together.
+The migration keeps existing UUID memberships and removes the direct email grant.
+Review the legacy collaborator lists before applying the prerequisite membership migration.
+The new verification table starts empty. Keep Auth email confirmation disabled for immediate
+Designer signup and generated participant accounts.
+
+Set these variables on the Edge Runtime:
+
+| Variable | Value |
+| --- | --- |
+| `DESIGNER_EMAIL_URL` | Public Designer origin. The host must serve Designer at `/email/*`. |
+| `DESIGNER_SMTP_HOST` | Deployment SMTP relay hostname. |
+| `DESIGNER_SMTP_PORT` | `587` for STARTTLS or `465` for implicit TLS. |
+| `DESIGNER_SMTP_FROM` | Sender address accepted by the relay. |
+| `DESIGNER_SMTP_USER`, `DESIGNER_SMTP_PASSWORD` | Relay credentials, when required. |
+
+Use the runtime's protected environment for SMTP credentials and `SUPABASE_SERVICE_ROLE_KEY`.
+The function validates each access token with Auth and checks the session in Postgres.
+Keep the function available through `/functions/v1/designer-email`.
+Redact query strings for `/email/*` and sign-in redirects in web access logs because they can contain email link tokens.
+
+For local tests, set `DESIGNER_EMAIL_URL` to the local Designer origin. Point SMTP at the local mailbox
+on port `1025` from the Edge Runtime's Docker network. Set `DESIGNER_SMTP_ALLOW_PLAINTEXT=true` for this
+local mailbox. If the runtime cannot resolve the mailbox container name, use the mailbox container IP
+from the same Docker network. Open the mailbox web interface on `http://127.0.0.1:54324`.
+Start the function from the repository root with `supabase functions serve --env-file <local-env-file>`.
+
+Invitation links expire after seven days. Verification and address change links expire after 30 minutes.
+Resending an invitation replaces its last link. When delivery fails, the invitation stays pending and the
+owner can resend it. MFA for address changes remains planned.
