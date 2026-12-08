@@ -69,7 +69,10 @@ abstract class StudyUApi() {
 
   Future<int> countDelegatedStudyInvites(StudyID studyId, {String? query});
 
-  Future<StudyInvite> createDelegatedStudyInvite(StudyInvite invite);
+  Future<StudyInvite> saveDelegatedStudyInvite(
+    StudyInvite invite, {
+    required bool editExisting,
+  });
 
   Future<Study> fetchStudyFromInvite(String code);
 
@@ -493,18 +496,14 @@ class StudyUApiClient({
           'page_offset': offset,
           'page_size': limit,
           'search_query': ?query,
-          'sort_by_redeemed': sortBy == InviteCodesSortColumn.enrolled,
+          'sort_by_enrolled': sortBy == InviteCodesSortColumn.enrolled,
           'ascending': ascending,
         },
       ),
     );
     return [
       for (final row in rows.cast<Map<String, dynamic>>())
-        DelegatedStudyInvite(
-          row['code'] as String,
-          studyId,
-          redeemed: row['redeemed'] as bool,
-        ),
+        StudyInvite.fromJson({...row, 'study_id': studyId}),
     ];
   }
 
@@ -518,14 +517,27 @@ class StudyUApiClient({
       );
 
   @override
-  Future<StudyInvite> createDelegatedStudyInvite(StudyInvite invite) async {
+  Future<StudyInvite> saveDelegatedStudyInvite(
+    StudyInvite invite, {
+    required bool editExisting,
+  }) async {
     final code = await _awaitGuarded(
       supabaseClient.rpc<String>(
-        'create_delegated_study_invite',
-        params: {'study_uuid': invite.studyId, 'requested_code': invite.code},
+        'save_delegated_study_invite',
+        params: {
+          'study_uuid': invite.studyId,
+          'requested_code': invite.code,
+          'intervention_ids': ?invite.preselectedInterventionIds,
+          'edit_existing': editExisting,
+        },
       ),
     );
-    return DelegatedStudyInvite(code, invite.studyId, redeemed: false);
+    return StudyInvite(
+      code,
+      invite.studyId,
+      preselectedInterventionIds: invite.preselectedInterventionIds,
+      participantCount: invite.participantCount,
+    );
   }
 
   @override

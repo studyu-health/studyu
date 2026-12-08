@@ -142,6 +142,18 @@ class InviteCodeRepository({
   }
 
   @override
+  Future<WrappedModel<StudyInvite>?> save(
+    StudyInvite model, {
+    bool runOptimistically = true,
+    bool editExisting = false,
+  }) {
+    return super.save(
+      editExisting && study.membership != null ? _InviteEdit(model) : model,
+      runOptimistically: runOptimistically,
+    );
+  }
+
+  @override
   List<ModelAction> availableActions(StudyInvite model) {
     final deepLink = generateInviteDeepLink(model.code);
     final List<ModelAction> actions = [
@@ -177,9 +189,7 @@ class InviteCodeRepository({
       actions.add(
         ModelAction(
           type: ModelActionType.delete,
-          label: model is DelegatedStudyInvite
-              ? tr.delegated_invite_revoke
-              : tr.action_delete_code,
+          label: tr.action_delete_code,
           confirmation: ModelActionConfirmation(
             title: tr.dialog_delete_invite_code_title,
             message: tr.dialog_delete_invite_code_message(model.code),
@@ -295,6 +305,16 @@ class InviteCodeRepository({
   }
 }
 
+class _InviteEdit(StudyInvite invite) extends StudyInvite {
+  this
+    : super(
+        invite.code,
+        invite.studyId,
+        preselectedInterventionIds: invite.preselectedInterventionIds,
+        participantCount: invite.participantCount,
+      );
+}
+
 class InviteCodeRepositoryDelegate({
   required final Study study,
   required final StudyUApi apiClient,
@@ -317,7 +337,10 @@ class InviteCodeRepositoryDelegate({
   @override
   Future<StudyInvite> save(StudyInvite model) {
     if (studyRepository.get(study.id)?.model.membership != null) {
-      return apiClient.createDelegatedStudyInvite(model);
+      return apiClient.saveDelegatedStudyInvite(
+        model,
+        editExisting: model is _InviteEdit,
+      );
     }
     final prevInvites = [...?study.invites];
     final saveOperation = OptimisticUpdate(

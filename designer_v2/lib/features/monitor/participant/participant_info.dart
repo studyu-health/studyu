@@ -8,6 +8,7 @@ import 'package:studyu_designer_v2/utils/extensions.dart';
 
 class const ParticipantInfo({
   required final StudyMonitorItem monitorItem,
+  final bool showInviteCodes = true,
   super.key,
 }) extends ConsumerWidget {
   @override
@@ -22,10 +23,11 @@ class const ParticipantInfo({
             tr.monitoring_table_column_participant_id,
             monitorItem.participantId,
           ),
-          _buildInfoRow(
-            tr.monitoring_table_column_invite_code,
-            monitorItem.inviteCode ?? 'N/A',
-          ),
+          if (showInviteCodes)
+            _buildInfoRow(
+              tr.monitoring_table_column_invite_code,
+              monitorItem.inviteCode ?? 'N/A',
+            ),
           _buildInfoRow(
             tr.monitoring_table_column_enrolled,
             monitorItem.startedAt.toLocalizedString(
@@ -61,8 +63,7 @@ class const ParticipantInfo({
   }
 
   Widget _buildInfoRow(String label, String value) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return Wrap(
       children: [
         Text('$label: ', style: const TextStyle(fontWeight: FontWeight.bold)),
         Text(value),

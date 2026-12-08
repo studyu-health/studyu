@@ -1150,13 +1150,7 @@
   "account_uuid": "Account UUID",
   "account_uuid_copy": "Copy account UUID",
   "account_uuid_copied": "Account UUID copied.",
-  "delegated_invite_revoke": "Revoke code",
-  "delegated_invite_redeemed": "Redeemed",
-  "delegated_invite_unused": "Unused",
-  "delegated_progress_label": "Participant label",
-  "delegated_progress_completed": "Completed tasks",
   "study_access_invalid_account": "Enter an email address or account UUID.",
   "study_access_email_or_uuid": "Email address or account UUID",
-  "study_access_email_not_found": "No account uses this email address.",
-  "delegated_invite_status": "Redemption status"
+  "study_access_email_not_found": "No account uses this email address."
 }

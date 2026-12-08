@@ -5,12 +5,6 @@ enum InviteCodesSortColumn() {
   enrolled,
 }
 
-class DelegatedStudyInvite(
-  super.code,
-  super.studyId, {
-  required final bool redeemed,
-}) extends StudyInvite;
-
 extension StudyInviteX on StudyInvite {
   bool get hasPreconfiguredSchedule =>
       preselectedInterventionIds != null &&

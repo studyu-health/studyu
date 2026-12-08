@@ -36,6 +36,7 @@ class _FakeInviteCodeRepository() implements InviteCodeFormRepository {
   Future<WrappedModel<StudyInvite>?> save(
     StudyInvite invite, {
     bool runOptimistically = true,
+    bool editExisting = false,
   }) async => WrappedModel(invite);
 
   @override
@@ -95,7 +96,7 @@ void main() {
 
       expect(
         find.text(tr.form_field_is_preconfigured_schedule),
-        role == 'owner' ? findsOneWidget : findsNothing,
+        findsOneWidget,
       );
 
       await tester.enterText(find.byType(TextField).first, ' New-Code ');

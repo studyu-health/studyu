@@ -5,8 +5,59 @@ import 'package:equatable/equatable.dart';
 import 'package:studyu_core/core.dart';
 import 'package:studyu_designer_v2/constants.dart';
 
+typedef MonitorTaskCompletion = ({String taskId, DateTime completedAt});
+
+class StudyMonitorEnrollment(
+  final String participantId,
+  final DateTime startedAt,
+  final List<String> selectedInterventionIds,
+  final bool droppedOut,
+  final List<MonitorTaskCompletion> completedTasks, {
+  final String? inviteCode,
+}) {
+  factory fromDelegatedJson(Map<String, dynamic> row) => StudyMonitorEnrollment(
+    row['participant_id'] as String,
+    DateTime.parse(row['started_at'] as String),
+    (row['selected_intervention_ids'] as List<dynamic>?)?.cast<String>() ??
+        const [],
+    row['dropped_out'] as bool,
+    [
+      for (final task
+          in (row['completed_tasks'] as List<dynamic>)
+              .cast<Map<String, dynamic>>())
+        (
+          taskId: task['task_id'] as String,
+          completedAt: DateTime.parse(task['completed_at'] as String),
+        ),
+    ],
+  );
+}
+
+class const StudyMonitorCounts({
+  required final int active,
+  required final int inactive,
+  required final int dropout,
+  required final int completed,
+}) {
+  factory fromJson(Map<String, dynamic> counts) => StudyMonitorCounts(
+    active: counts['active'] as int,
+    inactive: counts['inactive'] as int,
+    dropout: counts['dropout'] as int,
+    completed: counts['completed'] as int,
+  );
+
+  factory fromItems(List<StudyMonitorItem> items) => StudyMonitorCounts(
+    active: items.activeParticipants.length,
+    inactive: items.inactiveParticipants.length,
+    dropout: items.dropoutParticipants.length,
+    completed: items.completedParticipants.length,
+  );
+
+  int get total => active + inactive + dropout + completed;
+}
+
 class const StudyMonitorItem({
-  required final StudySubject studySubject,
+  required final List<String> interventionOrder,
   required final String participantId,
   required final String? inviteCode,
   required final DateTime startedAt,
@@ -32,69 +83,63 @@ class const StudyMonitorItem({
 }
 
 extension StudyMonitoringX on Study {
-  int _calculateTotalInterventionTasks({
-    required List<Intervention> interventions,
-    required StudySchedule schedule,
-    required StudySubject participant,
-  }) {
-    // Generate the ordered list of intervention IDs and exclude baseline
-    final interventionOrder = schedule
-        .generateInterventionIdsInOrder(participant.selectedInterventionIds)
-        .where((id) => id != Study.baselineID)
-        .toList();
-
-    // Build a map for quick lookup of interventions by ID
-    final interventionMap = {for (final i in interventions) i.id: i};
-
-    int total = 0;
-    for (final id in interventionOrder) {
-      if (!participant.selectedInterventionIds.contains(id)) continue;
-      final intervention = interventionMap[id];
-      if (intervention != null) {
-        total += intervention.tasks.length * schedule.phaseDuration;
+  List<StudyMonitorItem> get monitorData {
+    final progressByParticipant = <String, List<MonitorTaskCompletion>>{};
+    for (final progress in participantsProgress ?? const <SubjectProgress>[]) {
+      final completedAt = progress.completedAt;
+      if (completedAt != null) {
+        progressByParticipant.putIfAbsent(progress.subjectId, () => []).add((
+          taskId: progress.taskId,
+          completedAt: completedAt,
+        ));
       }
     }
-    return total;
+
+    return monitorDataFor([
+      for (final participant in participants ?? const <StudySubject>[])
+        if (participant.startedAt case final startedAt?)
+          StudyMonitorEnrollment(
+            participant.id,
+            startedAt,
+            participant.selectedInterventionIds,
+            participant.isDeleted,
+            progressByParticipant[participant.id] ?? const [],
+            inviteCode: participant.inviteCode,
+          ),
+    ]);
   }
 
-  List<StudyMonitorItem> get monitorData {
-    final schedule = this.schedule;
-    final interventions = this.interventions;
-    final observations = this.observations;
-
-    final participants = (this.participants ?? []).toList();
-    final participantsProgress = (this.participantsProgress ?? []).toList();
-
-    // Group and sort progresses by participant ID
-    final progressMap = <String, List<SubjectProgress>>{};
-    for (final progress in participantsProgress) {
-      progressMap.putIfAbsent(progress.subjectId, () => []).add(progress);
-    }
-    for (final progresses in progressMap.values) {
-      progresses.sort((b, a) => a.completedAt!.compareTo(b.completedAt!));
-    }
-
+  List<StudyMonitorItem> monitorDataFor(
+    List<StudyMonitorEnrollment> enrollments, {
+    DateTime? now,
+  }) {
+    final participants = [...enrollments]
+      ..sort((a, b) {
+        final byStart = a.startedAt.compareTo(b.startedAt);
+        return byStart == 0
+            ? a.participantId.compareTo(b.participantId)
+            : byStart;
+      });
     final requiredSurveyTaskIds = observations.map((o) => o.id).toSet();
     final totalSurveyTasksPerDay = observations.length;
     final totalDays = schedule.length;
 
     final interventionMap = {for (final i in interventions) i.id: i};
 
-    // Sort participants by start date (ascending)
-    participants.sort((a, b) => a.startedAt!.compareTo(b.startedAt!));
-
     final items = <StudyMonitorItem>[];
-    final nowUtc = DateTime.now().toUtc();
+    final nowUtc = now ?? DateTime.now().toUtc();
 
     for (final participant in participants) {
-      final progresses = progressMap[participant.id] ?? [];
-      final start = participant.startedAt!;
-      final lastActivityAt = progresses.isNotEmpty
-          ? progresses.first.completedAt!
-          : start;
+      final progresses = participant.completedTasks;
+      final start = participant.startedAt;
+      final lastActivityAt = progresses.isEmpty
+          ? start
+          : progresses
+                .map((progress) => progress.completedAt)
+                .reduce((a, b) => a.isAfter(b) ? a : b);
 
       final daysSinceStart = nowUtc.difference(start).inDays;
-      final currentDayOfStudy = min(daysSinceStart, totalDays);
+      final currentDayOfStudy = daysSinceStart.clamp(0, totalDays);
       final daysInBaseline = schedule.includeBaseline
           ? schedule.phaseDuration
           : 0;
@@ -104,9 +149,12 @@ extension StudyMonitoringX on Study {
       final missedTasksPerDay = <Set<String>>[];
       final completedTasksPerDay = <Set<String>>[];
 
-      final interventionOrder = schedule
-          .generateInterventionIdsInOrder(participant.selectedInterventionIds)
-          .toList();
+      final selectedIds = participant.selectedInterventionIds;
+      final interventionOrder = [
+        if (schedule.includeBaseline) Study.baselineID,
+        for (final index in schedule.generateWith(0))
+          if (index < selectedIds.length) selectedIds[index] else '',
+      ];
 
       for (int day = 0; day < currentDayOfStudy; day++) {
         final dayStart = start.add(Duration(days: day));
@@ -134,8 +182,8 @@ extension StudyMonitoringX on Study {
         final completedForDay = progresses
             .where(
               (p) =>
-                  p.completedAt!.isAfter(dayStart) &&
-                  p.completedAt!.isBefore(dayEnd),
+                  p.completedAt.isAfter(dayStart) &&
+                  p.completedAt.isBefore(dayEnd),
             )
             .map((p) => p.taskId)
             .toSet();
@@ -162,18 +210,19 @@ extension StudyMonitoringX on Study {
       final missedInterventions = totalInterventions - completedInterventions;
       final missedSurveys = totalSurveys - completedSurveys;
 
-      final totalInterventionTasks = _calculateTotalInterventionTasks(
-        interventions: interventions,
-        schedule: schedule,
-        participant: participant,
-      );
+      final totalInterventionTasks = interventionOrder
+          .where((id) => id != Study.baselineID)
+          .fold(0, (total, id) {
+            final taskCount = interventionMap[id]?.tasks.length ?? 0;
+            return total + taskCount * schedule.phaseDuration;
+          });
 
       final totalSurveyTasks = totalSurveyTasksPerDay * totalDays;
 
       items.add(
         StudyMonitorItem(
-          studySubject: participant,
-          participantId: participant.id,
+          interventionOrder: interventionOrder,
+          participantId: participant.participantId,
           inviteCode: participant.inviteCode,
           startedAt: start,
           lastActivityAt: lastActivityAt,
@@ -183,7 +232,7 @@ extension StudyMonitoringX on Study {
           missedInterventions: missedInterventions,
           completedSurveys: completedSurveys,
           missedSurveys: missedSurveys,
-          droppedOut: participant.isDeleted,
+          droppedOut: participant.droppedOut,
           missedTasksPerDay: missedTasksPerDay,
           completedTasksPerDay: completedTasksPerDay,
           totalInterventionTasks: totalInterventionTasks,

@@ -3016,21 +3016,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get account_uuid_copied => 'Account UUID copied.';
 
   @override
-  String get delegated_invite_revoke => 'Revoke code';
-
-  @override
-  String get delegated_invite_redeemed => 'Redeemed';
-
-  @override
-  String get delegated_invite_unused => 'Unused';
-
-  @override
-  String get delegated_progress_label => 'Participant label';
-
-  @override
-  String get delegated_progress_completed => 'Completed tasks';
-
-  @override
   String get study_access_invalid_account =>
       'Enter an email address or account UUID.';
 
@@ -3040,7 +3025,4 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get study_access_email_not_found =>
       'No account uses this email address.';
-
-  @override
-  String get delegated_invite_status => 'Redemption status';
 }

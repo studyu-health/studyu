@@ -146,7 +146,6 @@ class const StudyRecruitScreen(super.studyId, {super.key})
           children: [
             StudyInvitesTable(
               invites: studyInvites,
-              showPreselection: state.studyValue?.membership == null,
               onSelect: _onSelectInvite(context, ref),
               getActions: controller.availableActions,
               getInlineActions: controller.availableInlineActions,

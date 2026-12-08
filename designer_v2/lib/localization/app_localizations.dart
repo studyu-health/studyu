@@ -5189,36 +5189,6 @@ abstract class AppLocalizations {
   /// **'Account UUID copied.'**
   String get account_uuid_copied;
 
-  /// No description provided for @delegated_invite_revoke.
-  ///
-  /// In en, this message translates to:
-  /// **'Revoke code'**
-  String get delegated_invite_revoke;
-
-  /// No description provided for @delegated_invite_redeemed.
-  ///
-  /// In en, this message translates to:
-  /// **'Redeemed'**
-  String get delegated_invite_redeemed;
-
-  /// No description provided for @delegated_invite_unused.
-  ///
-  /// In en, this message translates to:
-  /// **'Unused'**
-  String get delegated_invite_unused;
-
-  /// No description provided for @delegated_progress_label.
-  ///
-  /// In en, this message translates to:
-  /// **'Participant label'**
-  String get delegated_progress_label;
-
-  /// No description provided for @delegated_progress_completed.
-  ///
-  /// In en, this message translates to:
-  /// **'Completed tasks'**
-  String get delegated_progress_completed;
-
   /// No description provided for @study_access_invalid_account.
   ///
   /// In en, this message translates to:
@@ -5236,12 +5206,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No account uses this email address.'**
   String get study_access_email_not_found;
-
-  /// No description provided for @delegated_invite_status.
-  ///
-  /// In en, this message translates to:
-  /// **'Redemption status'**
-  String get delegated_invite_status;
 }
 
 class _AppLocalizationsDelegate

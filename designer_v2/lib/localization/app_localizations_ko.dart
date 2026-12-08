@@ -2909,21 +2909,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get account_uuid_copied => '계정 UUID를 복사했습니다.';
 
   @override
-  String get delegated_invite_revoke => '코드 취소';
-
-  @override
-  String get delegated_invite_redeemed => '사용됨';
-
-  @override
-  String get delegated_invite_unused => '미사용';
-
-  @override
-  String get delegated_progress_label => '참가자 표시명';
-
-  @override
-  String get delegated_progress_completed => '완료한 과제';
-
-  @override
   String get study_access_invalid_account => '이메일 주소 또는 계정 UUID를 입력하세요.';
 
   @override
@@ -2931,7 +2916,4 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get study_access_email_not_found => '이 이메일 주소를 사용하는 계정이 없습니다.';
-
-  @override
-  String get delegated_invite_status => '사용 상태';
 }
