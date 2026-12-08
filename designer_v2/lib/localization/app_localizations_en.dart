@@ -808,6 +808,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get media_question_logic_not_supported =>
+      'Image and audio questions collect responses without eligibility rules.';
+
+  @override
   String get free_text_question_logic_not_supported =>
       'The screener question logic is not yet supported for free text questions.';
 

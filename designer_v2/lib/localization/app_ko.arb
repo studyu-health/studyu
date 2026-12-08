@@ -502,6 +502,7 @@
   "free_text_example_label": "입력란 예시",
   "free_text_example_label_helper": "참여자에게 표시되는 입력란의 예시입니다. 위에서 설정한 글자 수와 입력 유형 제한이 적용됩니다.",
   "free_text_example_valid": "입력한 예시가 조건에 맞습니다.",
+  "media_question_logic_not_supported": "이미지 및 오디오 문항은 참여 자격 규칙 없이 응답을 수집합니다.",
   "free_text_question_logic_not_supported": "자유 입력 문항에는 아직 참여 조건 판정 규칙을 적용할 수 없습니다.",
   "free_text_question_type_alphanumeric": "영문자·숫자",
   "free_text_question_type_alphanumeric_explanation": "영문자와 숫자만 입력할 수 있습니다.",

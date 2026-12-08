@@ -8,6 +8,7 @@ import 'package:studyu_designer_v2/common_views/standard_table.dart';
 import 'package:studyu_designer_v2/common_views/text_paragraph.dart';
 import 'package:studyu_designer_v2/features/design/enrollment/screener_question_form_controller.dart';
 import 'package:studyu_designer_v2/features/design/shared/questionnaire/question/types/choice_question_form_view.dart';
+import 'package:studyu_designer_v2/features/design/shared/questionnaire/question/types/question_type.dart';
 import 'package:studyu_designer_v2/localization/app_translation.dart';
 import 'package:studyu_designer_v2/theme.dart';
 
@@ -21,6 +22,10 @@ class const ScreenerQuestionLogicFormView({
 }) extends FormConsumerWidget {
   @override
   Widget build(BuildContext context, FormGroup form) {
+    if (formViewModel.questionType == SurveyQuestionType.image ||
+        formViewModel.questionType == SurveyQuestionType.audio) {
+      return Text(tr.media_question_logic_not_supported);
+    }
     final theme = Theme.of(context);
 
     return Column(

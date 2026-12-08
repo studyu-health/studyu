@@ -356,6 +356,7 @@
       }
     }
   },
+  "media_question_logic_not_supported": "Bild- und Audiofragen erfassen Antworten ohne Regeln zur Teilnahmeberechtigung.",
   "free_text_question_logic_not_supported": "Logik ist für Freitext-Fragen noch nicht verfügbar",
   "free_text_question_type_any": "Beliebig",
   "free_text_question_type_alphanumeric": "Alphanumerisch",

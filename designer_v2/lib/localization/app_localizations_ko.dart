@@ -795,6 +795,10 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String get media_question_logic_not_supported =>
+      '이미지 및 오디오 문항은 참여 자격 규칙 없이 응답을 수집합니다.';
+
+  @override
   String get free_text_question_logic_not_supported =>
       '자유 입력 문항에는 아직 참여 조건 판정 규칙을 적용할 수 없습니다.';
 
