@@ -3024,12 +3024,8 @@ class AppLocalizationsDe extends AppLocalizations {
   String get study_access_monitor_progress => 'Teilnahmefortschritt sehen';
 
   @override
-  String get study_access_invalid_uuid =>
-      'Geben Sie eine gültige Konto-UUID ein.';
-
-  @override
   String get study_access_save_failed =>
-      'Der Zugriff konnte nicht gespeichert werden. Prüfen Sie die Konto-UUID und versuchen Sie es erneut.';
+      'Der Zugriff konnte nicht gespeichert werden. Prüfen Sie das Konto und versuchen Sie es erneut.';
 
   @override
   String get study_access_grant => 'Zugriff gewähren';
@@ -3066,4 +3062,15 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get delegated_progress_completed => 'Abgeschlossene Aufgaben';
+
+  @override
+  String get study_access_invalid_account =>
+      'Geben Sie eine E-Mail-Adresse oder Konto-UUID ein.';
+
+  @override
+  String get study_access_email_or_uuid => 'E-Mail-Adresse oder Konto-UUID';
+
+  @override
+  String get study_access_email_not_found =>
+      'Zu dieser E-Mail-Adresse gibt es kein Konto.';
 }

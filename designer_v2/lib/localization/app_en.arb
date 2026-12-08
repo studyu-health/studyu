@@ -1144,8 +1144,7 @@
   "study_access_editor": "Editor",
   "study_access_manage_invites": "Manage participant invite codes",
   "study_access_monitor_progress": "Monitor participant progress",
-  "study_access_invalid_uuid": "Enter a valid account UUID.",
-  "study_access_save_failed": "Could not save access. Check the account UUID and try again.",
+  "study_access_save_failed": "Could not save access. Check the account and try again.",
   "study_access_grant": "Grant access",
   "study_access_revoke": "Revoke access",
   "account_uuid": "Account UUID",
@@ -1157,5 +1156,8 @@
   "delegated_invite_redeemed": "Redeemed",
   "delegated_invite_unused": "Unused",
   "delegated_progress_label": "Participant label",
-  "delegated_progress_completed": "Completed tasks"
+  "delegated_progress_completed": "Completed tasks",
+  "study_access_invalid_account": "Enter an email address or account UUID.",
+  "study_access_email_or_uuid": "Email address or account UUID",
+  "study_access_email_not_found": "No account uses this email address."
 }
