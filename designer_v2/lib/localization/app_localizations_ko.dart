@@ -2890,11 +2890,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get study_access_monitor_progress => '참가자 진행 상황 확인';
 
   @override
-  String get study_access_invalid_uuid => '올바른 계정 UUID를 입력하세요.';
-
-  @override
   String get study_access_save_failed =>
-      '접근 권한을 저장할 수 없습니다. 계정 UUID를 확인한 후 다시 시도하세요.';
+      '접근 권한을 저장할 수 없습니다. 계정을 확인한 후 다시 시도하세요.';
 
   @override
   String get study_access_grant => '접근 권한 부여';
@@ -2910,4 +2907,13 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get account_uuid_copied => '계정 UUID를 복사했습니다.';
+
+  @override
+  String get study_access_invalid_account => '이메일 주소 또는 계정 UUID를 입력하세요.';
+
+  @override
+  String get study_access_email_or_uuid => '이메일 주소 또는 계정 UUID';
+
+  @override
+  String get study_access_email_not_found => '이 이메일 주소를 사용하는 계정이 없습니다.';
 }

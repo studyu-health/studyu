@@ -5153,16 +5153,10 @@ abstract class AppLocalizations {
   /// **'Monitor participant progress'**
   String get study_access_monitor_progress;
 
-  /// No description provided for @study_access_invalid_uuid.
-  ///
-  /// In en, this message translates to:
-  /// **'Enter a valid account UUID.'**
-  String get study_access_invalid_uuid;
-
   /// No description provided for @study_access_save_failed.
   ///
   /// In en, this message translates to:
-  /// **'Could not save access. Check the account UUID and try again.'**
+  /// **'Could not save access. Check the account and try again.'**
   String get study_access_save_failed;
 
   /// No description provided for @study_access_grant.
@@ -5194,6 +5188,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Account UUID copied.'**
   String get account_uuid_copied;
+
+  /// No description provided for @study_access_invalid_account.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter an email address or account UUID.'**
+  String get study_access_invalid_account;
+
+  /// No description provided for @study_access_email_or_uuid.
+  ///
+  /// In en, this message translates to:
+  /// **'Email address or account UUID'**
+  String get study_access_email_or_uuid;
+
+  /// No description provided for @study_access_email_not_found.
+  ///
+  /// In en, this message translates to:
+  /// **'No account uses this email address.'**
+  String get study_access_email_not_found;
 }
 
 class _AppLocalizationsDelegate

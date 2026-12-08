@@ -1144,11 +1144,13 @@
   "study_access_editor": "Editor",
   "study_access_manage_invites": "Manage participant invite codes",
   "study_access_monitor_progress": "Monitor participant progress",
-  "study_access_invalid_uuid": "Enter a valid account UUID.",
-  "study_access_save_failed": "Could not save access. Check the account UUID and try again.",
+  "study_access_save_failed": "Could not save access. Check the account and try again.",
   "study_access_grant": "Grant access",
   "study_access_revoke": "Revoke access",
   "account_uuid": "Account UUID",
   "account_uuid_copy": "Copy account UUID",
-  "account_uuid_copied": "Account UUID copied."
+  "account_uuid_copied": "Account UUID copied.",
+  "study_access_invalid_account": "Enter an email address or account UUID.",
+  "study_access_email_or_uuid": "Email address or account UUID",
+  "study_access_email_not_found": "No account uses this email address."
 }
