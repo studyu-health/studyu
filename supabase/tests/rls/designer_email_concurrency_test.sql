@@ -2,8 +2,11 @@ BEGIN;
 CREATE EXTENSION IF NOT EXISTS dblink WITH SCHEMA extensions;
 SELECT plan(4);
 
-SELECT extensions.dblink_connect('invite_first', 'dbname=' || current_database());
-SELECT extensions.dblink_connect('invite_second', 'dbname=' || current_database());
+-- Use TCP and the default password of the local Supabase CLI database.
+SELECT extensions.dblink_connect(connection_name, format(
+  'host=127.0.0.1 port=%s dbname=%L user=%L password=postgres',
+  current_setting('port'), current_database(), current_user
+)) FROM (VALUES ('invite_first'), ('invite_second')) AS connections(connection_name);
 
 -- Keep fixtures visible to both sessions and use unique values for each run.
 CREATE TEMP TABLE invite_race_fixture AS
@@ -18,9 +21,9 @@ SELECT extensions.dblink_exec('invite_first', format($setup$
     VALUES (%1$L, %1$L, now()), (%2$L, %2$L, now());
   INSERT INTO public.study (
     id, user_id, title, description, contact, icon_name, questionnaire,
-    eligibility_criteria, observations, interventions, consent, schedule, report_specification
+    eligibility_criteria, observations, interventions, consent, schedule, report_specification, results
   ) VALUES (%3$L, %1$L, 'Concurrent invitation', '', '{}', 'accountHeart', '[]', '[]', '[]', '[]', '[]',
-    '{"phaseDuration":7,"numberOfCycles":1,"includeBaseline":false}', '{}');
+    '{"phaseDuration":7,"numberOfCycles":1,"includeBaseline":false}', '{}', '[]');
   INSERT INTO private.study_sharing_invitation
     (study_id, email, role, manage_invites, monitor_progress, token_hash, expires_at)
   VALUES (%3$L, %2$L || '@race.test', 'viewer', false, false, decode(%4$L, 'hex'), now() + interval '7 days');

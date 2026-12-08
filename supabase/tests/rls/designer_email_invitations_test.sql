@@ -13,10 +13,10 @@ VALUES ('a1000000-0000-4000-8000-000000000003', tests.get_supabase_uid('mail_rec
 
 INSERT INTO public.study (
   id, user_id, title, description, contact, icon_name, questionnaire,
-  eligibility_criteria, observations, interventions, consent, schedule, report_specification
+  eligibility_criteria, observations, interventions, consent, schedule, report_specification, results
 ) VALUES ('a1000000-0000-4000-8000-000000000001', tests.get_supabase_uid('mail_owner'),
   'Invitation study', '', '{}', 'accountHeart', '[]', '[]', '[]', '[]', '[]',
-  '{"phaseDuration":7,"numberOfCycles":1,"includeBaseline":false}', '{}');
+  '{"phaseDuration":7,"numberOfCycles":1,"includeBaseline":false}', '{}', '[]');
 
 CREATE FUNCTION pg_temp.action(who text, operation text, args jsonb DEFAULT '{}', session_id uuid DEFAULT NULL)
 RETURNS jsonb LANGUAGE sql AS $$
