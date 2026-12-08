@@ -26,6 +26,8 @@ class _StudyAccessDialogState() extends ConsumerState<StudyAccessDialog> {
     caseSensitive: false,
   );
 
+  static final _email = RegExp(r'^[^\s@]+@[^\s@]+$');
+
   @override
   void initState() {
     super.initState();
@@ -63,7 +65,8 @@ class _StudyAccessDialogState() extends ConsumerState<StudyAccessDialog> {
   Future<void> _mutate({bool revoke = false}) async {
     if (!revoke && !_form.currentState!.validate()) return;
     setState(() => _busy = true);
-    final table = ref.read(supabaseClientProvider).from('study_membership');
+    final client = ref.read(supabaseClientProvider);
+    final table = client.from('study_membership');
     try {
       if (revoke) {
         await table
@@ -79,11 +82,33 @@ class _StudyAccessDialogState() extends ConsumerState<StudyAccessDialog> {
           'monitor_progress': _monitorProgress,
         };
         if (_selectedAccount == null) {
-          await table.insert({
-            'study_id': widget.studyId,
-            'account_id': _account.text.trim(),
-            ...values,
-          });
+          final account = _account.text.trim();
+          if (_uuid.hasMatch(account)) {
+            await table.insert({
+              'study_id': widget.studyId,
+              'account_id': account,
+              ...values,
+            });
+          } else {
+            final granted = await client.rpc<bool>(
+              'grant_study_access_by_email',
+              params: {
+                'study_uuid': widget.studyId,
+                'recipient_email': account,
+                'member_role': _role.name,
+                'can_manage_invites': _manageInvites,
+                'can_monitor_progress': _monitorProgress,
+              },
+            );
+            if (!granted) {
+              if (mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text(tr.study_access_email_not_found)),
+                );
+              }
+              return;
+            }
+          }
         } else {
           await table
               .update(values)
@@ -148,10 +173,18 @@ class _StudyAccessDialogState() extends ConsumerState<StudyAccessDialog> {
                 TextFormField(
                   controller: _account,
                   enabled: _selectedAccount == null && !_busy,
-                  decoration: InputDecoration(labelText: tr.account_uuid),
-                  validator: (value) => _uuid.hasMatch(value?.trim() ?? '')
-                      ? null
-                      : tr.study_access_invalid_uuid,
+                  keyboardType: TextInputType.emailAddress,
+                  decoration: InputDecoration(
+                    labelText: _selectedAccount == null
+                        ? tr.study_access_email_or_uuid
+                        : tr.account_uuid,
+                  ),
+                  validator: (value) {
+                    final account = value?.trim() ?? '';
+                    return _uuid.hasMatch(account) || _email.hasMatch(account)
+                        ? null
+                        : tr.study_access_invalid_account;
+                  },
                 ),
                 DropdownButton<StudyMembershipRole>(
                   value: _role,
