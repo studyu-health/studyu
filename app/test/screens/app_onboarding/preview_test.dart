@@ -5,10 +5,12 @@ import 'package:provider/provider.dart';
 import 'package:studyu_app/app_router.dart';
 import 'package:studyu_app/l10n/app_localizations.dart';
 import 'package:studyu_app/models/app_state.dart';
+import 'package:studyu_app/screens/app_onboarding/loading_screen.dart';
 import 'package:studyu_app/screens/app_onboarding/preview.dart';
 import 'package:studyu_app/screens/study/tasks/task_screen.dart';
 import 'package:studyu_core/core.dart';
 import 'package:studyu_flutter_common/studyu_flutter_common.dart';
+import 'package:supabase/supabase.dart';
 
 void main() {
   testWidgets('preview language stays in memory', (tester) async {
@@ -78,6 +80,57 @@ void main() {
     expect(restarted.progress, isEmpty);
   });
 
+  testWidgets('preview startup clears participant state before loading', (
+    tester,
+  ) async {
+    const url = 'http://127.0.0.1:1';
+    setEnv(url, 'test-key', supabaseClient: _UnusedSupabaseClient());
+    final study = Study('previous-study', 'owner');
+    final state = AppState()
+      ..selectedStudy = study
+      ..activeSubject = StudySubject.fromStudy(study, 'participant', [], null)
+      ..pendingDeepLinkStudyId = study.id;
+    final language = _PreviewLanguage();
+    addTearDown(state.dispose);
+    addTearDown(language.dispose);
+
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider.value(value: state),
+          ChangeNotifierProvider<AppLanguage>.value(value: language),
+        ],
+        child: const MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: LoadingScreen(queryParameters: {'studyid': 'preview-study'}),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(state.isIsolatedPreview, isTrue);
+    expect(state.activeSubject, isNull);
+    expect(state.selectedStudy, isNull);
+    expect(state.hasPendingDeepLink, isFalse);
+    expect(language.accountSyncs, 0);
+  });
+
+  test('an intervention preview starts with the selected intervention', () {
+    final study = Study('study', 'owner')
+      ..interventions = [
+        Intervention('A', 'First'),
+        Intervention('B', 'Second'),
+      ];
+    final preview = Preview({'route': 'intervention', 'extra': 'B'});
+
+    final subject = preview.createSubject(study, started: true);
+
+    expect(subject.userId, AppState.previewAccountId);
+    expect(subject.interventionOrder.first, 'B');
+    expect(subject.interventionOrder, isNot(contains(Study.baselineID)));
+  });
+
   test(
     'reloading a preview route restarts its preview with the chosen language',
     () {
@@ -89,4 +142,23 @@ void main() {
       );
     },
   );
+}
+
+class _PreviewLanguage() extends AppLanguage {
+  this : super(AppLocalizations.supportedLocales);
+
+  int accountSyncs = 0;
+
+  @override
+  Future<void> fetchLocale() async {}
+
+  @override
+  Future<void> synchronizeWithServer() async {
+    accountSyncs++;
+  }
+}
+
+class _UnusedSupabaseClient() implements SupabaseClient {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
