@@ -135,6 +135,65 @@ void main() {
   });
 
   test(
+    'a previous account language can display without changing Auth',
+    () async {
+      final language = createLanguage();
+      auth.locales['user-id'] = 'ko';
+      await language.synchronizeWithServer();
+      expect(language.appLocal, const Locale('ko'));
+
+      auth.accountId = 'another-user';
+      await language.synchronizeWithServer();
+
+      expect(language.appLocal, const Locale('ko'));
+      expect(auth.locales['another-user'], isNull);
+      expect(auth.updates, isEmpty);
+    },
+  );
+
+  test(
+    'an explicit signed-out choice applies once to an unset account',
+    () async {
+      auth.accountId = null;
+      final language = createLanguage();
+      await language.changeLanguage(const Locale('de'));
+
+      auth.accountId = 'first';
+      await language.synchronizeWithServer();
+      expect(auth.locales['first'], 'de');
+      expect(auth.updates, hasLength(1));
+
+      auth.accountId = 'second';
+      await language.synchronizeWithServer();
+      expect(auth.locales['second'], isNull);
+      expect(auth.updates, hasLength(1));
+    },
+  );
+
+  test('a failed signed-out choice stays with its first account', () async {
+    auth.accountId = null;
+    final language = createLanguage();
+    await language.changeLanguage(const Locale('de'));
+
+    auth.accountId = 'first';
+    auth.failWrite = true;
+    await language.synchronizeWithServer();
+    expect(auth.locales['first'], isNull);
+
+    auth.accountId = 'second';
+    auth.failWrite = false;
+    await language.synchronizeWithServer();
+    expect(auth.locales['second'], isNull);
+    await language.changeLanguage(const Locale('ko'));
+
+    auth.accountId = 'first';
+    await language.synchronizeWithServer();
+    expect(auth.locales['first'], 'de');
+    expect(language.appLocal, const Locale('de'));
+    expect(auth.locales['second'], 'ko');
+  });
+
+  test(
     'a read that completes after disposal does not notify listeners',
     () async {
       storage.readGate = Completer<void>();
@@ -155,29 +214,36 @@ void main() {
 }
 
 class _Storage() {
-  String? language = 'en';
+  final values = <String, String>{AppLanguage.keyLanguageCode: 'en'};
+  String? get language => values[AppLanguage.keyLanguageCode];
   Completer<void>? readGate;
   Completer<void>? writeGate;
   Completer<void> readStarted = Completer<void>();
   final writeStarted = Completer<void>();
 
   Future<Object?> handle(MethodCall call) async {
+    final arguments = call.arguments as Map;
+    final key = arguments['key'] as String;
     switch (call.method) {
       case 'read':
-        final value = language;
-        if (!readStarted.isCompleted) readStarted.complete();
-        await readGate?.future;
+        final value = values[key];
+        if (key == AppLanguage.keyLanguageCode) {
+          if (!readStarted.isCompleted) readStarted.complete();
+          await readGate?.future;
+        }
         return value;
       case 'write':
-        if (!writeStarted.isCompleted) writeStarted.complete();
-        await writeGate?.future;
-        language = (call.arguments as Map)['value'] as String;
+        if (key == AppLanguage.keyLanguageCode) {
+          if (!writeStarted.isCompleted) writeStarted.complete();
+          await writeGate?.future;
+        }
+        values[key] = arguments['value'] as String;
         return null;
       case 'delete':
-        language = null;
+        values.remove(key);
         return null;
       case 'containsKey':
-        return language != null;
+        return values.containsKey(key);
       default:
         throw StateError('Unexpected storage call: ${call.method}');
     }
@@ -186,8 +252,10 @@ class _Storage() {
 
 class _AuthClient() implements GoTrueClient {
   String? accountId = 'user-id';
+  final locales = <String, String?>{'user-id': 'en'};
   final updates = <UserAttributes>[];
   int reads = 0;
+  bool failWrite = false;
   Completer<void>? readGate;
   final readStarted = Completer<void>();
 
@@ -197,7 +265,7 @@ class _AuthClient() implements GoTrueClient {
       : User(
           id: accountId!,
           appMetadata: const {},
-          userMetadata: const {'locale': 'en'},
+          userMetadata: {'locale': locales[accountId]},
           aud: 'authenticated',
           createdAt: '',
         );
@@ -216,7 +284,9 @@ class _AuthClient() implements GoTrueClient {
     UserAttributes attributes, {
     String? emailRedirectTo,
   }) async {
+    if (failWrite) throw StateError('offline');
     updates.add(attributes);
+    locales[accountId!] = (attributes.data! as Map)['locale'] as String?;
     return UserResponse.fromJson(currentUser?.toJson() ?? {});
   }
 

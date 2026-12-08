@@ -27,14 +27,17 @@ void main() {
         .setMockMethodCallHandler(channel, null);
   });
 
-  ProviderContainer createContainer(_AuthClient auth) {
+  ProviderContainer createContainer(
+    _AuthClient auth, {
+    Locale platformLocale = const Locale('en'),
+  }) {
     final container = ProviderContainer(
       overrides: [
         accountLocaleProvider.overrideWithValue(AccountLocaleService(auth)),
         supportedLocalesProvider.overrideWith(
           (ref) => const [Locale('en'), Locale('de'), Locale('ko')],
         ),
-        platformLocaleProvider.overrideWith((ref) => const Locale('en')),
+        platformLocaleProvider.overrideWith((ref) => platformLocale),
       ],
     );
     container.listen(localeStateProvider, (_, _) {});
@@ -77,7 +80,7 @@ void main() {
     expect(auth.updates, isEmpty);
   });
 
-  test('a missing account locale adopts the local preference', () async {
+  test('a missing account locale leaves the display cache local', () async {
     storage.values['lang'] = 'de';
     final auth = _AuthClient();
     final container = createContainer(auth);
@@ -85,8 +88,113 @@ void main() {
     await settle(container);
 
     expect(container.read(localeStateProvider).locale, const Locale('de'));
-    expect(auth.updates.single.accountId, 'first');
-    expect(auth.updates.single.attributes.data, {'locale': 'de'});
+    expect(auth.updates, isEmpty);
+  });
+
+  test('a German browser with no explicit choice leaves Auth unset', () async {
+    final auth = _AuthClient()..accountId = null;
+    final container = createContainer(auth, platformLocale: const Locale('de'));
+
+    await settle(container);
+    expect(container.read(localeStateProvider).locale, const Locale('de'));
+    expect(storage.values, isEmpty);
+
+    auth.switchAccount('first');
+    await settle(container);
+    expect(container.read(localeStateProvider).locale, const Locale('de'));
+    expect(auth.updates, isEmpty);
+    expect(auth.locales['first'], isNull);
+  });
+
+  test('switching accounts preserves an unset locale in Auth', () async {
+    final auth = _AuthClient()..locales['first'] = 'ko';
+    final container = createContainer(auth);
+
+    await settle(container);
+    expect(storage.values['lang'], 'ko');
+
+    auth.switchAccount('second');
+    await settle(container);
+    expect(auth.updates, isEmpty);
+    expect(auth.locales['second'], isNull);
+  });
+
+  test(
+    'an explicit signed-out choice applies once to an unset account',
+    () async {
+      final auth = _AuthClient()..accountId = null;
+      final container = createContainer(auth);
+      await settle(container);
+      await container
+          .read(localeStateProvider.notifier)
+          .setLocale(const Locale('de'));
+
+      auth.switchAccount('first');
+      await settle(container);
+      expect(auth.locales['first'], 'de');
+      expect(auth.updates, hasLength(1));
+
+      auth.switchAccount('second');
+      await settle(container);
+      expect(auth.locales['second'], isNull);
+      expect(auth.updates, hasLength(1));
+    },
+  );
+
+  test(
+    'a supported account locale takes precedence over a signed-out choice',
+    () async {
+      final auth = _AuthClient()
+        ..accountId = null
+        ..locales['first'] = 'ko';
+      final container = createContainer(auth);
+      await settle(container);
+      await container
+          .read(localeStateProvider.notifier)
+          .setLocale(const Locale('de'));
+
+      auth.switchAccount('first');
+      await settle(container);
+      expect(container.read(localeStateProvider).locale, const Locale('ko'));
+
+      auth.switchAccount('second');
+      await settle(container);
+      expect(auth.locales['second'], isNull);
+      expect(auth.updates, isEmpty);
+    },
+  );
+
+  test('a failed signed-out choice stays with its first account', () async {
+    final auth = _AuthClient()..accountId = null;
+    final container = createContainer(auth);
+    await settle(container);
+    await container
+        .read(localeStateProvider.notifier)
+        .setLocale(const Locale('de'));
+
+    auth.failRead = true;
+    auth.switchAccount('first');
+    await settle(container);
+    expect(auth.locales['first'], isNull);
+
+    auth.failRead = false;
+    auth.switchAccount('second');
+    await settle(container);
+    expect(auth.locales['second'], isNull);
+    await container
+        .read(localeStateProvider.notifier)
+        .setLocale(const Locale('ko'));
+
+    auth.failWrite = true;
+    auth.switchAccount('first');
+    await settle(container);
+    expect(container.read(localeStateProvider).locale, const Locale('de'));
+    expect(auth.locales['first'], isNull);
+
+    auth.failWrite = false;
+    await container.read(localeStateProvider.notifier).restoreFromStorage();
+    expect(auth.locales['first'], 'de');
+    expect(auth.locales['second'], 'ko');
   });
 
   test(
@@ -231,13 +339,19 @@ class _Storage() {
     final key = arguments['key'] as String;
     if (call.method == 'read') {
       final value = values[key];
-      final blocker = nextReadBlocker;
-      nextReadBlocker = null;
-      await blocker?.future;
+      if (key == 'lang') {
+        final blocker = nextReadBlocker;
+        nextReadBlocker = null;
+        await blocker?.future;
+      }
       return value;
     }
     if (call.method == 'write') {
       values[key] = arguments['value'] as String;
+      return null;
+    }
+    if (call.method == 'delete') {
+      values.remove(key);
       return null;
     }
     throw UnsupportedError('Unexpected storage method: ${call.method}');
@@ -251,6 +365,7 @@ class _AuthClient() implements GoTrueClient {
   final updates = <({String accountId, UserAttributes attributes})>[];
   int reads = 0;
   bool failRead = false;
+  bool failWrite = false;
   Completer<void>? nextReadBlocker;
 
   @override
@@ -304,6 +419,7 @@ class _AuthClient() implements GoTrueClient {
     UserAttributes attributes, {
     String? emailRedirectTo,
   }) async {
+    if (failWrite) throw StateError('offline');
     updates.add((accountId: accountId!, attributes: attributes));
     final metadata = attributes.data! as Map<String, dynamic>;
     locales[accountId!] = metadata['locale'] as String;

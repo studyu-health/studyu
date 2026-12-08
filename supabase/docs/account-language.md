@@ -31,11 +31,12 @@ an existing session can see the backfill without waiting for a refreshed JWT.
 
 The clients keep their local/device fallback for UI language. Selecting the
 device language in the App clears the explicit Auth preference. Recovery emails
-use English when the locale is absent, unsupported, or malformed. A language
-selected while signed out is stored locally. It is synchronized after sign-in
-only when the account has no supported language. An existing account language
-takes precedence. The migration does not replace device/local UI fallback with
-an explicit English preference.
+use English when the locale is absent, unsupported, or malformed. Browser and
+device defaults and cached UI languages stay local. An explicit choice made
+while signed out applies only to the next account to sign in, if that account
+has no supported language. If a save fails, only that account can retry it.
+An existing account language takes precedence. An authorized study preview
+uses a temporary display language and leaves stored preferences unchanged.
 
 ## Native mailer configuration
 
@@ -46,6 +47,10 @@ a template comparison error. Every recovery link uses `.ConfirmationURL`.
 
 For local Supabase CLI development, `supabase/config.toml` configures the subject
 and reads `supabase/templates/password-recovery.html`.
+Before running a browser recovery test, set `auth.site_url` in your local
+config to the Designer origin that you open in the browser. The default uses
+port 3000. The `local:designer_v2` script uses port 8081. Restart the local
+stack to apply the change. Auth uses this URL for the recovery redirect.
 
 Self-hosted StudyU CLI installations need the matching mail Compose override.
 It configures `GOTRUE_MAILER_SUBJECTS_RECOVERY` and

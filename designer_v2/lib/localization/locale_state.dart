@@ -40,10 +40,10 @@ class LocaleStateNotifier() extends _$LocaleStateNotifier {
     return LocaleState(fallbackLocale);
   }
 
-  static const _localStorageKey = 'lang';
+  static const _localLocale = LocalAccountLocale('lang');
 
   /// Apply a supported locale and save an explicit account preference.
-  Future<void> setLocale(Locale locale, {bool persistToServer = true}) async {
+  Future<void> setLocale(Locale locale) async {
     final supportedLocale = resolveSupportedLocale(
       locale.toLanguageTag(),
       ref.read(supportedLocalesProvider),
@@ -55,10 +55,11 @@ class LocaleStateNotifier() extends _$LocaleStateNotifier {
     state = LocaleState(supportedLocale);
     final languageTag = supportedLocale.toLanguageTag();
     final service = ref.read(accountLocaleProvider);
+    final accountId = service.auth.currentUser?.id;
     await Future.wait([
-      SecureStorage.write(_localStorageKey, languageTag),
+      _localLocale.choose(languageTag, accountId: accountId),
       // Capture the account before waiting for local storage.
-      if (persistToServer) _saveAccountLocale(service, languageTag),
+      if (accountId != null) _saveAccountLocale(service, languageTag),
     ]);
   }
 
@@ -76,8 +77,16 @@ class LocaleStateNotifier() extends _$LocaleStateNotifier {
         accountId == service.auth.currentUser?.id;
 
     String? storedLanguage;
+    String? signedOutChoice;
     var serverReadSucceeded = false;
     try {
+      if (accountId != null) {
+        signedOutChoice = await _localLocale.claimSignedOutChoice(
+          accountId,
+          isCurrent,
+        );
+        if (!isCurrent()) return false;
+      }
       storedLanguage = await service.read();
       serverReadSucceeded = true;
     } catch (_) {}
@@ -89,44 +98,52 @@ class LocaleStateNotifier() extends _$LocaleStateNotifier {
     );
     if (serverLocale != null) {
       state = LocaleState(serverLocale);
-      await save();
-      return true;
-    }
-
-    final loadedState = await load();
-    if (!isCurrent()) return false;
-    if (loadedState != null) {
-      state = loadedState;
-      // An unavailable server is not evidence that the account has no locale.
-      if (serverReadSucceeded && accountId != null) {
-        await _saveAccountLocale(service, loadedState.locale.toLanguageTag());
+      await _localLocale.cache(serverLocale.toLanguageTag());
+      if (accountId != null && signedOutChoice != null) {
+        await _localLocale.completeSignedOutChoice(accountId, signedOutChoice);
       }
       return true;
     }
 
-    await setLocale(platformLocale, persistToServer: false);
-    return false;
-  }
-
-  Future<LocaleState?> load() async {
-    final supportedLocales = ref.read(supportedLocalesProvider);
-    final locale = resolveSupportedLocale(
-      await SecureStorage.read(_localStorageKey),
+    final localLocale = resolveSupportedLocale(
+      await _localLocale.read(),
       supportedLocales,
     );
-    return locale == null ? null : LocaleState(locale);
+    if (!isCurrent()) return false;
+    final selectedLocale = resolveSupportedLocale(
+      signedOutChoice,
+      supportedLocales,
+    );
+    state = LocaleState(
+      selectedLocale ??
+          localLocale ??
+          resolveSupportedLocale(
+            platformLocale.toLanguageTag(),
+            supportedLocales,
+          ) ??
+          fallbackLocale,
+    );
+    if (serverReadSucceeded &&
+        accountId != null &&
+        signedOutChoice != null &&
+        selectedLocale != null) {
+      await _localLocale.cache(selectedLocale.toLanguageTag());
+      if (!isCurrent()) return false;
+      if (await _saveAccountLocale(service, signedOutChoice)) {
+        await _localLocale.completeSignedOutChoice(accountId, signedOutChoice);
+      }
+    }
+    return selectedLocale != null || localLocale != null;
   }
 
-  Future<void> save() async {
-    await SecureStorage.write(_localStorageKey, state.locale.toLanguageTag());
-  }
-
-  Future<void> _saveAccountLocale(
+  Future<bool> _saveAccountLocale(
     AccountLocaleService service,
     String languageTag,
   ) async {
     try {
-      await service.save(languageTag);
-    } catch (_) {}
+      return await service.save(languageTag);
+    } catch (_) {
+      return false;
+    }
   }
 }
