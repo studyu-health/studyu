@@ -55,14 +55,18 @@ String _renderCondition(FilterCondition condition, User currentUser) {
         : 'user_id.neq.${currentUser.id}';
   }
 
-  if (property == StudyProperty.editor) {
-    // Legacy persisted filters and the disabled Shared With Me placeholder.
-    // Study IDs are non-null: no account currently has an editor role.
-    final isEditor = condition.value == true;
-    final eqOp = condition.operator == FilterOperator.notEquals
-        ? !isEditor
-        : isEditor;
-    return eqOp ? 'id.is.null' : 'id.not.is.null';
+  if (property == StudyProperty.editor || property == StudyProperty.shared) {
+    final expected =
+        (condition.value == true) !=
+        (condition.operator == FilterOperator.notEquals);
+    if (property == StudyProperty.shared) {
+      return expected
+          ? 'membership_role.not.is.null'
+          : 'membership_role.is.null';
+    }
+    return expected
+        ? 'membership_role.eq.editor'
+        : 'or(membership_role.is.null,membership_role.neq.editor)';
   }
 
   final column = _columnFor(property);
@@ -140,6 +144,7 @@ String _columnFor(StudyProperty property) {
     case StudyProperty.missedDays:
     case StudyProperty.owner:
     case StudyProperty.editor:
+    case StudyProperty.shared:
       throw StateError('synthetic property: ${property.name}');
   }
 }

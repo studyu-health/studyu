@@ -1152,7 +1152,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get banner_study_readonly_description =>
-      'You can only make changes to studies that you own. Studies that have been launched cannot be changed by anyone.';
+      'Study owners and editors can make changes while the study is a draft.';
 
   @override
   String get banner_study_closed_title => 'This study is closed.';
@@ -2980,4 +2980,41 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get form_field_report_data_source_empty =>
       'No scale survey question defined';
+
+  @override
+  String get study_manage_access => 'Manage access';
+
+  @override
+  String get study_access_view_and_test => 'View and test';
+
+  @override
+  String get study_access_editor => 'Editor';
+
+  @override
+  String get study_access_manage_invites => 'Manage participant invite codes';
+
+  @override
+  String get study_access_monitor_progress => 'Monitor participant progress';
+
+  @override
+  String get study_access_invalid_uuid => 'Enter a valid account UUID.';
+
+  @override
+  String get study_access_save_failed =>
+      'Could not save access. Check the account UUID and try again.';
+
+  @override
+  String get study_access_grant => 'Grant access';
+
+  @override
+  String get study_access_revoke => 'Revoke access';
+
+  @override
+  String get account_uuid => 'Account UUID';
+
+  @override
+  String get account_uuid_copy => 'Copy account UUID';
+
+  @override
+  String get account_uuid_copied => 'Account UUID copied.';
 }

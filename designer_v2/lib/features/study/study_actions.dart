@@ -8,7 +8,7 @@ Map<StudyActionType, IconData> studyActionIcons = {
   StudyActionType.edit: Icons.edit_rounded,
   StudyActionType.duplicate: Icons.file_copy_rounded,
   StudyActionType.duplicateDraft: Icons.file_copy_rounded,
-  StudyActionType.addCollaborator: Icons.person_add_rounded,
+  StudyActionType.manageAccess: Icons.person_add_rounded,
   StudyActionType.export: Icons.download_rounded,
   StudyActionType.exportDefinition: Icons.file_present_rounded,
   StudyActionType.close: Icons.lock_rounded,
