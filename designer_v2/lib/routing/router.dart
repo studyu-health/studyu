@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -118,17 +120,13 @@ GoRouter router(Ref ref) {
     return null;
   }
 
-  Future<String?> studyGuard(GoRouterState state) async {
-    final studyId = state.pathParameters[RouteParams.studyId];
-    final segments = state.uri.pathSegments;
-    if (studyId == null || segments.length < 3) {
-      return null;
-    }
-    if (studyId == Config.newStudyId) {
-      return segments[2] == 'edit'
-          ? null
-          : router.namedLocation(studiesRouteName);
-    }
+  (String, StudyID)? designAccess;
+
+  Future<String?> checkStudyAccess(
+    String studyId,
+    String section,
+    String accountId,
+  ) async {
     final user = authRepository.currentUser;
     final api = ref.read(apiClientProvider);
     try {
@@ -136,7 +134,7 @@ GoRouter router(Ref ref) {
         studyId,
         withParticipantActivity: false,
       );
-      final allowed = switch (segments[2]) {
+      final allowed = switch (section) {
         'edit' => study.canViewDesign(user),
         'test' => study.canPreview(user),
         'recruit' => study.canManageInvites(user),
@@ -145,11 +143,37 @@ GoRouter router(Ref ref) {
         'access' || 'settings' => study.isOwner(user),
         _ => false,
       };
-      if (allowed) return null;
+      if (allowed && authRepository.currentUser?.id == accountId) {
+        if (section == 'edit') designAccess = (accountId, studyId);
+        return null;
+      }
     } on StudyNotFoundException {
       return router.namedLocation(studiesRouteName);
     }
     return router.namedLocation(studiesRouteName);
+  }
+
+  FutureOr<String?> studyGuard(GoRouterState state) {
+    final studyId = state.pathParameters[RouteParams.studyId];
+    final segments = state.uri.pathSegments;
+    if (studyId == null || segments.length < 3) return null;
+    final section = segments[2];
+    if (studyId == Config.newStudyId) {
+      return section == 'edit' ? null : router.namedLocation(studiesRouteName);
+    }
+    final accountId = authRepository.currentUser?.id;
+    if (accountId == null) return router.namedLocation(studiesRouteName);
+
+    // Design forms share the same authorization as their parent page.
+    final current = router.routerDelegate.currentConfiguration.uri.pathSegments;
+    if (section == 'edit' &&
+        current.length >= 3 &&
+        current[1] == studyId &&
+        current[2] == 'edit' &&
+        designAccess == (accountId, studyId)) {
+      return null;
+    }
+    return checkStudyAccess(studyId, section, accountId);
   }
 
   router = GoRouter(
