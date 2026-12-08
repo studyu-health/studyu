@@ -4,7 +4,7 @@ SELECT no_plan();
 SELECT tests.create_supabase_user('sharing_owner');
 SELECT tests.create_supabase_user('sharing_viewer');
 SELECT tests.create_supabase_user('sharing_editor');
-SELECT tests.create_supabase_user('sharing_other');
+SELECT tests.create_supabase_user('sharing_other', 'sharing-other@example.com');
 
 INSERT INTO public.study (
   id, user_id, title, description, contact, icon_name, questionnaire,
@@ -31,7 +31,37 @@ SELECT lives_ok(
 SELECT is(count(*)::int, 2, 'The owner can list both members')
 FROM public.study_membership WHERE study_id = 'b1000000-0000-4000-8000-000000000001';
 
+SELECT is(
+  public.grant_study_access_by_email(
+    'b1000000-0000-4000-8000-000000000002', ' SHARING-OTHER@EXAMPLE.COM ',
+    'editor', true, true
+  ),
+  true, 'An owner can grant access by email'
+);
+SELECT results_eq(
+  $$SELECT role, manage_invites, monitor_progress FROM public.study_membership
+    WHERE study_id = 'b1000000-0000-4000-8000-000000000002'
+      AND account_id = tests.get_supabase_uid('sharing_other')$$,
+  $$VALUES ('editor'::text, true, true)$$,
+  'An email grant stores the selected permissions on the account UUID'
+);
+SELECT is(
+  public.grant_study_access_by_email(
+    'b1000000-0000-4000-8000-000000000002', 'missing@example.com',
+    'viewer', false, false
+  ),
+  false, 'An unknown email creates no membership'
+);
+SELECT is(count(*)::int, 1, 'Only the known account has access to the second study')
+FROM public.study_membership WHERE study_id = 'b1000000-0000-4000-8000-000000000002';
+
 SELECT tests.authenticate_as('sharing_viewer');
+SELECT throws_ok(
+  $$SELECT public.grant_study_access_by_email(
+    'b1000000-0000-4000-8000-000000000001', 'sharing-other@example.com',
+    'viewer', false, false)$$,
+  '42501', 'Study owner access is required', 'A member cannot grant access by email'
+);
 SELECT is(count(*)::int, 1, 'A member can read their own membership')
 FROM public.study_membership WHERE study_id = 'b1000000-0000-4000-8000-000000000001';
 SELECT is(count(*)::int, 1, 'Viewer sees a dashboard card')
