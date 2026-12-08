@@ -1165,7 +1165,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get banner_study_readonly_description =>
-      'Du kannst nur Studien bearbeiten, die du selbst erstellt hast. Studien, die bereits gestartet sind, können grundsätzlich nicht mehr verändert werden.';
+      'Studieninhaber und Bearbeitende können einen Studienentwurf ändern.';
 
   @override
   String get banner_study_closed_title => 'Diese Studie ist geschlossen.';
@@ -3007,4 +3007,42 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get form_field_report_data_source_empty =>
       'Keine Skalenfrage definiert';
+
+  @override
+  String get study_manage_access => 'Zugriff verwalten';
+
+  @override
+  String get study_access_view_and_test => 'Ansehen und testen';
+
+  @override
+  String get study_access_editor => 'Bearbeiten';
+
+  @override
+  String get study_access_manage_invites => 'Einladungscodes verwalten';
+
+  @override
+  String get study_access_monitor_progress => 'Teilnahmefortschritt sehen';
+
+  @override
+  String get study_access_invalid_uuid =>
+      'Geben Sie eine gültige Konto-UUID ein.';
+
+  @override
+  String get study_access_save_failed =>
+      'Der Zugriff konnte nicht gespeichert werden. Prüfen Sie die Konto-UUID und versuchen Sie es erneut.';
+
+  @override
+  String get study_access_grant => 'Zugriff gewähren';
+
+  @override
+  String get study_access_revoke => 'Zugriff entziehen';
+
+  @override
+  String get account_uuid => 'Konto-UUID';
+
+  @override
+  String get account_uuid_copy => 'Konto-UUID kopieren';
+
+  @override
+  String get account_uuid_copied => 'Konto-UUID kopiert.';
 }

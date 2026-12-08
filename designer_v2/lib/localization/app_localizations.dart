@@ -2090,7 +2090,7 @@ abstract class AppLocalizations {
   /// No description provided for @banner_study_readonly_description.
   ///
   /// In en, this message translates to:
-  /// **'You can only make changes to studies that you own. Studies that have been launched cannot be changed by anyone.'**
+  /// **'Study owners and editors can make changes while the study is a draft.'**
   String get banner_study_readonly_description;
 
   /// No description provided for @banner_study_closed_title.
@@ -5122,6 +5122,78 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No scale survey question defined'**
   String get form_field_report_data_source_empty;
+
+  /// No description provided for @study_manage_access.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage access'**
+  String get study_manage_access;
+
+  /// No description provided for @study_access_view_and_test.
+  ///
+  /// In en, this message translates to:
+  /// **'View and test'**
+  String get study_access_view_and_test;
+
+  /// No description provided for @study_access_editor.
+  ///
+  /// In en, this message translates to:
+  /// **'Editor'**
+  String get study_access_editor;
+
+  /// No description provided for @study_access_manage_invites.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage participant invite codes'**
+  String get study_access_manage_invites;
+
+  /// No description provided for @study_access_monitor_progress.
+  ///
+  /// In en, this message translates to:
+  /// **'Monitor participant progress'**
+  String get study_access_monitor_progress;
+
+  /// No description provided for @study_access_invalid_uuid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid account UUID.'**
+  String get study_access_invalid_uuid;
+
+  /// No description provided for @study_access_save_failed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save access. Check the account UUID and try again.'**
+  String get study_access_save_failed;
+
+  /// No description provided for @study_access_grant.
+  ///
+  /// In en, this message translates to:
+  /// **'Grant access'**
+  String get study_access_grant;
+
+  /// No description provided for @study_access_revoke.
+  ///
+  /// In en, this message translates to:
+  /// **'Revoke access'**
+  String get study_access_revoke;
+
+  /// No description provided for @account_uuid.
+  ///
+  /// In en, this message translates to:
+  /// **'Account UUID'**
+  String get account_uuid;
+
+  /// No description provided for @account_uuid_copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy account UUID'**
+  String get account_uuid_copy;
+
+  /// No description provided for @account_uuid_copied.
+  ///
+  /// In en, this message translates to:
+  /// **'Account UUID copied.'**
+  String get account_uuid_copied;
 }
 
 class _AppLocalizationsDelegate

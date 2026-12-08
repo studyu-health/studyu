@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pointer_interceptor/pointer_interceptor.dart';
 import 'package:reactive_forms/reactive_forms.dart';
@@ -14,6 +15,7 @@ import 'package:studyu_designer_v2/features/auth/auth_form_controller.dart';
 import 'package:studyu_designer_v2/features/auth/auth_form_fields.dart';
 import 'package:studyu_designer_v2/localization/app_translation.dart';
 import 'package:studyu_designer_v2/localization/language_picker.dart';
+import 'package:studyu_designer_v2/repositories/auth_repository.dart';
 import 'package:studyu_designer_v2/repositories/user_repository.dart';
 import 'package:studyu_designer_v2/services/notification_service.dart';
 import 'package:studyu_designer_v2/services/notifications.dart';
@@ -136,6 +138,7 @@ class _AccountSettingsDialogState()
     final state = ref.watch(authFormControllerProvider(formKey));
     final controller = ref.watch(authFormControllerProvider(formKey).notifier);
     final userState = ref.watch(userStateProvider);
+    final accountId = ref.watch(authRepositoryProvider).currentUser?.id;
 
     return PointerInterceptor(
       child: SelectionArea(
@@ -148,6 +151,29 @@ class _AccountSettingsDialogState()
               FormTableLayout(
                 rowSpacing: 24.0,
                 rows: [
+                  if (accountId != null)
+                    FormTableRow(
+                      label: tr.account_uuid,
+                      input: Row(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          Flexible(child: SelectableText(accountId)),
+                          IconButton(
+                            tooltip: tr.account_uuid_copy,
+                            icon: const Icon(Icons.copy),
+                            onPressed: () async {
+                              await Clipboard.setData(
+                                ClipboardData(text: accountId),
+                              );
+                              if (!context.mounted) return;
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(content: Text(tr.account_uuid_copied)),
+                              );
+                            },
+                          ),
+                        ],
+                      ),
+                    ),
                   FormTableRow(
                     label: tr.language,
                     input: const Align(

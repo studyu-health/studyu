@@ -12,7 +12,7 @@ enum StudyActionType() {
   edit,
   duplicate,
   duplicateDraft,
-  addCollaborator,
+  manageAccess,
   export,
   exportDefinition,
   close,
@@ -37,8 +37,8 @@ extension StudyActionTypeFormatted on StudyActionType {
         return tr.action_duplicate;
       case StudyActionType.duplicateDraft:
         return tr.action_study_duplicate_draft;
-      case StudyActionType.addCollaborator:
-        return "[StudyActionType.addCollaborator]"; // todo not implemented yet
+      case StudyActionType.manageAccess:
+        return tr.study_manage_access;
       case StudyActionType.export:
         return tr.action_study_export_results;
       case StudyActionType.exportDefinition:
@@ -180,6 +180,7 @@ extension StudyDuplicateX on Study {
     required Study from,
     bool createdAt = false,
   }) {
+    membership = from.membership;
     participantCount = from.participantCount;
     activeSubjectCount = from.activeSubjectCount;
     endedCount = from.endedCount;
@@ -195,6 +196,7 @@ extension StudyDuplicateX on Study {
   }
 
   Study resetJsonIgnoredAttributes() {
+    membership = null;
     participantCount = 0;
     activeSubjectCount = 0;
     endedCount = 0;
@@ -251,9 +253,23 @@ extension StudyParticipantCountX on Study {
 }
 
 extension StudyPermissionsX on Study {
-  bool canEditDraft(sb.User user) {
-    return status == StudyStatus.draft && canEdit(user);
-  }
+  bool canViewDesign(sb.User? user) =>
+      isOwner(user) ||
+      membership != null ||
+      publishedToRegistry ||
+      publishedToRegistryResults;
+
+  bool canPreview(sb.User? user) => canViewDesign(user);
+
+  bool canManageInvites(sb.User? user) =>
+      isOwner(user) || (membership?.manageInvites ?? false);
+
+  bool canMonitor(sb.User? user) =>
+      isOwner(user) ||
+      (membership?.monitorProgress ?? false) ||
+      publishedToRegistryResults;
+
+  bool canAnalyze(sb.User? user) => isOwner(user) || publishedToRegistryResults;
 
   bool canCopy(sb.User user) {
     return canEdit(user) || registryPublished;

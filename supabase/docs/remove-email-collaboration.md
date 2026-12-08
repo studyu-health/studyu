@@ -1,16 +1,17 @@
-# Remove email-based study collaboration
+# Upgrade to UUID-based study sharing
 
-Migration `20261207221000_remove_email_collaboration.sql` removes
-`study.collaborator_emails`. Only the account whose UUID matches `study.user_id`
-can edit the study. Public study access still permits reading.
+Study owners grant access with **Manage access** in Designer. Each member has
+one role. **View and test** can read the design and run a preview. **Editor**
+can also save draft design changes.
 
-## Before deployment
+Owners can give either role permission to manage invite codes, monitor
+participant progress, or both. Revoking a code preserves the participant and
+their progress. The participant record no longer references the revoked code.
 
-Deploy the updated Designer and prevent older Designer clients from writing studies
-before applying this migration. Older clients can query or send the removed column.
-Reload existing Designer sessions as part of the rollout.
+## Check existing access
 
-Check whether the installation uses the legacy field:
+Before the upgrade, use an authorized database session to check for legacy
+collaborator lists.
 
 ```sql
 SELECT id, cardinality(collaborator_emails) AS collaborator_count
@@ -18,16 +19,18 @@ FROM public.study
 WHERE cardinality(collaborator_emails) > 0;
 ```
 
-The migration stops if any list contains an entry. Review those access requirements
-before proceeding. Do not clear the lists only to bypass the migration check.
-The migration locks the study table during the check and removal.
+The migration locks the study table and stops if any list still has entries.
+For each affected study, confirm the intended accounts with its owner. Record
+each verified account UUID, role, and permission in the approved access list.
+After this review, remove the legacy entries in the scheduled upgrade window.
+After the migration, grant access from the approved list.
 
-## Result
+## Release together
 
-Study owner UUIDs and research data remain unchanged. The disabled **Shared With Me**
-navigation entry remains available for future UUID-based study membership.
-Existing editor filters match no studies. Their inverse matches otherwise accessible
-studies. Authorization still applies to every query.
+Apply the UUID membership and delegation migrations with compatible Designer
+and participant App builds. Older Designer sessions can send the removed
+`collaborator_emails` column. Reload those sessions during the rollout.
 
-Account deletion and data retention are tracked separately in
-[issue #1069](https://github.com/studyu-health/studyu/issues/1069).
+Preview uses the participant App in the browser. The Designer sends the study
+design and the App keeps simulated enrollment and responses in memory. Users
+can reset the preview to start again.
