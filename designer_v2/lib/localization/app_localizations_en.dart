@@ -2997,11 +2997,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get study_access_monitor_progress => 'Monitor participant progress';
 
   @override
-  String get study_access_invalid_uuid => 'Enter a valid account UUID.';
-
-  @override
   String get study_access_save_failed =>
-      'Could not save access. Check the account UUID and try again.';
+      'Could not save access. Check the account and try again.';
 
   @override
   String get study_access_grant => 'Grant access';
@@ -3017,4 +3014,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get account_uuid_copied => 'Account UUID copied.';
+
+  @override
+  String get study_access_invalid_account =>
+      'Enter an email address or account UUID.';
+
+  @override
+  String get study_access_email_or_uuid => 'Email address or account UUID';
+
+  @override
+  String get study_access_email_not_found =>
+      'No account uses this email address.';
 }

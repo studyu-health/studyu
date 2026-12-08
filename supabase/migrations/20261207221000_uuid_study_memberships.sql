@@ -107,6 +107,65 @@ CREATE POLICY "Owners can revoke study access"
 ON public.study_membership FOR DELETE TO authenticated
 USING (private.owns_study(study_id));
 
+CREATE FUNCTION private.grant_study_access_by_email(
+  study_uuid uuid, recipient_email text, member_role text,
+  can_manage_invites boolean, can_monitor_progress boolean
+)
+RETURNS boolean
+LANGUAGE plpgsql SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  recipient_id uuid;
+BEGIN
+  IF NOT private.owns_study(study_uuid) THEN
+    RAISE EXCEPTION 'Study owner access is required' USING ERRCODE = '42501';
+  END IF;
+
+  BEGIN
+    SELECT u.id INTO STRICT recipient_id
+    FROM auth.users u
+    WHERE lower(u.email) = lower(btrim(recipient_email))
+      AND u.deleted_at IS NULL
+      AND length(btrim(recipient_email)) > 0;
+  EXCEPTION
+    WHEN no_data_found THEN RETURN false;
+    WHEN too_many_rows THEN
+      RAISE EXCEPTION 'More than one account uses this email' USING ERRCODE = '21000';
+  END;
+
+  IF recipient_id = (SELECT auth.uid()) THEN
+    RAISE EXCEPTION 'The owner already has access' USING ERRCODE = '22023';
+  END IF;
+
+  INSERT INTO public.study_membership (study_id, account_id, role, manage_invites, monitor_progress)
+  VALUES (study_uuid, recipient_id, member_role, can_manage_invites, can_monitor_progress);
+
+  RETURN true;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION private.grant_study_access_by_email(uuid, text, text, boolean, boolean)
+  FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION private.grant_study_access_by_email(uuid, text, text, boolean, boolean)
+  TO authenticated;
+
+CREATE FUNCTION public.grant_study_access_by_email(
+  study_uuid uuid, recipient_email text, member_role text,
+  can_manage_invites boolean, can_monitor_progress boolean
+)
+RETURNS boolean
+LANGUAGE sql SECURITY INVOKER
+SET search_path = ''
+RETURN private.grant_study_access_by_email(
+  study_uuid, recipient_email, member_role, can_manage_invites, can_monitor_progress
+);
+
+REVOKE ALL ON FUNCTION public.grant_study_access_by_email(uuid, text, text, boolean, boolean)
+  FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.grant_study_access_by_email(uuid, text, text, boolean, boolean)
+  TO authenticated;
+
 -- Include only the fields needed to design and preview a study.
 CREATE FUNCTION private.study_design(s public.study, m public.study_membership)
 RETURNS jsonb
