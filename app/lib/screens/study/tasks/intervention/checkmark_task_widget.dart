@@ -3,7 +3,6 @@ import 'package:go_router/go_router.dart';
 import 'package:studyu_app/l10n/app_localizations.dart';
 import 'package:studyu_app/screens/study/tasks/task_screen.dart';
 import 'package:studyu_app/util/misc.dart';
-import 'package:studyu_app/util/study_subject_extension.dart';
 import 'package:studyu_core/core.dart';
 
 class const CheckmarkTaskWidget({
@@ -34,24 +33,13 @@ class _CheckmarkTaskWidgetState() extends State<CheckmarkTaskWidget> {
           _isLoading = true;
           _lastClickTime = DateTime.now();
         });
-        await handleTaskCompletion(context, (StudySubject? subject) async {
-          try {
-            await subject!.addResult<bool>(
-              taskId: widget.task!.id,
-              periodId: widget.completionPeriod!.id,
-              result: true,
-            );
-          } catch (e) {
-            print('Saving results to cache due to error: $e');
-            await subject!.addResult<bool>(
-              taskId: widget.task!.id,
-              periodId: widget.completionPeriod!.id,
-              result: true,
-              offline: true,
-            );
-            rethrow;
-          }
-        });
+        await handleTaskCompletion(
+          context,
+          taskId: widget.task!.id,
+          periodId: widget.completionPeriod!.id,
+          result: true,
+        );
+        if (!mounted) return;
         setState(() {
           _isLoading = false;
         });

@@ -55,15 +55,16 @@ Future<void> main() async {
   SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
 
   FlutterNativeSplash.preserve(widgetsBinding: widgetsBinding);
+  final queryParameters = Uri.base.queryParameters;
+  final isPreview = kIsWeb && queryParameters.containsKey('studyid');
   try {
-    await loadEnv();
+    await loadEnv(persistAuthSession: !isPreview);
   } catch (error) {
     // device could be offline
     debugPrint('Error loading env: $error');
   }
   await _configureLocalTimeZone();
-  await _storeE2eParticipantCredentials();
-  final queryParameters = Uri.base.queryParameters;
+  if (!isPreview) await _storeE2eParticipantCredentials();
   // Turn off the # in the URLs on the web
   usePathUrlStrategy();
   GoRouter.optionURLReflectsImperativeAPIs = true;
@@ -72,7 +73,7 @@ Future<void> main() async {
       WidgetsBinding.instance.platformDispatcher.defaultRouteName;
   String initialRoute = initialRouteFromPlatformRoute(platformInitialRoute);
   try {
-    appConfig = await AppConfig.getAppConfig();
+    if (!isPreview) appConfig = await AppConfig.getAppConfig();
   } on PostgrestException catch (e) {
     debugPrint('Postgres exception: $e');
     if (e.code == 'PGRST301') {
@@ -91,6 +92,8 @@ Future<void> main() async {
   // This application uses Provider rather than Riverpod, so it does not need a ProviderScope.
   // ignore: riverpod_lint/missing_provider_scope
   runApp(MyApp(queryParameters, appConfig, initialRoute: initialRoute));
+
+  if (isPreview) return;
 
   AppLifecycleListener(
     onResume: () async {

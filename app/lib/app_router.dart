@@ -8,6 +8,7 @@ import 'package:studyu_app/screens/app_onboarding/app_error_screen.dart';
 import 'package:studyu_app/screens/app_onboarding/app_outdated_screen.dart';
 import 'package:studyu_app/screens/app_onboarding/loading_screen.dart';
 import 'package:studyu_app/screens/app_onboarding/onboarding_screen.dart';
+import 'package:studyu_app/screens/app_onboarding/preview.dart';
 import 'package:studyu_app/screens/app_onboarding/recovery_phrase_screen.dart';
 import 'package:studyu_app/screens/app_onboarding/restore_account_screen.dart';
 import 'package:studyu_app/screens/app_onboarding/study_unavailable_screen.dart';
@@ -185,6 +186,10 @@ String initialRouteFromPlatformRoute(String platformRoute) {
   final uri = Uri.tryParse(platformRoute);
   if (uri == null) return '/${RouteNames.loading}';
 
+  if (uri.queryParameters.containsKey('studyid')) {
+    return uri.replace(path: '/${RouteNames.preview}').toString();
+  }
+
   final isWebEntryRoute = switch (uri.pathSegments) {
     [RouteNames.preview] => true,
     [RouteNames.invite, final code] ||
@@ -239,6 +244,39 @@ GoRouter createAppRouter({
       }
 
       final appState = context.read<AppState>();
+      if (queryParameters.containsKey('studyid') &&
+          !appState.isIsolatedPreview &&
+          state.uri.path != '/${RouteNames.preview}') {
+        return Uri(
+          path: '/${RouteNames.preview}',
+          queryParameters: queryParameters,
+        ).toString();
+      }
+      if (appState.isIsolatedPreview) {
+        final previewParameters = {
+          'studyid': ?queryParameters['studyid'],
+          'languageCode': ?queryParameters['languageCode'],
+        };
+        if (!Preview.allowedPaths.contains(state.uri.path)) {
+          return Uri(
+            path: appState.activeSubject?.startedAt != null
+                ? '/${RouteNames.dashboard}'
+                : '/${RouteNames.studyOverview}',
+            queryParameters: previewParameters,
+          ).toString();
+        }
+        if (!state.uri.queryParameters.containsKey('studyid') &&
+            previewParameters.containsKey('studyid')) {
+          return state.uri
+              .replace(
+                queryParameters: {
+                  ...state.uri.queryParameters,
+                  ...previewParameters,
+                },
+              )
+              .toString();
+        }
+      }
       final study = switch (state.uri.path) {
         '/${RouteNames.studyOverview}' ||
         '/${RouteNames.interventionSelection}' ||
@@ -252,7 +290,9 @@ GoRouter createAppRouter({
           appState.activeSubject?.study ?? appState.selectedStudy,
         _ => null,
       };
-      if (study != null && !isStudyAvailableForTesting(study)) {
+      if (!appState.isIsolatedPreview &&
+          study != null &&
+          !isStudyAvailableForTesting(study)) {
         return '/${RouteNames.studyUnavailable}';
       }
 

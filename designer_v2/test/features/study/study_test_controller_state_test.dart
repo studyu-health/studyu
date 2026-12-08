@@ -14,7 +14,6 @@ void main() {
       router: router,
       currentUser: null,
       studyWithMetadata: null,
-      hasSession: true,
     );
     final german = StudyTestControllerState(
       studyId: 'study',
@@ -22,7 +21,6 @@ void main() {
       router: router,
       currentUser: null,
       studyWithMetadata: null,
-      hasSession: true,
       languageCode: 'de',
     );
 

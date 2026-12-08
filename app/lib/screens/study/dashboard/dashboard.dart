@@ -71,7 +71,9 @@ class _DashboardScreenState()
   bool _redirectingToLoading = false;
   bool _isDisposing = false;
 
-  bool get _studyIsAvailable => isStudyAvailableForTesting(subject!.study);
+  bool get _studyIsAvailable =>
+      context.read<AppState>().isIsolatedPreview ||
+      isStudyAvailableForTesting(subject!.study);
 
   bool get showNextDay =>
       (isDebugMode || context.read<AppState>().isPreview) &&
@@ -170,7 +172,8 @@ class _DashboardScreenState()
       return const StudyUnavailableScreen();
     }
 
-    final isPreviewMode = context.read<AppState>().isPreview;
+    final appState = context.read<AppState>();
+    final isPreviewMode = appState.isPreview;
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
 
@@ -210,143 +213,146 @@ class _DashboardScreenState()
                   context.push('/${RouteNames.reportDetails}', extra: subject),
             ),
           ),
-          Showcase(
-            key: _menuShowcaseKey,
-            title: l10n.dashboard_showcase_menu_title,
-            description: l10n.dashboard_showcase_menu_description,
-            tooltipBackgroundColor: theme.colorScheme.surface,
-            textColor: theme.colorScheme.onSurface,
-            tooltipActions: [
-              TooltipActionButton(
-                type: TooltipDefaultActionType.skip,
-                backgroundColor: Colors.transparent,
-                textStyle: TextStyle(color: theme.colorScheme.primary),
-              ),
-              TooltipActionButton(
-                type: TooltipDefaultActionType.next,
-                name: l10n.dashboard_showcase_finish,
-                backgroundColor: theme.colorScheme.primary,
-                textStyle: showcaseActionTextStyle,
-              ),
-            ],
-            targetShapeBorder: const CircleBorder(),
-            child: PopupMenuButton<OverflowMenuItem>(
-              onSelected: (value) async {
-                if (value.routeName != null) {
-                  final result = await context.push(value.routeName!);
-                  if (!mounted) return;
-                  if (value.routeName == '/${RouteNames.appSettings}' &&
-                      result == true) {
-                    await _restartDashboardShowcase();
+          if (!appState.isIsolatedPreview)
+            Showcase(
+              key: _menuShowcaseKey,
+              title: l10n.dashboard_showcase_menu_title,
+              description: l10n.dashboard_showcase_menu_description,
+              tooltipBackgroundColor: theme.colorScheme.surface,
+              textColor: theme.colorScheme.onSurface,
+              tooltipActions: [
+                TooltipActionButton(
+                  type: TooltipDefaultActionType.skip,
+                  backgroundColor: Colors.transparent,
+                  textStyle: TextStyle(color: theme.colorScheme.primary),
+                ),
+                TooltipActionButton(
+                  type: TooltipDefaultActionType.next,
+                  name: l10n.dashboard_showcase_finish,
+                  backgroundColor: theme.colorScheme.primary,
+                  textStyle: showcaseActionTextStyle,
+                ),
+              ],
+              targetShapeBorder: const CircleBorder(),
+              child: PopupMenuButton<OverflowMenuItem>(
+                onSelected: (value) async {
+                  if (value.routeName != null) {
+                    final result = await context.push(value.routeName!);
+                    if (!mounted) return;
+                    if (value.routeName == '/${RouteNames.appSettings}' &&
+                        result == true) {
+                      await _restartDashboardShowcase();
+                    }
+                  } else {
+                    await value.onTap?.call();
                   }
-                } else {
-                  await value.onTap?.call();
-                }
-              },
-              itemBuilder: (context) {
-                return [
-                  OverflowMenuItem(
-                    AppLocalizations.of(context)!.report_history,
-                    MdiIcons.history,
-                    routeName: '/${RouteNames.reportHistory}',
-                  ),
-                  OverflowMenuItem(
-                    AppLocalizations.of(context)!.faq,
-                    MdiIcons.frequentlyAskedQuestions,
-                    routeName: '/${RouteNames.faq}',
-                  ),
-                  OverflowMenuItem(
-                    AppLocalizations.of(context)!.settings,
-                    Icons.settings,
-                    routeName: '/${RouteNames.appSettings}',
-                  ),
-                  OverflowMenuItem(
-                    AppLocalizations.of(context)!.what_is_studyu,
-                    MdiIcons.helpCircleOutline,
-                    routeName: '/${RouteNames.about}',
-                  ),
-                  OverflowMenuItem(
-                    AppLocalizations.of(context)!.about,
-                    MdiIcons.informationOutline,
-                    onTap: () async {
-                      final iconAuthors = ['Kiranshastry'];
-                      final PackageInfo packageInfo =
-                          await PackageInfo.fromPlatform();
-                      if (!context.mounted) return;
-                      showAboutDialog(
-                        context: context,
-                        applicationIcon: InkWell(
-                          onDoubleTap: () {
-                            DebugScreen.showDebugScreen(context);
-                          },
-                          child: const Image(
-                            image: AssetImage('assets/icon/icon.png'),
-                            height: 32,
-                          ),
-                        ),
-                        applicationVersion:
-                            '${packageInfo.version} - ${packageInfo.buildNumber}',
-                        children: [
-                          RichText(
-                            text: TextSpan(
-                              style: const TextStyle(color: Colors.black),
-                              children: [
-                                const TextSpan(text: 'Icons from '),
-                                TextSpan(
-                                  style: const TextStyle(color: Colors.blue),
-                                  text: 'www.flaticon.com',
-                                  recognizer: TapGestureRecognizer()
-                                    ..onTap = () {
-                                      launchUrl(
-                                        Uri.parse('https://www.flaticon.com/'),
-                                      );
-                                    },
-                                ),
-                                const TextSpan(text: ' made by'),
-                              ],
+                },
+                itemBuilder: (context) {
+                  return [
+                    OverflowMenuItem(
+                      AppLocalizations.of(context)!.report_history,
+                      MdiIcons.history,
+                      routeName: '/${RouteNames.reportHistory}',
+                    ),
+                    OverflowMenuItem(
+                      AppLocalizations.of(context)!.faq,
+                      MdiIcons.frequentlyAskedQuestions,
+                      routeName: '/${RouteNames.faq}',
+                    ),
+                    OverflowMenuItem(
+                      AppLocalizations.of(context)!.settings,
+                      Icons.settings,
+                      routeName: '/${RouteNames.appSettings}',
+                    ),
+                    OverflowMenuItem(
+                      AppLocalizations.of(context)!.what_is_studyu,
+                      MdiIcons.helpCircleOutline,
+                      routeName: '/${RouteNames.about}',
+                    ),
+                    OverflowMenuItem(
+                      AppLocalizations.of(context)!.about,
+                      MdiIcons.informationOutline,
+                      onTap: () async {
+                        final iconAuthors = ['Kiranshastry'];
+                        final PackageInfo packageInfo =
+                            await PackageInfo.fromPlatform();
+                        if (!context.mounted) return;
+                        showAboutDialog(
+                          context: context,
+                          applicationIcon: InkWell(
+                            onDoubleTap: () {
+                              DebugScreen.showDebugScreen(context);
+                            },
+                            child: const Image(
+                              image: AssetImage('assets/icon/icon.png'),
+                              height: 32,
                             ),
                           ),
-                          const SizedBox(height: 8),
-                          Column(
-                            children: iconAuthors
-                                .map(
-                                  (author) => InkWell(
-                                    onTap: () {
-                                      launchUrl(
-                                        Uri.parse(
-                                          'https://www.flaticon.com/authors/${author.replaceAll(RegExp(r'\s|_'), '-')}',
+                          applicationVersion:
+                              '${packageInfo.version} - ${packageInfo.buildNumber}',
+                          children: [
+                            RichText(
+                              text: TextSpan(
+                                style: const TextStyle(color: Colors.black),
+                                children: [
+                                  const TextSpan(text: 'Icons from '),
+                                  TextSpan(
+                                    style: const TextStyle(color: Colors.blue),
+                                    text: 'www.flaticon.com',
+                                    recognizer: TapGestureRecognizer()
+                                      ..onTap = () {
+                                        launchUrl(
+                                          Uri.parse(
+                                            'https://www.flaticon.com/',
+                                          ),
+                                        );
+                                      },
+                                  ),
+                                  const TextSpan(text: ' made by'),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Column(
+                              children: iconAuthors
+                                  .map(
+                                    (author) => InkWell(
+                                      onTap: () {
+                                        launchUrl(
+                                          Uri.parse(
+                                            'https://www.flaticon.com/authors/${author.replaceAll(RegExp(r'\s|_'), '-')}',
+                                          ),
+                                        );
+                                      },
+                                      child: Text(
+                                        author,
+                                        style: const TextStyle(
+                                          color: Colors.blue,
                                         ),
-                                      );
-                                    },
-                                    child: Text(
-                                      author,
-                                      style: const TextStyle(
-                                        color: Colors.blue,
                                       ),
                                     ),
-                                  ),
-                                )
-                                .toList(),
-                          ),
-                        ],
-                      );
-                    },
-                  ),
-                ].map((choice) {
-                  return PopupMenuItem<OverflowMenuItem>(
-                    value: choice,
-                    child: Row(
-                      children: [
-                        Icon(choice.icon, color: Colors.black),
-                        const SizedBox(width: 8),
-                        Text(choice.name),
-                      ],
+                                  )
+                                  .toList(),
+                            ),
+                          ],
+                        );
+                      },
                     ),
-                  );
-                }).toList();
-              },
+                  ].map((choice) {
+                    return PopupMenuItem<OverflowMenuItem>(
+                      value: choice,
+                      child: Row(
+                        children: [
+                          Icon(choice.icon, color: Colors.black),
+                          const SizedBox(width: 8),
+                          Text(choice.name),
+                        ],
+                      ),
+                    );
+                  }).toList();
+                },
+              ),
             ),
-          ),
         ],
       ),
       body: Column(
@@ -408,7 +414,17 @@ class _DashboardScreenState()
                 icon: const Icon(Icons.fast_forward_rounded),
                 onPressed: () async {
                   try {
-                    await subject!.setStartDateBackBy(days: 1);
+                    if (appState.isIsolatedPreview) {
+                      subject!.startedAt = subject!.startedAt!.subtract(
+                        const Duration(days: 1),
+                      );
+                      subject!.progress = [
+                        for (final item in subject!.progress)
+                          item.setStartDateBackBy(days: 1),
+                      ];
+                    } else {
+                      await subject!.setStartDateBackBy(days: 1);
+                    }
                     setState(() {
                       scheduleToday = subject!.scheduleFor(DateTime.now());
                     });
