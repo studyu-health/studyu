@@ -32,7 +32,7 @@ SELECT ok((public.recover_account_v2(
     'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1'
 )->>'success')::boolean, 'same attempt can be retried');
 SELECT set_config('role', 'postgres', true);
-SELECT is((SELECT encrypted_password FROM auth.users WHERE id = tests.get_supabase_uid('recovery_user')), current_setting('tests.first_hash'), 'retry does not reset password');
+SELECT is((SELECT encrypted_password::text FROM auth.users WHERE id = tests.get_supabase_uid('recovery_user')), current_setting('tests.first_hash'), 'retry does not reset password');
 SELECT tests.clear_authentication();
 SELECT is(public.recover_account_v2(
     '00000000-0000-4000-8000-000000000001',
