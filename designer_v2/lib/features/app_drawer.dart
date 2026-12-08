@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:studyu_designer_v2/assets.dart';
 import 'package:studyu_designer_v2/common_views/icons.dart';
 import 'package:studyu_designer_v2/features/account/account_settings.dart';
+import 'package:studyu_designer_v2/features/collaboration/notifications_entry.dart';
 import 'package:studyu_designer_v2/localization/app_translation.dart';
 import 'package:studyu_designer_v2/repositories/auth_repository.dart';
 import 'package:studyu_designer_v2/routing/router.dart';
@@ -207,6 +208,7 @@ class _AppDrawerState() extends ConsumerState<AppDrawer> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final router = _router!;
 
     return Theme(
       data: theme.copyWith(splashColor: Colors.transparent), // disable splash
@@ -215,7 +217,16 @@ class _AppDrawerState() extends ConsumerState<AppDrawer> {
         child: NavigationDrawer(
           footer: Padding(
             padding: const EdgeInsets.only(bottom: 24.0),
-            child: Column(children: _buildBottomMenuItems(context)),
+            child: Column(
+              children: [
+                NotificationsEntry(
+                  closeDrawer: widget.autoCloseDrawer,
+                  leftPadding: widget.leftPaddingEntries,
+                  openStudy: (id) => router.dispatch(RoutingIntents.study(id)),
+                ),
+                ..._buildBottomMenuItems(context),
+              ],
+            ),
           ),
           children: [
             ListTileTheme(

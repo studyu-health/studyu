@@ -5206,6 +5206,126 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No account uses this email address.'**
   String get study_access_email_not_found;
+
+  /// No description provided for @collaboration_access_tab.
+  ///
+  /// In en, this message translates to:
+  /// **'Access'**
+  String get collaboration_access_tab;
+
+  /// No description provided for @collaboration_activity.
+  ///
+  /// In en, this message translates to:
+  /// **'Activity'**
+  String get collaboration_activity;
+
+  /// No description provided for @collaboration_my_activity.
+  ///
+  /// In en, this message translates to:
+  /// **'My activity'**
+  String get collaboration_my_activity;
+
+  /// No description provided for @collaboration_no_activity.
+  ///
+  /// In en, this message translates to:
+  /// **'No activity yet'**
+  String get collaboration_no_activity;
+
+  /// No description provided for @collaboration_notifications.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications'**
+  String get collaboration_notifications;
+
+  /// No description provided for @collaboration_no_notifications.
+  ///
+  /// In en, this message translates to:
+  /// **'No notifications yet'**
+  String get collaboration_no_notifications;
+
+  /// No description provided for @collaboration_mark_all_read.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark all as read'**
+  String get collaboration_mark_all_read;
+
+  /// No description provided for @collaboration_access_granted.
+  ///
+  /// In en, this message translates to:
+  /// **'Study access granted'**
+  String get collaboration_access_granted;
+
+  /// No description provided for @collaboration_access_changed.
+  ///
+  /// In en, this message translates to:
+  /// **'Study access changed'**
+  String get collaboration_access_changed;
+
+  /// No description provided for @collaboration_access_revoked.
+  ///
+  /// In en, this message translates to:
+  /// **'Study access revoked'**
+  String get collaboration_access_revoked;
+
+  /// No description provided for @collaboration_invite_created.
+  ///
+  /// In en, this message translates to:
+  /// **'Invite created'**
+  String get collaboration_invite_created;
+
+  /// No description provided for @collaboration_invite_revoked.
+  ///
+  /// In en, this message translates to:
+  /// **'Invite revoked'**
+  String get collaboration_invite_revoked;
+
+  /// No description provided for @collaboration_invite_restored.
+  ///
+  /// In en, this message translates to:
+  /// **'Invite restored'**
+  String get collaboration_invite_restored;
+
+  /// No description provided for @collaboration_invite_preselection_changed.
+  ///
+  /// In en, this message translates to:
+  /// **'Invite preselection changed'**
+  String get collaboration_invite_preselection_changed;
+
+  /// No description provided for @collaboration_actor.
+  ///
+  /// In en, this message translates to:
+  /// **'Changed by account'**
+  String get collaboration_actor;
+
+  /// No description provided for @collaboration_before.
+  ///
+  /// In en, this message translates to:
+  /// **'Before'**
+  String get collaboration_before;
+
+  /// No description provided for @collaboration_after.
+  ///
+  /// In en, this message translates to:
+  /// **'After'**
+  String get collaboration_after;
+
+  /// No description provided for @collaboration_invite_active.
+  ///
+  /// In en, this message translates to:
+  /// **'Invite active'**
+  String get collaboration_invite_active;
+
+  /// No description provided for @collaboration_preselected_interventions.
+  ///
+  /// In en, this message translates to:
+  /// **'Preselected interventions'**
+  String get collaboration_preselected_interventions;
+
+  /// No description provided for @collaboration_no_preselection.
+  ///
+  /// In en, this message translates to:
+  /// **'No preselection'**
+  String get collaboration_no_preselection;
 }
 
 class _AppLocalizationsDelegate

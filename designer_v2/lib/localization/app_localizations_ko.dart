@@ -2916,4 +2916,64 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get study_access_email_not_found => '이 이메일 주소를 사용하는 계정이 없습니다.';
+
+  @override
+  String get collaboration_access_tab => '접근 권한';
+
+  @override
+  String get collaboration_activity => '활동';
+
+  @override
+  String get collaboration_my_activity => '내 활동';
+
+  @override
+  String get collaboration_no_activity => '아직 활동이 없습니다';
+
+  @override
+  String get collaboration_notifications => '알림';
+
+  @override
+  String get collaboration_no_notifications => '아직 알림이 없습니다';
+
+  @override
+  String get collaboration_mark_all_read => '모두 읽음으로 표시';
+
+  @override
+  String get collaboration_access_granted => '연구 접근 권한 부여';
+
+  @override
+  String get collaboration_access_changed => '연구 접근 권한 변경';
+
+  @override
+  String get collaboration_access_revoked => '연구 접근 권한 취소';
+
+  @override
+  String get collaboration_invite_created => '초대 생성';
+
+  @override
+  String get collaboration_invite_revoked => '초대 취소';
+
+  @override
+  String get collaboration_invite_restored => '초대 복원';
+
+  @override
+  String get collaboration_invite_preselection_changed => '초대 사전 선택 변경';
+
+  @override
+  String get collaboration_actor => '변경한 계정';
+
+  @override
+  String get collaboration_before => '변경 전';
+
+  @override
+  String get collaboration_after => '변경 후';
+
+  @override
+  String get collaboration_invite_active => '활성 초대';
+
+  @override
+  String get collaboration_preselected_interventions => '사전 선택된 중재';
+
+  @override
+  String get collaboration_no_preselection => '사전 선택 없음';
 }

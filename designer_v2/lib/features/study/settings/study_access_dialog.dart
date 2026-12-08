@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:studyu_core/core.dart';
 import 'package:studyu_designer_v2/common_views/dialog.dart';
+import 'package:studyu_designer_v2/features/collaboration/study_activity_view.dart';
 import 'package:studyu_designer_v2/localization/app_translation.dart';
 import 'package:studyu_designer_v2/repositories/supabase_client.dart';
 
@@ -19,6 +20,7 @@ class _StudyAccessDialogState() extends ConsumerState<StudyAccessDialog> {
   var _manageInvites = false;
   var _monitorProgress = false;
   var _busy = false;
+  var _showActivity = false;
   late Future<List<Map<String, dynamic>>> _members;
 
   static final _uuid = RegExp(
@@ -136,113 +138,135 @@ class _StudyAccessDialogState() extends ConsumerState<StudyAccessDialog> {
   Widget build(BuildContext context) {
     return StandardDialog(
       titleText: tr.study_manage_access,
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          FutureBuilder(
-            future: _members,
-            builder: (context, snapshot) {
-              if (snapshot.hasError) return Text(tr.sync_failed);
-              if (!snapshot.hasData) return const LinearProgressIndicator();
-              return Column(
-                children: [
-                  for (final member in snapshot.data!)
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: Text(member['account_id'] as String),
-                      subtitle: Text(
-                        _roleLabel(
-                          StudyMembershipRole.values.byName(
-                            member['role'] as String,
-                          ),
-                        ),
-                      ),
-                      trailing: const Icon(Icons.edit_outlined),
-                      onTap: _busy ? null : () => setState(() => _edit(member)),
-                    ),
+      body: Material(
+        type: MaterialType.transparency,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            DefaultTabController(
+              length: 2,
+              child: TabBar(
+                onTap: (index) => setState(() => _showActivity = index == 1),
+                tabs: [
+                  Tab(text: tr.collaboration_access_tab),
+                  Tab(text: tr.collaboration_activity),
                 ],
-              );
-            },
-          ),
-          const Divider(),
-          Form(
-            key: _form,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                TextFormField(
-                  controller: _account,
-                  enabled: _selectedAccount == null && !_busy,
-                  keyboardType: TextInputType.emailAddress,
-                  decoration: InputDecoration(
-                    labelText: _selectedAccount == null
-                        ? tr.study_access_email_or_uuid
-                        : tr.account_uuid,
-                  ),
-                  validator: (value) {
-                    final account = value?.trim() ?? '';
-                    return _uuid.hasMatch(account) || _email.hasMatch(account)
-                        ? null
-                        : tr.study_access_invalid_account;
-                  },
-                ),
-                DropdownButton<StudyMembershipRole>(
-                  value: _role,
-                  items: [
-                    for (final role in StudyMembershipRole.values)
-                      DropdownMenuItem(
-                        value: role,
-                        child: Text(_roleLabel(role)),
-                      ),
-                  ],
-                  onChanged: _busy
-                      ? null
-                      : (role) => setState(() => _role = role!),
-                ),
-                CheckboxListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(tr.study_access_manage_invites),
-                  value: _manageInvites,
-                  onChanged: _busy
-                      ? null
-                      : (value) => setState(() => _manageInvites = value!),
-                ),
-                CheckboxListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(tr.study_access_monitor_progress),
-                  value: _monitorProgress,
-                  onChanged: _busy
-                      ? null
-                      : (value) => setState(() => _monitorProgress = value!),
-                ),
-                OverflowBar(
-                  spacing: 8,
-                  children: [
-                    if (_selectedAccount != null) ...[
-                      TextButton(
-                        onPressed: _busy ? null : () => setState(() => _edit()),
-                        child: Text(tr.dialog_cancel),
-                      ),
-                      TextButton(
-                        onPressed: _busy ? null : () => _mutate(revoke: true),
-                        child: Text(tr.study_access_revoke),
-                      ),
-                    ],
-                    FilledButton(
-                      onPressed: _busy ? null : _mutate,
-                      child: Text(
-                        _selectedAccount == null
-                            ? tr.study_access_grant
-                            : tr.dialog_save,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
+              ),
             ),
-          ),
-        ],
+            const SizedBox(height: 12),
+            if (_showActivity)
+              StudyActivityView(
+                key: ObjectKey(_members),
+                studyId: widget.studyId,
+              )
+            else
+              _buildAccessControls(),
+          ],
+        ),
       ),
     );
   }
+
+  Widget _buildAccessControls() => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      FutureBuilder(
+        future: _members,
+        builder: (context, snapshot) {
+          if (snapshot.hasError) return Text(tr.sync_failed);
+          if (!snapshot.hasData) return const LinearProgressIndicator();
+          return Column(
+            children: [
+              for (final member in snapshot.data!)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(member['account_id'] as String),
+                  subtitle: Text(
+                    _roleLabel(
+                      StudyMembershipRole.values.byName(
+                        member['role'] as String,
+                      ),
+                    ),
+                  ),
+                  trailing: const Icon(Icons.edit_outlined),
+                  onTap: _busy ? null : () => setState(() => _edit(member)),
+                ),
+            ],
+          );
+        },
+      ),
+      const Divider(),
+      Form(
+        key: _form,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            TextFormField(
+              controller: _account,
+              enabled: _selectedAccount == null && !_busy,
+              keyboardType: TextInputType.emailAddress,
+              decoration: InputDecoration(
+                labelText: _selectedAccount == null
+                    ? tr.study_access_email_or_uuid
+                    : tr.account_uuid,
+              ),
+              validator: (value) {
+                final account = value?.trim() ?? '';
+                return _uuid.hasMatch(account) || _email.hasMatch(account)
+                    ? null
+                    : tr.study_access_invalid_account;
+              },
+            ),
+            DropdownButton<StudyMembershipRole>(
+              value: _role,
+              items: [
+                for (final role in StudyMembershipRole.values)
+                  DropdownMenuItem(value: role, child: Text(_roleLabel(role))),
+              ],
+              onChanged: _busy ? null : (role) => setState(() => _role = role!),
+            ),
+            CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(tr.study_access_manage_invites),
+              value: _manageInvites,
+              onChanged: _busy
+                  ? null
+                  : (value) => setState(() => _manageInvites = value!),
+            ),
+            CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(tr.study_access_monitor_progress),
+              value: _monitorProgress,
+              onChanged: _busy
+                  ? null
+                  : (value) => setState(() => _monitorProgress = value!),
+            ),
+            OverflowBar(
+              spacing: 8,
+              children: [
+                if (_selectedAccount != null) ...[
+                  TextButton(
+                    onPressed: _busy ? null : () => setState(() => _edit()),
+                    child: Text(tr.dialog_cancel),
+                  ),
+                  TextButton(
+                    onPressed: _busy ? null : () => _mutate(revoke: true),
+                    child: Text(tr.study_access_revoke),
+                  ),
+                ],
+                FilledButton(
+                  onPressed: _busy ? null : _mutate,
+                  child: Text(
+                    _selectedAccount == null
+                        ? tr.study_access_grant
+                        : tr.dialog_save,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    ],
+  );
 }

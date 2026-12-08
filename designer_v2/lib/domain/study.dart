@@ -13,6 +13,7 @@ enum StudyActionType() {
   duplicate,
   duplicateDraft,
   manageAccess,
+  myActivity,
   export,
   exportDefinition,
   close,
@@ -39,6 +40,8 @@ extension StudyActionTypeFormatted on StudyActionType {
         return tr.action_study_duplicate_draft;
       case StudyActionType.manageAccess:
         return tr.study_manage_access;
+      case StudyActionType.myActivity:
+        return tr.collaboration_my_activity;
       case StudyActionType.export:
         return tr.action_study_export_results;
       case StudyActionType.exportDefinition:

@@ -3052,4 +3052,66 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get study_access_email_not_found =>
       'Zu dieser E-Mail-Adresse gibt es kein Konto.';
+
+  @override
+  String get collaboration_access_tab => 'Zugriff';
+
+  @override
+  String get collaboration_activity => 'Aktivität';
+
+  @override
+  String get collaboration_my_activity => 'Meine Aktivitäten';
+
+  @override
+  String get collaboration_no_activity => 'Noch keine Aktivitäten';
+
+  @override
+  String get collaboration_notifications => 'Benachrichtigungen';
+
+  @override
+  String get collaboration_no_notifications => 'Noch keine Benachrichtigungen';
+
+  @override
+  String get collaboration_mark_all_read => 'Alle als gelesen markieren';
+
+  @override
+  String get collaboration_access_granted => 'Studienzugriff gewährt';
+
+  @override
+  String get collaboration_access_changed => 'Studienzugriff geändert';
+
+  @override
+  String get collaboration_access_revoked => 'Studienzugriff entzogen';
+
+  @override
+  String get collaboration_invite_created => 'Einladung erstellt';
+
+  @override
+  String get collaboration_invite_revoked => 'Einladung widerrufen';
+
+  @override
+  String get collaboration_invite_restored => 'Einladung wiederhergestellt';
+
+  @override
+  String get collaboration_invite_preselection_changed =>
+      'Vorauswahl für Einladung geändert';
+
+  @override
+  String get collaboration_actor => 'Geändert von Konto';
+
+  @override
+  String get collaboration_before => 'Vorher';
+
+  @override
+  String get collaboration_after => 'Nachher';
+
+  @override
+  String get collaboration_invite_active => 'Einladung aktiv';
+
+  @override
+  String get collaboration_preselected_interventions =>
+      'Vorausgewählte Interventionen';
+
+  @override
+  String get collaboration_no_preselection => 'Keine Vorauswahl';
 }
