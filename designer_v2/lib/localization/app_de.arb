@@ -1150,8 +1150,6 @@
   "account_uuid": "Konto-UUID",
   "account_uuid_copy": "Konto-UUID kopieren",
   "account_uuid_copied": "Konto-UUID kopiert.",
-  "delegated_invite_create": "Einladungscode erstellen",
-  "delegated_invite_share": "Einladungslink kopieren",
   "delegated_invite_revoke": "Code widerrufen",
   "delegated_invite_redeemed": "Eingelöst",
   "delegated_invite_unused": "Nicht eingelöst",
@@ -1159,5 +1157,6 @@
   "delegated_progress_completed": "Abgeschlossene Aufgaben",
   "study_access_invalid_account": "Geben Sie eine E-Mail-Adresse oder Konto-UUID ein.",
   "study_access_email_or_uuid": "E-Mail-Adresse oder Konto-UUID",
-  "study_access_email_not_found": "Zu dieser E-Mail-Adresse gibt es kein Konto."
+  "study_access_email_not_found": "Zu dieser E-Mail-Adresse gibt es kein Konto.",
+  "delegated_invite_status": "Einlösestatus"
 }

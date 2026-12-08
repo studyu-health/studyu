@@ -212,25 +212,27 @@ class const InviteCodeFormView({
             ),
           ),
         ),
-        const Divider(height: 48.0),
-        FormTableLayout(
-          rows: [
-            FormTableRow(
-              label: tr.form_field_is_preconfigured_schedule,
-              labelStyle: const TextStyle(fontWeight: FontWeight.bold),
-              input: ReactiveSwitch(
-                formControl: formViewModel.isPreconfiguredScheduleControl,
+        if (formViewModel.study.membership == null) ...[
+          const Divider(height: 48.0),
+          FormTableLayout(
+            rows: [
+              FormTableRow(
+                label: tr.form_field_is_preconfigured_schedule,
+                labelStyle: const TextStyle(fontWeight: FontWeight.bold),
+                input: ReactiveSwitch(
+                  formControl: formViewModel.isPreconfiguredScheduleControl,
+                ),
               ),
-            ),
+            ],
+          ),
+          const SizedBox(height: 4.0),
+          TextParagraph(
+            text: tr.form_field_is_preconfigured_schedule_description,
+          ),
+          if (formViewModel.isPreconfiguredSchedule) ...[
+            const SizedBox(height: 24.0),
+            FormTableLayout(rows: _conditionalInterventionRows(context)),
           ],
-        ),
-        const SizedBox(height: 4.0),
-        TextParagraph(
-          text: tr.form_field_is_preconfigured_schedule_description,
-        ),
-        if (formViewModel.isPreconfiguredSchedule) ...[
-          const SizedBox(height: 24.0),
-          FormTableLayout(rows: _conditionalInterventionRows(context)),
         ],
       ],
     );

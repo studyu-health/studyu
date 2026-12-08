@@ -103,7 +103,10 @@ class InviteCodeRepository({
     bool ascending = true,
   }) async {
     final fetchToken = ++_pageFetchToken;
-    final invites = await apiClient.fetchStudyInvitesPage(
+    final fetchPage = study.membership == null
+        ? apiClient.fetchStudyInvitesPage
+        : apiClient.fetchDelegatedStudyInvitesPage;
+    final invites = await fetchPage(
       studyId,
       offset: offset,
       limit: limit,
@@ -133,7 +136,9 @@ class InviteCodeRepository({
 
   @override
   Future<int> count({String? query}) {
-    return apiClient.countStudyInvites(studyId, query: query);
+    return study.membership == null
+        ? apiClient.countStudyInvites(studyId, query: query)
+        : apiClient.countDelegatedStudyInvites(studyId, query: query);
   }
 
   @override
@@ -168,11 +173,13 @@ class InviteCodeRepository({
       ),
     ];
 
-    if (study.isOwner(authRepository.currentUser)) {
+    if (study.canManageInvites(authRepository.currentUser)) {
       actions.add(
         ModelAction(
           type: ModelActionType.delete,
-          label: tr.action_delete_code,
+          label: model is DelegatedStudyInvite
+              ? tr.delegated_invite_revoke
+              : tr.action_delete_code,
           confirmation: ModelActionConfirmation(
             title: tr.dialog_delete_invite_code_title,
             message: tr.dialog_delete_invite_code_message(model.code),
@@ -309,6 +316,9 @@ class InviteCodeRepositoryDelegate({
 
   @override
   Future<StudyInvite> save(StudyInvite model) {
+    if (studyRepository.get(study.id)?.model.membership != null) {
+      return apiClient.createDelegatedStudyInvite(model);
+    }
     final prevInvites = [...?study.invites];
     final saveOperation = OptimisticUpdate(
       applyOptimistic: () {},

@@ -60,6 +60,22 @@ SELECT results_eq(
   $$VALUES ('delegation-unused'::text, false), ('delegation-used'::text, true)$$,
   'Invite-only access returns codes and redemption flags'
 );
+SELECT is(
+  public.count_delegated_study_invites('d1000000-0000-4000-8000-000000000001', ' -USED '),
+  1, 'Invite search counts matching codes'
+);
+SELECT results_eq(
+  $$SELECT * FROM public.list_delegated_study_invites(
+    'd1000000-0000-4000-8000-000000000001', 0, 1, ' DELEGATION- ', true, false)$$,
+  $$VALUES ('delegation-used'::text, true)$$,
+  'Invite search sorts by redemption status before paging'
+);
+SELECT results_eq(
+  $$SELECT * FROM public.list_delegated_study_invites(
+    'd1000000-0000-4000-8000-000000000001', 1, 1, 'delegation-', true, false)$$,
+  $$VALUES ('delegation-unused'::text, false)$$,
+  'The next invite page contains the remaining code'
+);
 SELECT lives_ok(
   $$SELECT public.create_delegated_study_invite('d1000000-0000-4000-8000-000000000001')$$,
   'Invite manager can generate a code'
@@ -89,7 +105,30 @@ SELECT is(
   false, 'Revocation rejects a code from another study'
 );
 
+SELECT is(
+  public.create_delegated_study_invite('d1000000-0000-4000-8000-000000000001', ' New-Code '),
+  'new-code', 'An invite manager can enter a custom code'
+);
+SELECT throws_ok(
+  $$SELECT public.create_delegated_study_invite(
+    'd1000000-0000-4000-8000-000000000001', 'new-code')$$,
+  '23505', NULL, 'An invite manager cannot overwrite an existing code'
+);
+SELECT throws_ok(
+  $$SELECT public.create_delegated_study_invite(
+    'd1000000-0000-4000-8000-000000000001', 'short')$$,
+  '22023', 'Invite codes must have 8 to 24 characters', 'Custom codes must meet the length limits'
+);
+SELECT is(
+  public.revoke_delegated_study_invite('d1000000-0000-4000-8000-000000000001', 'new-code'),
+  true, 'An invite manager can revoke the custom code'
+);
+
 SELECT tests.authenticate_as('delegation_monitor');
+SELECT throws_ok(
+  $$SELECT public.count_delegated_study_invites('d1000000-0000-4000-8000-000000000001')$$,
+  '42501', 'Invite management access is required', 'Monitor cannot count codes'
+);
 SELECT ok(
   participant_label ~ '^[0-9a-f]{16}$'
     AND participant_label <> 'd2000000-0000-4000-8000-000000000001'

@@ -3016,12 +3016,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get account_uuid_copied => 'Account UUID copied.';
 
   @override
-  String get delegated_invite_create => 'Create invite code';
-
-  @override
-  String get delegated_invite_share => 'Copy invite link';
-
-  @override
   String get delegated_invite_revoke => 'Revoke code';
 
   @override
@@ -3046,4 +3040,7 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get study_access_email_not_found =>
       'No account uses this email address.';
+
+  @override
+  String get delegated_invite_status => 'Redemption status';
 }

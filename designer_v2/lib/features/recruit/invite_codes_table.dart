@@ -27,6 +27,7 @@ class const _InviteCodeTableWidthConfig({
 
 class const StudyInvitesTable({
   required final List<StudyInvite> invites,
+  final bool showPreselection = true,
   required final OnSelectHandler<StudyInvite> onSelect,
   required final ActionsProviderFor<StudyInvite> getInlineActions,
   required final ActionsProviderFor<StudyInvite> getActions,
@@ -92,16 +93,11 @@ class const StudyInvitesTable({
     final columns = [
       InviteCodesTableColumn.code,
       InviteCodesTableColumn.enrolled,
-      InviteCodesTableColumn.interventionA,
-      InviteCodesTableColumn.interventionB,
+      if (showPreselection && width >= _narrowBreakpoint)
+        InviteCodesTableColumn.interventionA,
+      if (showPreselection && width >= _compactBreakpoint)
+        InviteCodesTableColumn.interventionB,
     ];
-
-    if (width < _compactBreakpoint) {
-      columns.remove(InviteCodesTableColumn.interventionB);
-    }
-    if (width < _narrowBreakpoint) {
-      columns.remove(InviteCodesTableColumn.interventionA);
-    }
     return columns;
   }
 
@@ -120,7 +116,9 @@ class const StudyInvitesTable({
         );
       case InviteCodesTableColumn.enrolled:
         return StandardTableColumn(
-          label: tr.studies_list_header_participants_enrolled,
+          label: showPreselection
+              ? tr.studies_list_header_participants_enrolled
+              : tr.delegated_invite_status,
           columnWidth: FixedColumnWidth(widthConfig.enrolledWidth),
           sortable: true,
         );
@@ -338,6 +336,13 @@ class const StudyInvitesTable({
             ),
           );
         case InviteCodesTableColumn.enrolled:
+          if (item case DelegatedStudyInvite(:final redeemed)) {
+            return Text(
+              redeemed
+                  ? tr.delegated_invite_redeemed
+                  : tr.delegated_invite_unused,
+            );
+          }
           return EnrolledBadge(enrolledCount: participantCount);
         case InviteCodesTableColumn.interventionA:
           return buildInterventionCell(interventionA);

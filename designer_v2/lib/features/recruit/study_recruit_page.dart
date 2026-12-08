@@ -14,7 +14,6 @@ import 'package:studyu_designer_v2/common_views/secondary_button.dart';
 import 'package:studyu_designer_v2/common_views/sidesheet/sidesheet_form.dart';
 import 'package:studyu_designer_v2/common_views/text_paragraph.dart';
 import 'package:studyu_designer_v2/features/forms/form_view_model.dart';
-import 'package:studyu_designer_v2/features/recruit/delegated_recruit_view.dart';
 import 'package:studyu_designer_v2/features/recruit/invite_code_form_controller.dart';
 import 'package:studyu_designer_v2/features/recruit/invite_code_form_provider.dart';
 import 'package:studyu_designer_v2/features/recruit/invite_code_form_view.dart';
@@ -75,13 +74,7 @@ class const StudyRecruitScreen(super.studyId, {super.key})
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final access = ref.watch(studyControllerProvider(studyId));
-    final study = access.studyValue;
-    if (study != null && !study.isOwner(access.currentUser)) {
-      return access.isRecruitTabEnabled
-          ? DelegatedRecruitView(key: ValueKey(study.id), study: study)
-          : const SizedBox.shrink();
-    }
-    if (study == null) return const SizedBox.shrink();
+    if (!access.isRecruitTabEnabled) return const SizedBox.shrink();
 
     final state = ref.watch(studyRecruitControllerProvider(studyId));
     final controller = ref.watch(
@@ -153,6 +146,7 @@ class const StudyRecruitScreen(super.studyId, {super.key})
           children: [
             StudyInvitesTable(
               invites: studyInvites,
+              showPreselection: state.studyValue?.membership == null,
               onSelect: _onSelectInvite(context, ref),
               getActions: controller.availableActions,
               getInlineActions: controller.availableInlineActions,
@@ -179,6 +173,9 @@ class const StudyRecruitScreen(super.studyId, {super.key})
 
   @override
   Widget? banner(BuildContext context, WidgetRef ref) {
+    if (!ref.watch(studyControllerProvider(studyId)).isRecruitTabEnabled) {
+      return null;
+    }
     final state = ref.watch(studyRecruitControllerProvider(studyId));
     final isStudyClosed = state.studyWithMetadata?.model.isClosed;
 

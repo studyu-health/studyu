@@ -58,6 +58,19 @@ abstract class StudyUApi() {
 
   Future<int> countStudyInvites(StudyID studyId, {String? query});
 
+  Future<List<StudyInvite>> fetchDelegatedStudyInvitesPage(
+    StudyID studyId, {
+    required int offset,
+    required int limit,
+    required String? query,
+    required InviteCodesSortColumn sortBy,
+    required bool ascending,
+  });
+
+  Future<int> countDelegatedStudyInvites(StudyID studyId, {String? query});
+
+  Future<StudyInvite> createDelegatedStudyInvite(StudyInvite invite);
+
   Future<Study> fetchStudyFromInvite(String code);
 
   Future<void> deleteStudyInvite(StudyInvite invite);
@@ -461,6 +474,58 @@ class StudyUApiClient({
         query: query,
       ),
     );
+  }
+
+  @override
+  Future<List<StudyInvite>> fetchDelegatedStudyInvitesPage(
+    StudyID studyId, {
+    required int offset,
+    required int limit,
+    required String? query,
+    required InviteCodesSortColumn sortBy,
+    required bool ascending,
+  }) async {
+    final rows = await _awaitGuarded(
+      supabaseClient.rpc<List<dynamic>>(
+        'list_delegated_study_invites',
+        params: {
+          'study_uuid': studyId,
+          'page_offset': offset,
+          'page_size': limit,
+          'search_query': ?query,
+          'sort_by_redeemed': sortBy == InviteCodesSortColumn.enrolled,
+          'ascending': ascending,
+        },
+      ),
+    );
+    return [
+      for (final row in rows.cast<Map<String, dynamic>>())
+        DelegatedStudyInvite(
+          row['code'] as String,
+          studyId,
+          redeemed: row['redeemed'] as bool,
+        ),
+    ];
+  }
+
+  @override
+  Future<int> countDelegatedStudyInvites(StudyID studyId, {String? query}) =>
+      _awaitGuarded(
+        supabaseClient.rpc<int>(
+          'count_delegated_study_invites',
+          params: {'study_uuid': studyId, 'search_query': ?query},
+        ),
+      );
+
+  @override
+  Future<StudyInvite> createDelegatedStudyInvite(StudyInvite invite) async {
+    final code = await _awaitGuarded(
+      supabaseClient.rpc<String>(
+        'create_delegated_study_invite',
+        params: {'study_uuid': invite.studyId, 'requested_code': invite.code},
+      ),
+    );
+    return DelegatedStudyInvite(code, invite.studyId, redeemed: false);
   }
 
   @override

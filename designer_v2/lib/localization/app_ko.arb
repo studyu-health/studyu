@@ -863,8 +863,6 @@
   "account_uuid": "계정 UUID",
   "account_uuid_copy": "계정 UUID 복사",
   "account_uuid_copied": "계정 UUID를 복사했습니다.",
-  "delegated_invite_create": "초대 코드 만들기",
-  "delegated_invite_share": "초대 링크 복사",
   "delegated_invite_revoke": "코드 취소",
   "delegated_invite_redeemed": "사용됨",
   "delegated_invite_unused": "미사용",
@@ -872,5 +870,6 @@
   "delegated_progress_completed": "완료한 과제",
   "study_access_invalid_account": "이메일 주소 또는 계정 UUID를 입력하세요.",
   "study_access_email_or_uuid": "이메일 주소 또는 계정 UUID",
-  "study_access_email_not_found": "이 이메일 주소를 사용하는 계정이 없습니다."
+  "study_access_email_not_found": "이 이메일 주소를 사용하는 계정이 없습니다.",
+  "delegated_invite_status": "사용 상태"
 }

@@ -5189,18 +5189,6 @@ abstract class AppLocalizations {
   /// **'Account UUID copied.'**
   String get account_uuid_copied;
 
-  /// No description provided for @delegated_invite_create.
-  ///
-  /// In en, this message translates to:
-  /// **'Create invite code'**
-  String get delegated_invite_create;
-
-  /// No description provided for @delegated_invite_share.
-  ///
-  /// In en, this message translates to:
-  /// **'Copy invite link'**
-  String get delegated_invite_share;
-
   /// No description provided for @delegated_invite_revoke.
   ///
   /// In en, this message translates to:
@@ -5248,6 +5236,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No account uses this email address.'**
   String get study_access_email_not_found;
+
+  /// No description provided for @delegated_invite_status.
+  ///
+  /// In en, this message translates to:
+  /// **'Redemption status'**
+  String get delegated_invite_status;
 }
 
 class _AppLocalizationsDelegate

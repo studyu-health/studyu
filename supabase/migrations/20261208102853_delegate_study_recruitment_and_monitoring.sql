@@ -77,7 +77,9 @@ AS $$
 $$;
 
 CREATE FUNCTION public.list_delegated_study_invites(
-  study_uuid uuid, page_offset integer DEFAULT 0, page_size integer DEFAULT 50
+  study_uuid uuid, page_offset integer DEFAULT 0, page_size integer DEFAULT 50,
+  search_query text DEFAULT NULL, sort_by_redeemed boolean DEFAULT false,
+  ascending boolean DEFAULT true
 )
 RETURNS TABLE (code text, redeemed boolean)
 LANGUAGE plpgsql STABLE SECURITY DEFINER
@@ -89,18 +91,48 @@ BEGIN
   END IF;
 
   RETURN QUERY
-  SELECT si.code, EXISTS (
-    SELECT 1 FROM public.study_subject ss
-    WHERE ss.study_id = si.study_id AND ss.invite_code = si.code
-  )
-  FROM public.study_invite si
-  WHERE si.study_id = study_uuid AND si.revoked_at IS NULL
-  ORDER BY si.code
+  SELECT invites.code, invites.redeemed
+  FROM (
+    SELECT si.code, EXISTS (
+      SELECT 1 FROM public.study_subject ss
+      WHERE ss.study_id = si.study_id AND ss.invite_code = si.code
+    ) AS redeemed
+    FROM public.study_invite si
+    WHERE si.study_id = study_uuid AND si.revoked_at IS NULL
+      AND strpos(si.code, coalesce(lower(btrim(search_query)), '')) > 0
+  ) AS invites
+  ORDER BY
+    CASE WHEN sort_by_redeemed AND ascending THEN invites.redeemed END ASC,
+    CASE WHEN sort_by_redeemed AND NOT ascending THEN invites.redeemed END DESC,
+    CASE WHEN NOT sort_by_redeemed AND NOT ascending THEN invites.code END DESC,
+    invites.code ASC
   LIMIT least(greatest(page_size, 1), 100) OFFSET greatest(page_offset, 0);
 END;
 $$;
 
-CREATE FUNCTION public.create_delegated_study_invite(study_uuid uuid)
+CREATE FUNCTION public.count_delegated_study_invites(
+  study_uuid uuid, search_query text DEFAULT NULL
+)
+RETURNS integer
+LANGUAGE plpgsql STABLE SECURITY DEFINER
+SET search_path = ''
+AS $$
+BEGIN
+  IF NOT private.can_delegate_study_operation(study_uuid, 'invites') THEN
+    RAISE EXCEPTION 'Invite management access is required' USING ERRCODE = '42501';
+  END IF;
+
+  RETURN (
+    SELECT count(*)::integer FROM public.study_invite si
+    WHERE si.study_id = study_uuid AND si.revoked_at IS NULL
+      AND strpos(si.code, coalesce(lower(btrim(search_query)), '')) > 0
+  );
+END;
+$$;
+
+CREATE FUNCTION public.create_delegated_study_invite(
+  study_uuid uuid, requested_code text DEFAULT NULL
+)
 RETURNS text
 LANGUAGE plpgsql SECURITY DEFINER
 SET search_path = ''
@@ -125,8 +157,13 @@ BEGIN
     RAISE EXCEPTION 'This study does not accept new invite codes' USING ERRCODE = '42501';
   END IF;
 
+  new_code := lower(btrim(requested_code));
+  IF requested_code IS NOT NULL AND char_length(new_code) NOT BETWEEN 8 AND 24 THEN
+    RAISE EXCEPTION 'Invite codes must have 8 to 24 characters' USING ERRCODE = '22023';
+  END IF;
+
   INSERT INTO public.study_invite (code, study_id)
-  VALUES (replace(gen_random_uuid()::text, '-', ''), study_uuid)
+  VALUES (coalesce(new_code, replace(gen_random_uuid()::text, '-', '')), study_uuid)
   RETURNING code INTO new_code;
   RETURN new_code;
 END;
@@ -198,14 +235,16 @@ END;
 $$;
 
 REVOKE ALL ON FUNCTION private.can_delegate_study_operation(uuid, text),
-  public.list_delegated_study_invites(uuid, integer, integer),
-  public.create_delegated_study_invite(uuid),
+  public.list_delegated_study_invites(uuid, integer, integer, text, boolean, boolean),
+  public.count_delegated_study_invites(uuid, text),
+  public.create_delegated_study_invite(uuid, text),
   public.revoke_delegated_study_invite(uuid, text),
   public.list_delegated_study_progress(uuid, integer, integer)
   FROM PUBLIC, anon, authenticated;
 
-GRANT EXECUTE ON FUNCTION public.list_delegated_study_invites(uuid, integer, integer),
-  public.create_delegated_study_invite(uuid),
+GRANT EXECUTE ON FUNCTION public.list_delegated_study_invites(uuid, integer, integer, text, boolean, boolean),
+  public.count_delegated_study_invites(uuid, text),
+  public.create_delegated_study_invite(uuid, text),
   public.revoke_delegated_study_invite(uuid, text),
   public.list_delegated_study_progress(uuid, integer, integer)
   TO authenticated;
