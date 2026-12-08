@@ -2,10 +2,10 @@ BEGIN;
 CREATE EXTENSION IF NOT EXISTS dblink WITH SCHEMA extensions;
 SELECT plan(4);
 
--- Use TCP and the default password of the local Supabase CLI database.
+-- Use the test database network address so PostgreSQL checks the password.
 SELECT extensions.dblink_connect(connection_name, format(
-  'host=127.0.0.1 port=%s dbname=%L user=%L password=postgres',
-  current_setting('port'), current_database(), current_user
+  'hostaddr=%L port=%s dbname=%L user=%L password=postgres',
+  host(inet_server_addr()), inet_server_port(), current_database(), current_user
 )) FROM (VALUES ('invite_first'), ('invite_second')) AS connections(connection_name);
 
 -- Keep fixtures visible to both sessions and use unique values for each run.
