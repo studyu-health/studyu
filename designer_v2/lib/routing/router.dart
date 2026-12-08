@@ -4,7 +4,9 @@ import 'package:go_router/go_router.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:studyu_designer_v2/common_views/pages/error_page.dart';
 import 'package:studyu_designer_v2/constants.dart';
+import 'package:studyu_designer_v2/domain/study.dart';
 import 'package:studyu_designer_v2/features/app_controller.dart';
+import 'package:studyu_designer_v2/repositories/api_client.dart';
 import 'package:studyu_designer_v2/repositories/auth_repository.dart';
 import 'package:studyu_designer_v2/routing/router_config.dart';
 import 'package:studyu_designer_v2/utils/combined_stream_notifier.dart';
@@ -116,6 +118,40 @@ GoRouter router(Ref ref) {
     return null;
   }
 
+  Future<String?> studyGuard(GoRouterState state) async {
+    final studyId = state.pathParameters[RouteParams.studyId];
+    final segments = state.uri.pathSegments;
+    if (studyId == null || segments.length < 3) {
+      return null;
+    }
+    if (studyId == Config.newStudyId) {
+      return segments[2] == 'edit'
+          ? null
+          : router.namedLocation(studiesRouteName);
+    }
+    final user = authRepository.currentUser;
+    final api = ref.read(apiClientProvider);
+    try {
+      final study = await api.fetchStudy(
+        studyId,
+        withParticipantActivity: false,
+      );
+      final allowed = switch (segments[2]) {
+        'edit' => study.canViewDesign(user),
+        'test' => study.canPreview(user),
+        'recruit' => study.canManageInvites(user),
+        'monitor' => study.canMonitor(user),
+        'analyze' => study.canAnalyze(user),
+        'access' || 'settings' => study.isOwner(user),
+        _ => false,
+      };
+      if (allowed) return null;
+    } on StudyNotFoundException {
+      return router.namedLocation(studiesRouteName);
+    }
+    return router.namedLocation(studiesRouteName);
+  }
+
   router = GoRouter(
     refreshListenable: CombinedStreamNotifier([
       // Any stream registered here will trigger the router's redirect logic
@@ -124,7 +160,13 @@ GoRouter router(Ref ref) {
     ]),
     routes: RouterConf.routes,
     errorBuilder: (context, state) => ErrorPage(error: state.error),
-    redirect: authGuard,
+    redirect: (context, state) {
+      final authRedirect = authGuard(context, state);
+      if (authRedirect != null || !authRepository.isLoggedIn) {
+        return authRedirect;
+      }
+      return studyGuard(state);
+    },
     debugLogDiagnostics: kDebugMode,
   );
   RouterConf.router = router;

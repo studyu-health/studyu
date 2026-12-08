@@ -37,6 +37,17 @@ enum ResultSharing() {
   static ResultSharing fromJson(String json) => values.byName(json);
 }
 
+enum StudyMembershipRole() {
+  viewer,
+  editor,
+}
+
+class const StudyMembership({
+  required final StudyMembershipRole role,
+  required final bool manageInvites,
+  required final bool monitorProgress,
+});
+
 @JsonSerializable()
 class Study extends SupabaseObjectFunctions<Study>
     implements Comparable<Study> {
@@ -83,6 +94,9 @@ class Study extends SupabaseObjectFunctions<Study>
 
   @JsonKey(includeToJson: false, includeFromJson: false)
   StudyFitbitCredentials? fitbitCredentials;
+
+  @JsonKey(includeToJson: false, includeFromJson: false)
+  StudyMembership? membership;
 
   @JsonKey(includeToJson: false, includeFromJson: false)
   int participantCount = 0;
@@ -151,6 +165,14 @@ class Study extends SupabaseObjectFunctions<Study>
 
   factory fromJson(Map<String, dynamic> json) {
     final study = _$StudyFromJson(json);
+    final role = json['membership_role'] as String?;
+    if (role != null) {
+      study.membership = StudyMembership(
+        role: StudyMembershipRole.values.byName(role),
+        manageInvites: json['manage_invites'] == true,
+        monitorProgress: json['monitor_progress'] == true,
+      );
+    }
 
     //fitbitCredentials
     final fitbitCredentials =
@@ -351,6 +373,10 @@ class Study extends SupabaseObjectFunctions<Study>
 
   bool canEdit(User? user) => isOwner(user);
 
+  bool canEditDraft(User? user) =>
+      isDraft &&
+      (isOwner(user) || membership?.role == StudyMembershipRole.editor);
+
   bool get hasEligibilityCheck =>
       eligibilityCriteria.isNotEmpty && questionnaire.questions.isNotEmpty;
 
@@ -439,7 +465,7 @@ class Study extends SupabaseObjectFunctions<Study>
   bool get isClosed => status == StudyStatus.closed;
 
   bool isReadonly(User user) {
-    return status != StudyStatus.draft || !canEdit(user);
+    return !canEditDraft(user);
   }
 
   @override

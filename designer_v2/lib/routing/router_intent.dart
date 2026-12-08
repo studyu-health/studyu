@@ -105,6 +105,11 @@ class RoutingIntents() {
     route: RouterConf.route(studyAnalyzeRouteName),
     params: {RouteParams.studyId: studyId},
   );
+  static final studyAccess = (StudyID studyId) => RoutingIntent(
+    route: RouterConf.route(studyAccessRouteName),
+    params: {RouteParams.studyId: studyId},
+    dispatch: RoutingIntentDispatch.push,
+  );
   static final studySettings = (StudyID studyId) => RoutingIntent(
     route: RouterConf.route(studySettingsRouteName),
     params: {RouteParams.studyId: studyId},

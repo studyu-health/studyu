@@ -36,6 +36,7 @@ import 'package:studyu_designer_v2/features/design/study_form_providers.dart';
 import 'package:studyu_designer_v2/features/design/study_form_scaffold.dart';
 import 'package:studyu_designer_v2/features/monitor/study_monitor_page.dart';
 import 'package:studyu_designer_v2/features/recruit/study_recruit_page.dart';
+import 'package:studyu_designer_v2/features/study/settings/study_access_dialog.dart';
 import 'package:studyu_designer_v2/features/study/settings/study_settings_dialog.dart';
 import 'package:studyu_designer_v2/features/study/study_navbar.dart';
 import 'package:studyu_designer_v2/features/study/study_scaffold.dart';
@@ -361,6 +362,15 @@ class RouterConf() {
           ),
         );
       },
+    ),
+    GoRoute(
+      path: "/studies/:${RouteParams.studyId}/access",
+      name: studyAccessRouteName,
+      pageBuilder: (context, state) => buildModalTransitionPage(
+        context,
+        state,
+        StudyAccessDialog(studyId: state.pathParameters[RouteParams.studyId]!),
+      ),
     ),
     GoRoute(
       path: "/studies/:${RouteParams.studyId}/settings",

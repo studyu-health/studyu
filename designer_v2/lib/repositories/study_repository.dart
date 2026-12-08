@@ -223,7 +223,16 @@ class StudyRepository({
         },
         isAvailable: model.canCopy(currentUser),
       ),
-      // Future collaboration must use UUID-based study membership.
+      ModelAction(
+        type: StudyActionType.manageAccess,
+        label: StudyActionType.manageAccess.string,
+        onExecute: () {
+          ref
+              .read(routerProvider)
+              .dispatch(RoutingIntents.studyAccess(model.id));
+        },
+        isAvailable: model.isOwner(currentUser),
+      ),
       ModelAction(
         type: StudyActionType.export,
         label: StudyActionType.export.string,

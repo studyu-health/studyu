@@ -150,6 +150,9 @@ class StudyUApiClient({
     'active_subject_count',
     'contact',
     'created_at',
+    'membership_role',
+    'manage_invites',
+    'monitor_progress',
   ];
 
   static final studyWithParticipantActivityColumns = [
@@ -208,6 +211,12 @@ class StudyUApiClient({
         : forDashboardDisplay
         ? studyDisplayColumns
         : studyColumns;
+    if (forDashboardDisplay && !withParticipantActivity) {
+      final rows = await supabaseClient
+          .from('designer_study_cards')
+          .select(columns.join(','));
+      return deserializeList<Study>(rows);
+    }
     final request = getAll<Study>(selectedColumns: columns);
     return await _awaitGuarded(request);
   }
@@ -234,7 +243,7 @@ class StudyUApiClient({
 
     try {
       var q = supabaseClient
-          .from(Study.tableName)
+          .from('designer_study_cards')
           .select(studyDisplayColumns.join(','));
 
       q = _applyPresetFilter(q, preset, currentUser);
@@ -292,7 +301,7 @@ class StudyUApiClient({
     await _testDelay();
     try {
       final data = await supabaseClient
-          .from(Study.tableName)
+          .from('designer_study_cards')
           .select(studyDisplayColumns.join(','))
           .inFilter('id', pinnedIds.toList());
       return deserializeList<Study>(data);
@@ -318,8 +327,7 @@ class StudyUApiClient({
       case StudiesFilter.owned:
         return q.eq('user_id', currentUser.id);
       case StudiesFilter.shared:
-        // Disabled until UUID-based study membership is implemented.
-        return q.isFilter('id', null);
+        return q.not('membership_role', 'is', null);
       case StudiesFilter.public:
         return q.or('registry_published.eq.true,result_sharing.eq.public');
       case StudiesFilter.all:
@@ -356,6 +364,12 @@ class StudyUApiClient({
     bool withInvites = false,
   }) async {
     await _testDelay();
+    final sharedDesign = await supabaseClient.rpc<Map<String, dynamic>?>(
+      'get_shared_study_design',
+      params: {'study_uuid': studyId},
+    );
+    if (sharedDesign != null) return Study.fromJson(sharedDesign);
+
     final columns = [
       ...(withParticipantActivity
           ? studyWithParticipantActivityColumns
@@ -381,6 +395,13 @@ class StudyUApiClient({
   @override
   Future<Study> saveStudy(Study study) async {
     await _testDelay();
+    if (study.userId != supabaseClient.auth.currentUser?.id) {
+      final design = await supabaseClient.rpc<Map<String, dynamic>>(
+        'save_shared_study_design',
+        params: {'study_uuid': study.id, 'design': study.toJson()},
+      );
+      return Study.fromJson(design);
+    }
     // Chain a fetch request to make sure we return a complete and updated study
     final request = study.save().then((study) => fetchStudy(study.id));
     return await _awaitGuarded<Study>(request);
