@@ -58,6 +58,10 @@ class _ConsentScreenState() extends State<ConsentScreen> {
     final appState = context.read<AppState>();
     appState.activeSubject = null;
     appState.onboardingPhase = null;
+    if (appState.isIsolatedPreview) {
+      context.goNamed(RouteNames.studyOverview);
+      return;
+    }
     context.go('/${RouteNames.welcome}');
     await PendingDeepLinkService.clear(appState);
   }

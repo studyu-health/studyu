@@ -132,7 +132,8 @@ class _TermsScreenState() extends State<TermsScreen> {
       nextButtonKey: const ValueKey('terms_continue'),
       onNext: userCanContinue()
           ? () async {
-              if (!_participantReady) {
+              if (!_participantReady &&
+                  !context.read<AppState>().isIsolatedPreview) {
                 final success = await ensureParticipantSignedIn();
                 if (!success || !mounted) return;
                 _participantReady = true;

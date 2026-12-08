@@ -23,6 +23,12 @@ class const StudyStartService._() {
     StudySubject subject,
   ) async {
     final state = context.read<AppState>();
+    if (state.isIsolatedPreview) {
+      subject.startedAt = DateTime.now().toUtc();
+      state.activeSubject = subject;
+      context.goNamed(RouteNames.dashboard);
+      return true;
+    }
     final expectedPhase = subject.study.hasConsentCheck
         ? StudyOnboardingPhase.consent
         : StudyOnboardingPhase.journey;

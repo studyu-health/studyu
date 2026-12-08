@@ -103,11 +103,7 @@ abstract class PlatformController(final String baseSrc, final String studyId) {
   void dispose() {}
 }
 
-class WebController(
-  super.baseSrc,
-  super.studyId,
-  final String serializedSession,
-) extends PlatformController {
+class WebController(super.baseSrc, super.studyId) extends PlatformController {
   late web.HTMLIFrameElement iFrameElement;
   web.CrossOriginWindow? _previewWindow;
   bool _isListening = false;
@@ -161,11 +157,17 @@ class WebController(
   String _buildPreviewUrl({String? route, String? extra, String? cmd}) {
     if (baseSrc == '') return '';
 
-    var url = baseSrc;
-    if (route != null) url = "$url&route=$route";
-    if (extra != null) url = "$url&extra=$extra";
-    if (cmd != null) url = "$url&cmd=$cmd";
-    return url;
+    final uri = Uri.parse(baseSrc);
+    return uri
+        .replace(
+          queryParameters: {
+            ...uri.queryParameters,
+            'route': ?route,
+            'extra': ?extra,
+            'cmd': ?cmd,
+          },
+        )
+        .toString();
   }
 
   @override
@@ -201,7 +203,7 @@ class WebController(
     }
 
     generateUrl(route: route, extra: extra, cmd: cmd, data: latestData);
-    if (iFrameElement.src != previewSrc) {
+    if (cmd == 'reset' || iFrameElement.src != previewSrc) {
       iFrameElement.src = previewSrc;
     }
   }
@@ -309,15 +311,6 @@ class WebController(
       }
 
       final data = event.data.dartify();
-      if (isPreviewSessionRequest(data)) {
-        final message = createPreviewSessionMessage(serializedSession).toJS;
-        if (isFrameMessage) {
-          frameWindow.postMessage(message, appOrigin.toJS);
-        } else {
-          previewWindow!.postMessage(message, appOrigin.toJS);
-        }
-        return;
-      }
       if (isPreviewStudyRequest(data)) {
         final study = routeInformation.data;
         if (study != null) {

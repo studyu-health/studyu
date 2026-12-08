@@ -31,6 +31,10 @@ class _FitbitQuestionWidgetState() extends State<FitbitQuestionWidget> {
   }
 
   Future<void> _syncFitbitData() async {
+    if (context.read<AppState>().isIsolatedPreview) {
+      widget.onDone(widget.question.constructAnswer(const []));
+      return;
+    }
     try {
       setState(() {
         _isLoading = true;

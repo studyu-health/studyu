@@ -16,20 +16,6 @@ part 'study_test_controller.g.dart';
 class StudyTestController() extends _$StudyTestController {
   @override
   StudyTestControllerState build(StudyID studyId) {
-    final studyRepo = ref.watch(studyRepositoryProvider);
-    ref.onDispose(() {
-      // Reload the study after disposing the test controller so that any
-      // data changes resulting from testing are reflected in the study for
-      // other parts of the app (e.g. test data that was generated)
-      //
-      // Ideally, we would stream changes from the backend/database directly,
-      // but this is a sufficient workaround for now.
-      Future.delayed(
-        const Duration(milliseconds: 100),
-        () => studyRepo.fetch(studyId),
-      );
-      print('StudyTestController.dispose');
-    });
     return StudyTestControllerState(
       studyId: studyId,
       studyRepository: ref.watch(studyRepositoryProvider),
@@ -38,9 +24,6 @@ class StudyTestController() extends _$StudyTestController {
           .studyWithMetadata,
       router: ref.watch(routerProvider),
       currentUser: ref.watch(authRepositoryProvider).currentUser,
-      hasSession:
-          ref.watch(authRepositoryProvider).serializedSession?.isNotEmpty ??
-          false,
       languageCode: ref.watch(localeProvider).languageCode,
     );
   }
@@ -58,11 +41,7 @@ PlatformController studyTestPlatformController(Ref ref, StudyID studyId) {
     );
   } else {
     // Desktop and Web
-    platformController = WebController(
-      state.appUrl,
-      studyId,
-      ref.watch(authRepositoryProvider).serializedSession ?? '',
-    );
+    platformController = WebController(state.appUrl, studyId);
   }
   ref.onDispose(platformController.dispose);
   return platformController;

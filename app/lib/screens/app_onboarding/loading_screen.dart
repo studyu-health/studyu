@@ -167,6 +167,10 @@ class _LoadingScreenState() extends State<LoadingScreen> {
   }
 
   Future<void> _runStartupFlow() async {
+    if (widget.queryParameters?.containsKey('studyid') ?? false) {
+      await initStudy();
+      return;
+    }
     if (await _restoreParticipantSession()) return;
 
     if (kIsWeb && widget.hasDeepLink) {
@@ -547,163 +551,57 @@ class _LoadingScreenState() extends State<LoadingScreen> {
     AppLocalizations l10n,
     AppLanguage appLanguage,
   ) async {
-    if (state.isPreview) previewSubjectIdKey();
-    if (widget.queryParameters == null || widget.queryParameters!.isEmpty) {
-      return false;
-    }
+    final parameters = widget.queryParameters;
+    final studyId = parameters?['studyid'];
+    if (parameters == null || studyId == null) return false;
 
-    StudyULogger.info('Preview: Found preview configuration');
-    final preview = study_preview.Preview(widget.queryParameters);
-    state.isPreview = true;
+    state
+      ..clearAccountState()
+      ..isPreview = true
+      ..isIsolatedPreview = true;
+    final preview = study_preview.Preview(parameters);
     _iFrameHelper.postPreviewStatus(status: 'loading');
-    await preview.init();
-
     _iFrameHelper.listen(
       state,
+      studyId: studyId,
       onNavigate: (route) => _navigatePreviewRoute(state, route, l10n),
-      onStudy: (study) => preview.study = study,
     );
-    final sessionFuture = _iFrameHelper.requestPreviewSession();
-    final studyFuture = _iFrameHelper.requestPreviewStudy();
-    final session = await sessionFuture;
-    await studyFuture;
-    final isAuthorized =
-        session != null &&
-        await preview.handleAuthorization(session, appLanguage: appLanguage);
-    if (!isAuthorized) {
+    await _iFrameHelper.requestPreviewStudy();
+    if (!mounted) return true;
+    final study = state.selectedStudy;
+    if (study == null) {
       _iFrameHelper.postPreviewStatus(
         status: 'error',
         message: l10n.preview_overlay_reset_hint,
       );
       return true;
     }
-    state.selectedStudy = preview.study;
 
-    await preview.runCommands();
+    appLanguage.enterPreview(parameters['languageCode']);
 
-    if (preview.hasRoute()) {
-      // print('[PreviewApp]: Found preview route:: ${preview.selectedRoute}');
-
-      if (preview.selectedRoute == '/${RouteNames.studyOverview}') {
-        if (!mounted) return true;
-        _iFrameHelper.postPreviewStatus(status: 'loaded');
-        context.go('/${RouteNames.studyOverview}');
-        return true;
-      }
-
-      // ELIGIBILITY CHECK
-      if (preview.selectedRoute == '/${RouteNames.eligibilityCheck}') {
-        if (!mounted) return true;
-        _iFrameHelper.postPreviewStatus(status: 'loaded');
-        // if we remove the await, we can push multiple times. warning: do not run in while(true)
-        await context.push<EligibilityResult>(
-          '/${RouteNames.eligibilityCheck}',
-          extra: EligibilityScreenArguments(
-            study: preview.study,
-            onEligible: continueAfterEligibility,
-          ),
-        );
-        // either do the same navigator push again or --> send a message back to designer and let it reload the whole page <--
-        _iFrameHelper.postRouteFinished();
-        return true;
-      }
-
-      // INTERVENTION SELECTION
-      if (preview.selectedRoute == '/${RouteNames.interventionSelection}') {
-        if (!mounted) return true;
-        _iFrameHelper.postPreviewStatus(status: 'loaded');
-        await context.push('/${RouteNames.interventionSelection}');
-        _iFrameHelper.postRouteFinished();
-        return true;
-      }
-
-      state.activeSubject = await preview.getStudySubject(
-        state,
-        createSubject: true,
-      );
-
-      // CONSENT
-      if (preview.selectedRoute == '/${RouteNames.consent}') {
-        if (!mounted) return true;
-        _iFrameHelper.postPreviewStatus(status: 'loaded');
-        await context.push<bool>('/${RouteNames.consent}');
-        _iFrameHelper.postRouteFinished();
-        return true;
-      }
-
-      // JOURNEY
-      if (preview.selectedRoute == '/${RouteNames.journey}') {
-        if (!mounted) return true;
-        _iFrameHelper.postPreviewStatus(status: 'loaded');
-        await context.push('/${RouteNames.journey}');
-        _iFrameHelper.postRouteFinished();
-        return true;
-      }
-
-      // DASHBOARD
-      if (preview.selectedRoute == '/${RouteNames.dashboard}') {
-        if (!mounted) return true;
-        _iFrameHelper.postPreviewStatus(status: 'loaded');
-        context.go('/${RouteNames.dashboard}');
-        _iFrameHelper.postRouteFinished();
-        return true;
-      }
-
-      // INTERVENTION [i]
-      if (preview.selectedRoute == '/intervention') {
-        // todo not sure which includeBaseline statement is needed.
-        // Either one of here or in preview.createFakeSubject
-        // maybe remove
-        state.selectedStudy!.schedule.includeBaseline = false;
-        state.activeSubject!.study.schedule.includeBaseline = false;
-        if (!mounted) return true;
-        _iFrameHelper.postPreviewStatus(status: 'loaded');
-        context.go('/${RouteNames.dashboard}');
-        _iFrameHelper.postRouteFinished();
-        return true;
-      }
-
-      // OBSERVATION [i]
-      if (preview.selectedRoute == '/observation') {
-        final tasks = <Task>[
-          ...state.selectedStudy!.observations.where(
-            (observation) => observation.id == preview.extra,
-          ),
-        ];
-        if (!mounted) return true;
-        _iFrameHelper.postPreviewStatus(status: 'loaded');
-        await context.push<bool>(
-          '/${RouteNames.task}',
-          extra: TaskInstance(
-            tasks.first,
-            tasks.first.schedule.completionPeriods.first.id,
-          ),
-        );
-        _iFrameHelper.postRouteFinished();
-        return true;
-      }
-    } else {
-      if (isUserLoggedIn()) {
-        final subject = await preview.getStudySubject(state);
-        if (subject != null) {
-          state.activeSubject = subject;
-          if (!mounted) return true;
-          _iFrameHelper.postPreviewStatus(status: 'loaded');
-          context.go('/${RouteNames.dashboard}');
-          return true;
-        } else {
-          if (!mounted) return true;
-          _iFrameHelper.postPreviewStatus(status: 'loaded');
-          context.go('/${RouteNames.studyOverview}');
-          return true;
-        }
+    final route = preview.selectedRoute;
+    if (route == 'intervention' || route == 'observation') {
+      state.activeSubject = preview.createSubject(study, started: true);
+      _iFrameHelper.postPreviewStatus(status: 'loaded');
+      if (route == 'intervention') {
+        context.goNamed(RouteNames.dashboard);
       } else {
-        if (!mounted) return true;
-        _iFrameHelper.postPreviewStatus(status: 'loaded');
-        context.go('/${RouteNames.welcome}');
-        return true;
+        final observation = study.observations
+            .where((item) => item.id == preview.extra)
+            .firstOrNull;
+        final period = observation?.schedule.completionPeriods.firstOrNull;
+        if (observation != null && period != null) {
+          await context.pushNamed<bool>(
+            RouteNames.task,
+            extra: TaskInstance(observation, period.id),
+          );
+        }
+        _iFrameHelper.postRouteFinished();
       }
+      return true;
     }
+
+    await _navigatePreviewRoute(state, route, l10n);
     return true;
   }
 
@@ -723,23 +621,6 @@ class _LoadingScreenState() extends State<LoadingScreen> {
       final navigator = navigatorKey.currentState;
       if (navigator == null) return;
 
-      Future<bool> ensureSubject() async {
-        if (state.activeSubject != null) return true;
-        if (state.selectedStudy == null) return false;
-
-        final preview = study_preview.Preview({
-          ...?widget.queryParameters,
-          'route': ?route,
-        });
-        await preview.init();
-        preview.study = state.selectedStudy;
-        state.activeSubject = await preview.getStudySubject(
-          state,
-          createSubject: true,
-        );
-        return state.activeSubject != null;
-      }
-
       Future<void> waitForNavigator() async {
         await WidgetsBinding.instance.endOfFrame;
         await Future<void>.delayed(const Duration(milliseconds: 120));
@@ -753,8 +634,12 @@ class _LoadingScreenState() extends State<LoadingScreen> {
       Future<void> replaceWithEligibility() async {
         if (state.selectedStudy == null) return;
         await waitForNavigator();
-        navigatorKey.currentState?.pushReplacement(
-          EligibilityScreen.routeFor(study: state.selectedStudy),
+        navigatorKey.currentContext?.go(
+          '/${RouteNames.eligibilityCheck}',
+          extra: EligibilityScreenArguments(
+            study: state.selectedStudy,
+            onEligible: continueAfterEligibility,
+          ),
         );
       }
 
@@ -781,7 +666,8 @@ class _LoadingScreenState() extends State<LoadingScreen> {
         return;
       }
 
-      if (!await ensureSubject()) {
+      final study = state.selectedStudy;
+      if (study == null) {
         _iFrameHelper.postPreviewStatus(
           status: 'error',
           message: l10n.preview_overlay_route_open_failed,
@@ -789,6 +675,11 @@ class _LoadingScreenState() extends State<LoadingScreen> {
         return;
       }
 
+      final preview = study_preview.Preview({'route': route});
+      state.activeSubject ??= preview.createSubject(
+        study,
+        started: route == 'dashboard',
+      );
       if (route == 'consent') {
         await replaceNamed('/${RouteNames.consent}');
         navigationPerformed = true;
@@ -796,6 +687,7 @@ class _LoadingScreenState() extends State<LoadingScreen> {
         await replaceNamed('/${RouteNames.journey}');
         navigationPerformed = true;
       } else if (route == 'dashboard') {
+        state.activeSubject!.startedAt ??= DateTime.now().toUtc();
         await replaceNamed('/${RouteNames.dashboard}');
         navigationPerformed = true;
       }

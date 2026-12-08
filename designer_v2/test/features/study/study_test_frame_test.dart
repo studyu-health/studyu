@@ -61,11 +61,7 @@ void main() {
 
   test('study data stays in memory across edits, reset, and navigation', () {
     final controller =
-        WebController(
-            'https://app.example/preview?studyid=study',
-            'study',
-            'session',
-          )
+        WebController('https://app.example/preview?studyid=study', 'study')
           ..generateUrl(
             route: 'intervention',
             extra: 'intervention-1',
@@ -133,10 +129,9 @@ void main() {
     });
     addTearDown(responseSubscription.cancel);
 
-    final controller =
-        WebController('$origin/preview?studyid=study', 'study', 'session')
-          ..generateUrl()
-          ..iFrameElement = iframe;
+    final controller = WebController('$origin/preview?studyid=study', 'study')
+      ..generateUrl()
+      ..iFrameElement = iframe;
     controller.listen();
     controller.dispose();
 

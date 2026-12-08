@@ -5,6 +5,7 @@ import 'package:studyu_app/models/app_state.dart';
 import 'package:studyu_app/screens/study/tasks/intervention/checkmark_task_widget.dart';
 import 'package:studyu_app/screens/study/tasks/observation/questionnaire_task_widget.dart';
 import 'package:studyu_app/util/cache.dart';
+import 'package:studyu_app/util/study_subject_extension.dart';
 import 'package:studyu_app/widgets/html_text.dart';
 import 'package:studyu_core/core.dart';
 
@@ -72,32 +73,47 @@ class _TaskScreenState() extends State<TaskScreen> {
   }
 }
 
-Future<void> handleTaskCompletion(
-  BuildContext context,
-  Function(StudySubject?) completionCallback,
-) async {
+Future<void> handleTaskCompletion<T>(
+  BuildContext context, {
+  required String taskId,
+  required String periodId,
+  required T result,
+}) async {
   final state = context.read<AppState>();
-  final activeSubject = state.activeSubject;
-  try {
-    if (state.trackParticipantProgress) {
-      await completionCallback(activeSubject);
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            AppLocalizations.of(context)!.preview_mode_results_not_saved,
-          ),
-          duration: const Duration(seconds: 3),
+  final subject = state.activeSubject!;
+  final localOnly = state.isIsolatedPreview;
+
+  Future<void> addResult({bool offline = false}) => subject.addResult<T>(
+    taskId: taskId,
+    periodId: periodId,
+    result: result,
+    offline: offline,
+  );
+
+  if (localOnly) {
+    await addResult(offline: true);
+    return;
+  }
+  if (!state.trackParticipantProgress) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          AppLocalizations.of(context)!.preview_mode_results_not_saved,
         ),
-      );
-    }
+      ),
+    );
+    return;
+  }
+
+  try {
+    await addResult();
   } catch (exception) {
-    debugPrint("Could not save results: $exception");
+    debugPrint('Could not save results: $exception');
     try {
-      await Cache.storeSubject(activeSubject);
-      debugPrint("Store subject in cache");
+      await addResult(offline: true);
+      await Cache.storeSubject(subject);
     } catch (cacheError) {
-      debugPrint("Could not cache results: $cacheError");
+      debugPrint('Could not cache results: $cacheError');
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -105,7 +121,12 @@ Future<void> handleTaskCompletion(
           duration: const Duration(seconds: 10),
           action: SnackBarAction(
             label: 'Retry',
-            onPressed: () => handleTaskCompletion(context, completionCallback),
+            onPressed: () => handleTaskCompletion(
+              context,
+              taskId: taskId,
+              periodId: periodId,
+              result: result,
+            ),
           ),
         ),
       );
