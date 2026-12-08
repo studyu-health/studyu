@@ -65,8 +65,11 @@ Future<void> main() async {
   }
   await _configureLocalTimeZone();
   if (!isPreview) await _storeE2eParticipantCredentials();
-  // Turn off the # in the URLs on the web
-  usePathUrlStrategy();
+  if (isPreview) {
+    setUrlStrategy(_PreviewUrlStrategy(queryParameters));
+  } else {
+    usePathUrlStrategy();
+  }
   GoRouter.optionURLReflectsImperativeAPIs = true;
   AppConfig? appConfig;
   final platformInitialRoute =
@@ -119,6 +122,19 @@ Future<void> main() async {
       }
     },
   );
+}
+
+// Retain the preview entry URL when the participant screens navigate.
+class _PreviewUrlStrategy(final Map<String, String> parameters)
+    extends PathUrlStrategy {
+  @override
+  String prepareExternalUrl(String internalUrl) {
+    final path = Uri(
+      path: '/${RouteNames.preview}',
+      queryParameters: parameters,
+    );
+    return super.prepareExternalUrl(path.toString());
+  }
 }
 
 /// Checks major and minor version of the app against the minimum version required by the backend

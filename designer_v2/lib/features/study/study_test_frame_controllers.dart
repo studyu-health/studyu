@@ -203,7 +203,7 @@ class WebController(super.baseSrc, super.studyId) extends PlatformController {
     }
 
     generateUrl(route: route, extra: extra, cmd: cmd, data: latestData);
-    if (iFrameElement.src != previewSrc) {
+    if (cmd == 'reset' || iFrameElement.src != previewSrc) {
       iFrameElement.src = previewSrc;
     }
   }

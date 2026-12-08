@@ -244,37 +244,19 @@ GoRouter createAppRouter({
       }
 
       final appState = context.read<AppState>();
-      if (queryParameters.containsKey('studyid') &&
-          !appState.isIsolatedPreview &&
-          state.uri.path != '/${RouteNames.preview}') {
-        return Uri(
+      if (queryParameters.containsKey('studyid')) {
+        final previewUri = Uri(
           path: '/${RouteNames.preview}',
           queryParameters: queryParameters,
-        ).toString();
-      }
-      if (appState.isIsolatedPreview) {
-        final previewParameters = {
-          'studyid': ?queryParameters['studyid'],
-          'languageCode': ?queryParameters['languageCode'],
-        };
-        if (!Preview.allowedPaths.contains(state.uri.path)) {
-          return Uri(
-            path: appState.activeSubject?.startedAt != null
-                ? '/${RouteNames.dashboard}'
-                : '/${RouteNames.studyOverview}',
-            queryParameters: previewParameters,
-          ).toString();
+        );
+        if (!appState.isIsolatedPreview && state.uri.path != previewUri.path) {
+          return previewUri.toString();
         }
-        if (!state.uri.queryParameters.containsKey('studyid') &&
-            previewParameters.containsKey('studyid')) {
-          return state.uri
-              .replace(
-                queryParameters: {
-                  ...state.uri.queryParameters,
-                  ...previewParameters,
-                },
-              )
-              .toString();
+        if (appState.isIsolatedPreview &&
+            !Preview.allowedPaths.contains(state.uri.path)) {
+          return appState.activeSubject?.startedAt != null
+              ? '/${RouteNames.dashboard}'
+              : '/${RouteNames.studyOverview}';
         }
       }
       final study = switch (state.uri.path) {
