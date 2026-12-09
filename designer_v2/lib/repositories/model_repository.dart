@@ -31,6 +31,18 @@ class WrappedModel<T>(var T _model) {
   DateTime? lastFetched;
   DateTime? lastUpdated;
 
+  WrappedModel<T> snapshot([T? model]) => WrappedModel(model ?? _model)
+    ..asyncValue = model != null && asyncValue.hasValue
+        ? AsyncValue.data(model)
+        : asyncValue
+    ..isMarkedForRefresh = isMarkedForRefresh
+    ..isLocalOnly = isLocalOnly
+    ..isDirty = isDirty
+    ..isDeleted = isDeleted
+    ..lastSaved = lastSaved
+    ..lastFetched = lastFetched
+    ..lastUpdated = lastUpdated;
+
   void markWithError(Object error, {StackTrace? stackTrace}) {
     asyncValue = AsyncValue<T>.error(error, stackTrace ?? StackTrace.current);
   }

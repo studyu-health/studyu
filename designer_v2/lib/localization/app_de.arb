@@ -1180,5 +1180,8 @@
   "designer_email_rate_limit": "Zu viele Anfragen. Versuchen Sie es später erneut.",
   "designer_email_delivery_failed": "Die E-Mail konnte nicht zugestellt werden. Versuchen Sie es später erneut.",
   "designer_email_change_failed": "Die E-Mail-Adresse konnte nicht geändert werden. Prüfen Sie den Link oder fordern Sie einen neuen an.",
-  "designer_email_invalid_request": "Prüfen Sie Ihre Angaben und versuchen Sie es erneut."
+  "designer_email_invalid_request": "Prüfen Sie Ihre Angaben und versuchen Sie es erneut.",
+  "study_design_conflict": "Diese Stelle der Studie wurde in einer anderen Sitzung geändert. Ihre Änderungen sind noch geöffnet.",
+  "study_design_publish_conflict": "Der Entwurf wurde geändert. Prüfen Sie die aktuelle Version vor der Veröffentlichung.",
+  "study_design_discard_failed_edits": "Verwerfen Sie die Änderungen, die nicht gespeichert werden konnten, und laden Sie die letzte gespeicherte Version."
 }

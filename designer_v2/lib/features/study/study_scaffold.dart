@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:reactive_forms/reactive_forms.dart';
 import 'package:studyu_designer_v2/common_views/action_popup_menu.dart';
 import 'package:studyu_designer_v2/common_views/async_value_widget.dart';
+import 'package:studyu_designer_v2/common_views/confirmation_dialog.dart';
 import 'package:studyu_designer_v2/common_views/layout_single_column.dart';
 import 'package:studyu_designer_v2/common_views/navbar_tabbed.dart';
 import 'package:studyu_designer_v2/common_views/primary_button.dart';
@@ -10,15 +11,18 @@ import 'package:studyu_designer_v2/common_views/sync_indicator.dart';
 import 'package:studyu_designer_v2/common_views/utils.dart';
 import 'package:studyu_designer_v2/constants.dart';
 import 'package:studyu_designer_v2/features/app_drawer.dart';
+import 'package:studyu_designer_v2/features/design/study_form_controller.dart';
 import 'package:studyu_designer_v2/features/design/study_form_providers.dart';
 import 'package:studyu_designer_v2/features/dialogs/study_dialogs.dart';
 import 'package:studyu_designer_v2/features/forms/form_validation.dart';
+import 'package:studyu_designer_v2/features/study/realtime_study_design.dart';
 import 'package:studyu_designer_v2/features/study/study_controller.dart';
 import 'package:studyu_designer_v2/features/study/study_controller_state.dart';
 import 'package:studyu_designer_v2/features/study/study_navbar.dart';
 import 'package:studyu_designer_v2/features/study/study_page_view.dart';
 import 'package:studyu_designer_v2/features/study/study_status_badge.dart';
 import 'package:studyu_designer_v2/localization/app_translation.dart';
+import 'package:studyu_designer_v2/services/notification_service.dart';
 import 'package:studyu_designer_v2/theme.dart';
 
 abstract class IStudyAppBarViewModel()
@@ -129,6 +133,10 @@ class _StudyScaffoldState() extends ConsumerState<StudyScaffold> {
                           state: state.syncState,
                           isDirty: state.isDirty,
                           lastSynced: state.lastSynced,
+                          errorMessage:
+                              state.syncState.error is StudyDesignConflict
+                              ? tr.study_design_conflict
+                              : null,
                         ),
                       )
                     else
@@ -139,17 +147,18 @@ class _StudyScaffoldState() extends ConsumerState<StudyScaffold> {
                 error: (e, str) => Container(),
               ),
             ),
-            Flexible(
-              flex: 11,
-              child: TabbedNavbar(
-                tabs: tabs,
-                selectedTab: widget.selectedTab,
-                height: widget.appbarHeight,
-                disabledBackgroundColor: theme.appBarTheme.backgroundColor,
-                disabledTooltipText: tr.navlink_unavailable_tooltip,
-                isScrollable: true,
+            if (tabs.any((tab) => tab.enabled))
+              Flexible(
+                flex: 11,
+                child: TabbedNavbar(
+                  tabs: tabs,
+                  selectedTab: widget.selectedTab,
+                  height: widget.appbarHeight,
+                  disabledBackgroundColor: theme.appBarTheme.backgroundColor,
+                  disabledTooltipText: tr.navlink_unavailable_tooltip,
+                  isScrollable: true,
+                ),
               ),
-            ),
           ],
         ),
         //backgroundColor: theme.colorScheme.primaryContainer.withOpacity(0.5),
@@ -191,12 +200,98 @@ class _StudyScaffoldState() extends ConsumerState<StudyScaffold> {
         data: (study) => SingleColumnLayout.fromType(
           type: widget.layoutType ?? SingleColumnLayoutType.stretched,
           body: widget.body,
-          header: widget.body.banner(context, ref),
+          header: _studyHeader(context, state),
           //stickyHeader: true,
           context: context,
         ),
       ),
       drawer: widget.drawer,
+    );
+  }
+
+  Widget? _studyHeader(BuildContext context, StudyControllerState state) {
+    final baseBanner = widget.body.banner(context, ref);
+    if (!state.isDirty || !state.syncState.hasError) return baseBanner;
+    final form = ref.watch(studyFormViewModelProvider(widget.studyId));
+    final conflict = state.syncState.error is StudyDesignConflict;
+    final colors = Theme.of(context).colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ?baseBanner,
+        ColoredBox(
+          color: colors.errorContainer,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+            child: Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 12,
+              children: [
+                Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    conflict ? tr.study_design_conflict : tr.sync_failed,
+                  ),
+                ),
+                if (form.hasFailedDesignEdits) ...[
+                  if (!conflict)
+                    TextButton(
+                      onPressed: () async {
+                        final notifications = ref.read(
+                          notificationServiceProvider,
+                        );
+                        try {
+                          await form.retryFailedDesignEdits();
+                        } catch (_) {
+                          notifications.showMessage(tr.sync_failed);
+                        }
+                      },
+                      child: Text(tr.action_button_retry),
+                    ),
+                  TextButton(
+                    onPressed: () async {
+                      final confirmed = await showDialog<bool>(
+                        context: context,
+                        builder: (dialogContext) => StandardConfirmationDialog(
+                          title: tr.dialog_unsaved_changes_title,
+                          message: tr.study_design_discard_failed_edits,
+                          actions: [
+                            ConfirmationDialogAction(
+                              label: tr.dialog_cancel,
+                              onPressed: () =>
+                                  Navigator.pop(dialogContext, false),
+                            ),
+                            ConfirmationDialogAction(
+                              label: tr.dialog_action_unsaved_changes_discard,
+                              isDestructive: true,
+                              onPressed: () =>
+                                  Navigator.pop(dialogContext, true),
+                            ),
+                          ],
+                        ),
+                      );
+                      if (confirmed != true || !context.mounted) return;
+                      final controller = ref.read(
+                        studyControllerProvider(widget.studyId).notifier,
+                      );
+                      final notifications = ref.read(
+                        notificationServiceProvider,
+                      );
+                      try {
+                        await controller.refreshDraftDesign();
+                        if (context.mounted) form.discardFailedDesignEdits();
+                      } catch (_) {
+                        notifications.showMessage(tr.sync_failed);
+                      }
+                    },
+                    child: Text(tr.dialog_action_unsaved_changes_discard),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ],
     );
   }
 
@@ -215,6 +310,7 @@ class _StudyScaffoldState() extends ConsumerState<StudyScaffold> {
       final formViewModel = ref.watch(
         studyPublishValidatorProvider(widget.studyId),
       );
+      final draftForm = ref.watch(studyFormViewModelProvider(widget.studyId));
       final publishButton = ReactiveForm(
         formGroup: formViewModel.form,
         child: ReactiveFormConsumer(
@@ -226,12 +322,20 @@ class _StudyScaffoldState() extends ConsumerState<StudyScaffold> {
               tooltipDisabled:
                   "${tr.form_invalid_prompt}\n\n${form.validationErrorSummary}",
               icon: null,
-              enabled: formViewModel.isValid,
-              onPressed: () => showStudyDialog(
-                context,
-                widget.studyId,
-                StudyDialogType.publish,
-              ),
+              enabled: formViewModel.isValid && !state.isDirty,
+              onPressed: () {
+                if (draftForm.hasPendingDesignEdits) {
+                  ref
+                      .read(notificationServiceProvider)
+                      .showMessage(tr.sync_dirty);
+                  return;
+                }
+                showStudyDialog(
+                  context,
+                  widget.studyId,
+                  StudyDialogType.publish,
+                );
+              },
             );
           },
         ),

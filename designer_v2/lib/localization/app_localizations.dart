@@ -5374,6 +5374,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Check the details and try again.'**
   String get designer_email_invalid_request;
+
+  /// No description provided for @study_design_conflict.
+  ///
+  /// In en, this message translates to:
+  /// **'Another session changed this part of the study. Your edits are still open.'**
+  String get study_design_conflict;
+
+  /// No description provided for @study_design_publish_conflict.
+  ///
+  /// In en, this message translates to:
+  /// **'The draft changed. Review the latest version before publishing.'**
+  String get study_design_publish_conflict;
+
+  /// No description provided for @study_design_discard_failed_edits.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard the edits that could not be saved and load the latest saved version.'**
+  String get study_design_discard_failed_edits;
 }
 
 class _AppLocalizationsDelegate

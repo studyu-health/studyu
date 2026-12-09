@@ -60,6 +60,28 @@ void main() {
     },
   );
 
+  test('a title edit preserves unset optional study information', () {
+    final study = _studyWithIcon('heartOutline')
+      ..description = null
+      ..contact.institutionalReviewBoard = null
+      ..contact.institutionalReviewBoardNumber = null
+      ..contact.researchers = null;
+    final form = StudyInfoFormViewModel(
+      study: study,
+      autosave: false,
+      formData: StudyInfoFormData.fromStudy(study),
+    );
+    addTearDown(form.dispose);
+    final contact = study.contact.toJson();
+
+    form.titleControl.value = 'Updated study';
+    form.buildFormData().apply(study);
+
+    expect(study.title, 'Updated study');
+    expect(study.description, isNull);
+    expect(study.contact.toJson(), contact);
+  });
+
   test('unknown saved study icon name remains persisted', () async {
     final study = _studyWithIcon('legacyIcon');
     final formViewModel = StudyInfoFormViewModel(

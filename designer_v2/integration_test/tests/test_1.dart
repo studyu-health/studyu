@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:patrol_finders/src/custom_finders/patrol_tester.dart';
 import 'package:studyu_core/src/env/env.dart' as env;
 import 'package:studyu_designer_v2/common_views/icon_picker.dart';
+import 'package:supabase/supabase.dart';
 
 import '../mockup/mockup_studies.dart';
 import '../test_log.dart';
@@ -9,6 +10,11 @@ import 'study_base_test.dart';
 
 class Test1.go(PatrolTester $) extends StudyBaseTest {
   this : super.go($, MockupStudies.study1);
+
+  static const _editorEmail = String.fromEnvironment('STUDYU_E2E_EDITOR_EMAIL');
+  static const _editorPassword = String.fromEnvironment(
+    'STUDYU_E2E_EDITOR_PASSWORD',
+  );
 
   @override
   Future<void> execute(String email, String password) async {
@@ -39,7 +45,8 @@ class Test1.go(PatrolTester $) extends StudyBaseTest {
     await _step('sign in: submit', authRobot.tapSignInButton);
 
     await _step('init controller from current user', () async {
-      controller.init(env.client.auth.currentUser!.id);
+      await studiesRobot.waitForStudiesScreen();
+      await controller.init(env.client.auth.currentUser!.id);
     });
 
     await _step('create study: tap new study', studiesRobot.tapNewStudyButton);
@@ -57,6 +64,18 @@ class Test1.go(PatrolTester $) extends StudyBaseTest {
       'draft study: open existing draft',
       studiesRobot.tapOnExistingStudy,
     );
+    await _step('draft study: verify title saved before leaving', () async {
+      await $(MockupStudies.study.title).waitUntilVisible();
+    });
+    if (_editorEmail.isEmpty != _editorPassword.isEmpty) {
+      throw StateError('Set both Designer editor test account credentials.');
+    }
+    if (_editorEmail.isNotEmpty) {
+      await _step(
+        'draft study: receive a live collaborator edit',
+        _verifyLiveTitle,
+      );
+    }
     await _step('draft study: fill info page', controller.fillInfoPage);
     final studyIcon = IconPack.resolveIconByName(mockStudyIconName);
     if (studyIcon == null) {
@@ -127,6 +146,76 @@ class Test1.go(PatrolTester $) extends StudyBaseTest {
       'publish study: return to my studies',
       studyDesignRobot.tapMyStudiesButton,
     );
+  }
+
+  Future<void> _verifyLiveTitle() async {
+    const collaboratorTitle = 'Title from a collaborator';
+    final owner = env.client;
+    final ownerId = owner.auth.currentUser!.id;
+    final study = await owner
+        .from('study')
+        .select('id, title')
+        .eq('user_id', ownerId)
+        .eq('status', 'draft')
+        .single();
+    final studyId = study['id'] as String;
+    final originalTitle = study['title'] as String;
+    expect(originalTitle, MockupStudies.study.title);
+
+    final ownerUrl = Uri.parse(env.supabaseUrl);
+    final editorHost = switch (ownerUrl.host) {
+      '127.0.0.1' => 'localhost',
+      'localhost' => '127.0.0.1',
+      _ => throw StateError('Use a local Supabase stack for this test.'),
+    };
+    // Supabase shares browser sessions by host. Give the editor its own session.
+    final editor = SupabaseClient(
+      ownerUrl.replace(host: editorHost).toString(),
+      env.supabaseAnonKey,
+    );
+    try {
+      final session = await editor.auth.signInWithPassword(
+        email: _editorEmail,
+        password: _editorPassword,
+      );
+      expect(owner.auth.currentUser?.id, ownerId);
+      final membership = await owner
+          .from('study_membership')
+          .select('role')
+          .eq('study_id', studyId)
+          .eq('account_id', session.user!.id)
+          .maybeSingle();
+      expect(
+        membership?['role'],
+        'editor',
+        reason: 'Seed editor access for the test draft.',
+      );
+
+      Future<void> saveTitle(String title) async {
+        final snapshot = await editor.rpc<Map<String, dynamic>>(
+          'get_realtime_study_design',
+          params: {'study_uuid': studyId},
+        );
+        final design = snapshot['design'] as Map<String, dynamic>;
+        final saved = await editor.rpc<Map<String, dynamic>>(
+          'save_realtime_study_design',
+          params: {
+            'study_uuid': studyId,
+            'base_design': design,
+            'edited_design': {...design, 'title': title},
+          },
+        );
+        expect(saved['conflict'], false);
+      }
+
+      await saveTitle(collaboratorTitle);
+      await $(collaboratorTitle).waitUntilVisible();
+      await saveTitle(originalTitle);
+      await $(originalTitle).waitUntilVisible();
+      expect(owner.auth.currentUser?.id, ownerId);
+    } finally {
+      await editor.dispose();
+    }
   }
 
   Future<T> _step<T>(String name, Future<T> Function() action) async {

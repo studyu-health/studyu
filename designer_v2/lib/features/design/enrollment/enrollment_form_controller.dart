@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:go_router/go_router.dart';
 import 'package:reactive_forms/reactive_forms.dart';
 import 'package:studyu_core/core.dart';
@@ -9,7 +12,9 @@ import 'package:studyu_designer_v2/features/design/enrollment/enrollment_form_da
 import 'package:studyu_designer_v2/features/design/enrollment/screener_question_form_controller.dart';
 import 'package:studyu_designer_v2/features/design/shared/questionnaire/question/question_form_controller.dart';
 import 'package:studyu_designer_v2/features/design/shared/questionnaire/question/question_form_data.dart';
+import 'package:studyu_designer_v2/features/design/shared/questionnaire/questionnaire_draft_autosave.dart';
 import 'package:studyu_designer_v2/features/design/shared/questionnaire/questionnaire_form_controller_mixin.dart';
+import 'package:studyu_designer_v2/features/design/shared/questionnaire/questionnaire_form_data.dart';
 import 'package:studyu_designer_v2/features/design/study_form_validation.dart';
 import 'package:studyu_designer_v2/features/forms/form_validation.dart';
 import 'package:studyu_designer_v2/features/forms/form_view_model.dart';
@@ -31,6 +36,8 @@ class EnrollmentFormViewModel({
   super.formData,
   super.autosave = true,
   super.validationSet = StudyFormValidationSet.draft,
+  final Future<void> Function({required QuestionnaireFormData data})?
+  saveScreenerDraft,
 }) extends FormViewModel<EnrollmentFormData>
     with
         WithQuestionnaireControls<
@@ -47,6 +54,122 @@ class EnrollmentFormViewModel({
   this {
     // automatically save when a managed child view model is saved
     propagateOnSave = true;
+    if (isScreenerAutosaveEnabled) {
+      _draft = QuestionnaireDraftAutosave(
+        changes: questionsArray.valueChanges,
+        initialSnapshot: buildQuestionnaireFormData(),
+        snapshot: buildQuestionnaireFormData,
+        fingerprint: _screenerFingerprint,
+        save: (data) => saveScreenerDraft!(data: data),
+        canSave: () =>
+            !isReadonly &&
+            questionModels.every((question) => question.canSaveDraft),
+        prepare: () {
+          if (isScreenerDraftDirty) prepareQuestionnaireDraft();
+        },
+      );
+    }
+  }
+
+  QuestionnaireDraftAutosave<QuestionnaireFormData>? _draft;
+  final Object screenerDraftSource = Object();
+  bool _keepScreenerControls = false;
+  bool _keepMetadataControls = false;
+
+  bool get isScreenerAutosaveEnabled => saveScreenerDraft != null;
+
+  @override
+  bool get useScopedConditionQuestions => isScreenerAutosaveEnabled;
+
+  bool get isScreenerDraftDirty =>
+      isScreenerAutosaveEnabled &&
+      (_draft!.isDirty || hasPendingConditionChanges);
+
+  bool get isScreenerDraftSaving => _draft?.isSaving ?? false;
+
+  bool get isEnrollmentMetadataDirty =>
+      _metadataFingerprint(buildFormData()) != _metadataFingerprint(formData);
+
+  String _metadataFingerprint(EnrollmentFormData? data) => jsonEncode([
+    data?.enrollmentType.name,
+    data?.consentItemsFormData?.map((item) => item.toConsentItem()).toList(),
+  ]);
+
+  @override
+  String questionFingerprint(QuestionFormData data) =>
+      jsonEncode([data.toQuestion(), data.toEligibilityCriterion()?.condition]);
+
+  String _screenerFingerprint(QuestionnaireFormData data) =>
+      jsonEncode(data.questionsData?.map(questionFingerprint).toList());
+
+  Future<void> flushScreenerDraft() => _draft?.flush() ?? Future.value();
+
+  void applyRemoteScreener(QuestionnaireFormData data) {
+    if (!isScreenerAutosaveEnabled ||
+        isScreenerDraftDirty ||
+        isScreenerDraftSaving ||
+        _draft!.matchesSaved(data)) {
+      return;
+    }
+    _loadScreenerDraft(data);
+  }
+
+  void discardScreenerDraft(QuestionnaireFormData latest) {
+    if (!isScreenerAutosaveEnabled || isScreenerDraftSaving) return;
+    _loadScreenerDraft(latest, resetQuestionControls: true);
+  }
+
+  void _loadScreenerDraft(
+    QuestionnaireFormData data, {
+    bool resetQuestionControls = false,
+  }) {
+    setQuestionnaireControlsFrom(
+      data,
+      reuseQuestions: true,
+      resetQuestionControls: resetQuestionControls,
+    );
+    if (isReadonly) questionFormViewModels.read();
+    _draft!.markSaved(buildQuestionnaireFormData());
+  }
+
+  void applyRemoteEnrollmentMetadata(EnrollmentFormData data) {
+    if (_metadataFingerprint(data) == _metadataFingerprint(formData)) return;
+    _keepScreenerControls = isScreenerAutosaveEnabled;
+    try {
+      formData = data;
+    } finally {
+      _keepScreenerControls = false;
+    }
+  }
+
+  @override
+  Future<void> save() async {
+    if (!isScreenerAutosaveEnabled) {
+      await super.save();
+      return;
+    }
+    if (isReadonly || !isEnrollmentMetadataDirty) return;
+    final mode = formMode;
+    _keepScreenerControls = true;
+    _keepMetadataControls = true;
+    try {
+      formData = buildFormData();
+    } finally {
+      _keepScreenerControls = false;
+      _keepMetadataControls = false;
+    }
+    await delegate?.onSave(this, mode);
+  }
+
+  @override
+  void dispose() {
+    _draft?.dispose();
+    if (isScreenerAutosaveEnabled) {
+      for (final question in questionModels) {
+        question.dispose();
+      }
+    }
+    super.dispose();
   }
 
   late final consentItemDelegate = EnrollmentFormConsentItemDelegate(
@@ -96,8 +219,11 @@ class EnrollmentFormViewModel({
 
   @override
   void setControlsFrom(EnrollmentFormData data) {
+    if (!_keepScreenerControls) {
+      setQuestionnaireControlsFrom(data.questionnaireFormData);
+    }
+    if (_keepMetadataControls) return;
     enrollmentTypeControl.value = data.enrollmentType;
-    setQuestionnaireControlsFrom(data.questionnaireFormData);
 
     if (data.consentItemsFormData != null) {
       final viewModels = data.consentItemsFormData!
@@ -139,6 +265,10 @@ class EnrollmentFormViewModel({
     final actions = questionFormViewModels.availableActions(
       model,
       onEdit: onSelectItem,
+      onDuplicate: isScreenerAutosaveEnabled
+          ? _duplicateScreenerQuestion
+          : null,
+      onDelete: isScreenerAutosaveEnabled ? _deleteScreenerQuestion : null,
       confirmationSubject: tr.dialog_subject_screener_question,
       isReadOnly: isReadonly,
     );
@@ -146,12 +276,9 @@ class EnrollmentFormViewModel({
   }
 
   List<ModelAction> availablePopupActions(ScreenerQuestionFormViewModel model) {
-    final actions = questionFormViewModels.availablePopupActions(
-      model,
-      confirmationSubject: tr.dialog_subject_screener_question,
-      isReadOnly: isReadonly,
-    );
-    return withIcons(actions, modelActionIcons);
+    return availableActions(model)
+        .where((action) => action.type != ModelActionType.edit)
+        .toList();
   }
 
   List<ModelAction> availableInlineActions(
@@ -238,12 +365,49 @@ class EnrollmentFormViewModel({
   ScreenerQuestionFormViewModel provideQuestionFormViewModel(
     QuestionFormData? formData,
   ) {
-    return ScreenerQuestionFormViewModel(
+    late final ScreenerQuestionFormViewModel question;
+    return question = ScreenerQuestionFormViewModel(
       formData: formData,
       delegate: this,
       validationSet: validationSet,
       titles: questionTitles.isNotEmpty ? questionTitles : null,
+      availableConditionQuestions: isScreenerAutosaveEnabled
+          ? () => availableConditionQuestionsFor(
+              formData?.id ?? question.questionId,
+            )
+          : null,
+      onDiscreteDraftChange: isScreenerAutosaveEnabled
+          ? () => unawaited(flushScreenerDraft())
+          : null,
     );
+  }
+
+  ScreenerQuestionFormViewModel addScreenerDraftQuestion() {
+    assert(isScreenerAutosaveEnabled && !isReadonly);
+    final question = provideQuestionFormViewModel(null);
+    questionFormViewModels.add(question);
+    unawaited(flushScreenerDraft());
+    return question;
+  }
+
+  void _duplicateScreenerQuestion(ScreenerQuestionFormViewModel question) {
+    final duplicate = provideQuestionFormViewModel(
+      question.buildFormData().copy(),
+    );
+    questionFormViewModels.add(duplicate);
+    unawaited(flushScreenerDraft());
+  }
+
+  void _deleteScreenerQuestion(ScreenerQuestionFormViewModel question) {
+    questionFormViewModels.remove(question);
+    question.dispose();
+    unawaited(flushScreenerDraft());
+  }
+
+  void reorderScreenerQuestion(int from, int to) {
+    if (isReadonly || from == to) return;
+    moveQuestion(from, to);
+    unawaited(isScreenerAutosaveEnabled ? flushScreenerDraft() : save());
   }
 }
 

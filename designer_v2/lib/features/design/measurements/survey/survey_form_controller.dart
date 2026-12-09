@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:reactive_forms/reactive_forms.dart';
 import 'package:studyu_core/core.dart';
 import 'package:studyu_designer_v2/constants.dart';
@@ -5,6 +8,8 @@ import 'package:studyu_designer_v2/domain/schedule.dart';
 import 'package:studyu_designer_v2/domain/study.dart';
 import 'package:studyu_designer_v2/features/design/measurements/survey/survey_form_data.dart';
 import 'package:studyu_designer_v2/features/design/shared/questionnaire/question/question_form_controller.dart';
+import 'package:studyu_designer_v2/features/design/shared/questionnaire/question/question_form_data.dart';
+import 'package:studyu_designer_v2/features/design/shared/questionnaire/questionnaire_draft_autosave.dart';
 import 'package:studyu_designer_v2/features/design/shared/questionnaire/questionnaire_form_controller_mixin.dart';
 import 'package:studyu_designer_v2/features/design/shared/schedule/schedule_form_controller_mixin.dart';
 import 'package:studyu_designer_v2/features/design/study_form_validation.dart';
@@ -23,12 +28,128 @@ class MeasurementSurveyFormViewModel({
   super.delegate,
   super.formData,
   super.validationSet = StudyFormValidationSet.draft,
+  final Future<void> Function(MeasurementSurveyFormViewModel)? onDraftChanged,
 }) extends ManagedFormViewModel<MeasurementSurveyFormData>
     with WithQuestionnaireControls, WithScheduleControls
     implements
         IFormViewModelDelegate<QuestionFormViewModel>,
         IListActionProvider<QuestionFormViewModel>,
         IProviderArgsResolver<QuestionFormViewModel, QuestionFormRouteArgs> {
+  this {
+    if (isDraftAutosaveEnabled) {
+      _savedDraftData = formData;
+      _draft = QuestionnaireDraftAutosave(
+        changes: form.valueChanges,
+        initialSnapshot: formData == null ? null : buildDraftFormData(),
+        snapshot: buildDraftFormData,
+        fingerprint: _draftJson,
+        save: (_) => onDraftChanged!(this),
+        canSave: () =>
+            !isReadonly &&
+            questionModels.every((question) => question.canSaveDraft),
+        prepare: _prepareDraft,
+        onSaved: (data) {
+          _savedDraftData = data;
+          _sourceSchedule = data.toSchedule();
+          if (formMode == FormMode.create) formMode = FormMode.edit;
+        },
+      );
+    }
+  }
+
+  QuestionnaireDraftAutosave<MeasurementSurveyFormData>? _draft;
+  MeasurementSurveyFormData? _savedDraftData;
+  Schedule? _sourceSchedule;
+  @override
+  bool get useScopedConditionQuestions => isDraftAutosaveEnabled;
+
+  bool get isDraftAutosaveEnabled => onDraftChanged != null;
+
+  bool get isDraftDirty =>
+      isDraftAutosaveEnabled && (_draft!.isDirty || hasPendingConditionChanges);
+
+  bool get isDraftSaving => _draft?.isSaving ?? false;
+
+  @override
+  bool get isDirty => isDraftAutosaveEnabled ? isDraftDirty : super.isDirty;
+
+  @override
+  MeasurementSurveyFormData? get formData => _savedDraftData ?? super.formData;
+
+  Future<void> flushDraft() => _draft?.flush() ?? Future.value();
+
+  void _prepareDraft() {
+    if (isDraftDirty) prepareQuestionnaireDraft();
+  }
+
+  String _draftJson(MeasurementSurveyFormData data) =>
+      jsonEncode(data.toQuestionnaireTask());
+
+  void applyRemoteDraft(MeasurementSurveyFormData data) {
+    if (!isDraftAutosaveEnabled || isDraftDirty || isDraftSaving) return;
+    final incomingJson = _draftJson(data);
+    if (_draft!.matchesSaved(data) ||
+        (_savedDraftData != null &&
+            incomingJson == _draftJson(_savedDraftData!))) {
+      return;
+    }
+    _loadDraft(data);
+  }
+
+  void discardDraft(MeasurementSurveyFormData? latest) {
+    if (!isDraftAutosaveEnabled || isDraftSaving) return;
+    if (latest case final data?) {
+      _loadDraft(data, resetQuestionControls: true);
+    } else {
+      _draft!.markSaved(buildDraftFormData());
+    }
+  }
+
+  void _loadDraft(
+    MeasurementSurveyFormData data, {
+    bool resetQuestionControls = false,
+  }) {
+    _savedDraftData = data;
+    _setSurveyControlsFrom(data);
+    setQuestionnaireControlsFrom(
+      data.questionnaireFormData,
+      reuseQuestions: true,
+      resetQuestionControls: resetQuestionControls,
+    );
+    if (isReadonly) questionFormViewModels.read();
+    _draft!.markSaved(buildDraftFormData());
+    finalizeInitializationBaseline();
+  }
+
+  @override
+  Future<void> cancel() async {
+    if (isDraftAutosaveEnabled) {
+      await flushDraft();
+    } else {
+      await super.cancel();
+    }
+  }
+
+  @override
+  Future<void> save() async {
+    if (isDraftAutosaveEnabled) {
+      await flushDraft();
+    } else {
+      await super.save();
+    }
+  }
+
+  @override
+  void dispose() {
+    _draft?.dispose();
+    if (isDraftAutosaveEnabled) {
+      for (final question in questionModels) {
+        question.dispose();
+      }
+    }
+    super.dispose();
+  }
+
   // - Form fields
 
   final FormControl<MeasurementID> measurementIdControl = FormControl(
@@ -85,13 +206,18 @@ class MeasurementSurveyFormViewModel({
 
   @override
   void setControlsFrom(MeasurementSurveyFormData data) {
+    _setSurveyControlsFrom(data);
+    setQuestionnaireControlsFrom(data.questionnaireFormData);
+  }
+
+  void _setSurveyControlsFrom(MeasurementSurveyFormData data) {
+    _sourceSchedule = data.sourceSchedule;
     instanceIdControl.value = data.instanceId;
     measurementIdControl.value = data.measurementId;
     surveyTitleControl.value = data.title;
-    surveyIntroTextControl.value = data.introText ?? '';
-    surveyOutroTextControl.value = data.outroText ?? '';
+    surveyIntroTextControl.value = data.introText;
+    surveyOutroTextControl.value = data.outroText;
 
-    setQuestionnaireControlsFrom(data.questionnaireFormData);
     setScheduleControlsFrom(data);
   }
 
@@ -100,7 +226,7 @@ class MeasurementSurveyFormViewModel({
     final data = MeasurementSurveyFormData(
       measurementId: measurementId, // required hidden
       instanceId: instanceId,
-      title: surveyTitleControl.value!, // required
+      title: surveyTitleControl.value,
       introText: surveyIntroTextControl.value,
       outroText: surveyOutroTextControl.value,
       questionnaireFormData: buildQuestionnaireFormData(),
@@ -109,8 +235,43 @@ class MeasurementSurveyFormViewModel({
       timeLockEnd: restrictedTimeEndControl.value?.toStudyUTimeOfDay(),
       hasReminder: hasReminderControl.value!, // required
       reminderTime: reminderTimeControl.value?.toStudyUTimeOfDay(),
+      sourceSchedule: _sourceSchedule,
     );
     return data;
+  }
+
+  MeasurementSurveyFormData buildDraftFormData() => buildFormData();
+
+  @override
+  QuestionFormViewModel provideQuestionFormViewModel(
+    QuestionFormData? formData,
+  ) {
+    if (!isDraftAutosaveEnabled) {
+      return super.provideQuestionFormViewModel(formData);
+    }
+    late final QuestionFormViewModel question;
+    return question = QuestionFormViewModel(
+      formData: formData,
+      delegate: this,
+      validationSet: validationSet,
+      availableConditionQuestions: () =>
+          availableConditionQuestionsFor(formData?.id ?? question.questionId),
+      onDiscreteDraftChange: () => unawaited(flushDraft()),
+    );
+  }
+
+  QuestionFormViewModel addDraftQuestion() {
+    assert(isDraftAutosaveEnabled && !isReadonly);
+    final question = provideQuestionFormViewModel(null);
+    questionFormViewModels.add(question);
+    unawaited(flushDraft());
+    return question;
+  }
+
+  void reorderQuestion(int oldIndex, int newIndex) {
+    if (isReadonly || oldIndex == newIndex) return;
+    moveQuestion(oldIndex, newIndex);
+    if (isDraftAutosaveEnabled) unawaited(flushDraft());
   }
 
   String get breadcrumbsTitle {
@@ -135,6 +296,8 @@ class MeasurementSurveyFormViewModel({
     final actions = questionFormViewModels.availableActions(
       model,
       onEdit: onSelectItem,
+      onDuplicate: isDraftAutosaveEnabled ? _duplicateDraftQuestion : null,
+      onDelete: isDraftAutosaveEnabled ? _deleteDraftQuestion : null,
       confirmationSubject: tr.dialog_subject_question,
       isReadOnly: isReadonly,
     );
@@ -142,12 +305,23 @@ class MeasurementSurveyFormViewModel({
   }
 
   List<ModelAction> availablePopupActions(QuestionFormViewModel model) {
-    final actions = questionFormViewModels.availablePopupActions(
-      model,
-      confirmationSubject: tr.dialog_subject_question,
-      isReadOnly: isReadonly,
+    return availableActions(model)
+        .where((action) => action.type != ModelActionType.edit)
+        .toList();
+  }
+
+  void _duplicateDraftQuestion(QuestionFormViewModel model) {
+    final duplicate = provideQuestionFormViewModel(
+      model.buildFormData().copy(),
     );
-    return withIcons(actions, modelActionIcons);
+    questionFormViewModels.add(duplicate);
+    unawaited(flushDraft());
+  }
+
+  void _deleteDraftQuestion(QuestionFormViewModel model) {
+    questionFormViewModels.remove(model);
+    model.dispose();
+    unawaited(flushDraft());
   }
 
   List<ModelAction> availableInlineActions(QuestionFormViewModel model) {

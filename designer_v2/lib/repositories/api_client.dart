@@ -6,6 +6,7 @@ import 'package:studyu_designer_v2/domain/study_subject.dart';
 import 'package:studyu_designer_v2/features/dashboard/studies_filter.dart';
 import 'package:studyu_designer_v2/features/dashboard/studies_filter/filter_to_postgrest.dart';
 import 'package:studyu_designer_v2/features/dashboard/studies_filter/filter_types.dart';
+import 'package:studyu_designer_v2/features/study/realtime_study_design.dart';
 import 'package:studyu_designer_v2/repositories/study_repository_interface.dart';
 import 'package:studyu_designer_v2/repositories/supabase_client.dart';
 import 'package:studyu_designer_v2/utils/debug_print.dart';
@@ -387,7 +388,9 @@ class StudyUApiClient({
       'get_shared_study_design',
       params: {'study_uuid': studyId},
     );
-    if (sharedDesign != null) return Study.fromJson(sharedDesign);
+    if (sharedDesign != null) {
+      return studyWithRawDesign(Study.fromJson(sharedDesign), sharedDesign);
+    }
 
     final columns = [
       ...(withParticipantActivity
@@ -395,7 +398,19 @@ class StudyUApiClient({
           : studyColumns),
       if (withInvites) studyInviteColumn,
     ];
-    final request = getById<Study>(studyId, selectedColumns: columns);
+    final request = supabaseClient
+        .from(Study.tableName)
+        .select(columns.join(','))
+        .eq('id', studyId)
+        .single()
+        .then((json) => studyWithRawDesign(Study.fromJson(json), json))
+        .onError<PostgrestException>((error, stackTrace) {
+          throw SupabaseQueryError(
+            statusCode: error.code,
+            message: error.message,
+            details: error.details,
+          );
+        });
     return await _awaitGuarded(
       request,
       onError: {

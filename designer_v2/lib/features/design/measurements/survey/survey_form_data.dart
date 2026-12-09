@@ -11,7 +11,7 @@ import 'package:uuid/uuid.dart';
 class MeasurementSurveyFormData({
   required final MeasurementID measurementId,
   required super.instanceId,
-  required final String title,
+  required final String? title,
   final String? introText,
   final String? outroText,
   required super.isTimeLocked,
@@ -20,6 +20,7 @@ class MeasurementSurveyFormData({
   required super.hasReminder,
   super.reminderTime,
   required final QuestionnaireFormData questionnaireFormData,
+  final Schedule? sourceSchedule,
 }) extends IFormDataWithSchedule {
   static String get kDefaultTitle =>
       tr.form_field_measurement_survey_title_default;
@@ -30,7 +31,7 @@ class MeasurementSurveyFormData({
   factory fromDomainModel(QuestionnaireTask questionnaireTask) {
     return MeasurementSurveyFormData(
       measurementId: questionnaireTask.id,
-      title: questionnaireTask.title ?? '',
+      title: questionnaireTask.title,
       introText: questionnaireTask.header,
       outroText: questionnaireTask.footer,
       questionnaireFormData: QuestionnaireFormData.fromDomainModel(
@@ -42,7 +43,10 @@ class MeasurementSurveyFormData({
       timeLockEnd: questionnaireTask.schedule.restrictedTimeEnd,
       hasReminder: questionnaireTask.schedule.hasReminder,
       reminderTime: questionnaireTask.schedule.reminderTime,
-      instanceId: questionnaireTask.schedule.instanceId,
+      instanceId:
+          questionnaireTask.schedule.completionPeriods.firstOrNull?.id ??
+          questionnaireTask.id,
+      sourceSchedule: questionnaireTask.schedule,
     );
   }
 
@@ -58,11 +62,36 @@ class MeasurementSurveyFormData({
   }
 
   @override
+  Schedule toSchedule() {
+    final edited = super.toSchedule();
+    final source = sourceSchedule;
+    if (source == null) return edited;
+
+    final originalPeriod = source.completionPeriods.firstOrNull;
+    final editedPeriod = edited.completionPeriods.first;
+    if (isTimeLocked == source.isTimeRestricted &&
+        (originalPeriod == null ||
+            (originalPeriod.unlockTime.equalsTo(editedPeriod.unlockTime) &&
+                originalPeriod.lockTime.equalsTo(editedPeriod.lockTime)))) {
+      edited.completionPeriods = source.completionPeriods;
+    } else if (isTimeLocked && source.completionPeriods.length > 1) {
+      edited.completionPeriods.addAll(source.completionPeriods.skip(1));
+    }
+
+    if (hasReminder &&
+        edited.reminders.isNotEmpty &&
+        source.reminders.length > 1) {
+      edited.reminders.addAll(source.reminders.skip(1));
+    }
+    return edited;
+  }
+
+  @override
   MeasurementSurveyFormData copy() {
     return MeasurementSurveyFormData(
       measurementId: const Uuid().v4(), // always regenerate id
       instanceId: const Uuid().v4(), // always regenerate id
-      title: title.withDuplicateLabel(),
+      title: (title ?? kDefaultTitle).withDuplicateLabel(),
       introText: introText,
       outroText: outroText,
       questionnaireFormData: questionnaireFormData.copy(),

@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:studyu_core/core.dart';
 import 'package:studyu_designer_v2/features/dashboard/studies_filter.dart';
+import 'package:studyu_designer_v2/features/study/realtime_study_design.dart';
 import 'package:studyu_designer_v2/repositories/api_client.dart';
 import 'package:studyu_designer_v2/repositories/study_repository_interface.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -32,6 +33,20 @@ void main() {
   late SupabaseClient client;
   late StudyUApiClient api;
   late Object? Function(_CapturedRequest) respond;
+
+  Future<void> signIn() async {
+    final tokenHeader = base64Url.encode(
+      utf8.encode('{"alg":"HS256","typ":"JWT"}'),
+    );
+    final tokenPayload = base64Url.encode(utf8.encode('{"exp":4102444800}'));
+    await client.auth.setInitialSession(
+      jsonEncode({
+        'access_token': '$tokenHeader.$tokenPayload.test',
+        'token_type': 'bearer',
+        'user': member.toJson(),
+      }),
+    );
+  }
 
   setUp(() async {
     requests = [];
@@ -151,17 +166,7 @@ void main() {
   });
 
   test('saving a shared design sends design data through the RPC', () async {
-    final tokenHeader = base64Url.encode(
-      utf8.encode('{"alg":"HS256","typ":"JWT"}'),
-    );
-    final tokenPayload = base64Url.encode(utf8.encode('{"exp":4102444800}'));
-    await client.auth.setInitialSession(
-      jsonEncode({
-        'access_token': '$tokenHeader.$tokenPayload.test',
-        'token_type': 'bearer',
-        'user': member.toJson(),
-      }),
-    );
+    await signIn();
     expect(client.auth.currentUser?.id, member.id);
 
     final edited = Study.fromJson(sharedDesign)..title = 'Edited study';
@@ -175,6 +180,71 @@ void main() {
     expect(request.method, 'POST');
     expect(request.uri.path, '/rest/v1/rpc/save_shared_study_design');
     expect(request.body, {'study_uuid': studyId, 'design': edited.toJson()});
+  });
+
+  test('publishes the exact reviewed revision through the study RPC', () async {
+    await signIn();
+    final transport = SupabaseStudyDesignTransport(client, studyId, member.id);
+    respond = (_) => false;
+
+    await expectLater(
+      transport.publish(
+        revision: 42,
+        participation: Participation.invite,
+        toRegistry: true,
+      ),
+      throwsA(isA<StudyDesignConflict>()),
+    );
+
+    final request = requests.single;
+    expect(request.method, 'POST');
+    expect(request.uri.path, '/rest/v1/rpc/publish_realtime_study_design');
+    expect(request.body, {
+      'study_uuid': studyId,
+      'expected_revision': 42,
+      'expected_participation': 'invite',
+      'to_registry': true,
+    });
+  });
+
+  test('accepts a participation retry if the owner draft already has the desired value', () async {
+    await signIn();
+    final transport = SupabaseStudyDesignTransport(client, studyId, member.id);
+    respond = (request) => request.method == 'PATCH'
+        ? null
+        : [
+            {'id': studyId},
+          ];
+
+    await transport.saveParticipation(Participation.invite, Participation.open);
+
+    expect(requests.map((request) => request.method), ['PATCH', 'GET']);
+    final (write, check) = (requests.first, requests.last);
+    expect(write.body, {'participation': 'open'});
+    expect(write.uri.queryParameters['participation'], 'eq.invite');
+    expect(check.uri.queryParameters, containsPair('participation', 'eq.open'));
+    expect(check.uri.queryParameters, containsPair('user_id', 'eq.member'));
+    expect(check.uri.queryParameters, containsPair('status', 'eq.draft'));
+  });
+
+  test('saves study settings with a column-only update', () async {
+    await signIn();
+    final transport = SupabaseStudyDesignTransport(client, studyId, member.id);
+    respond = (_) => {'id': studyId};
+    final study = Study(studyId, member.id)
+      ..registryPublished = true
+      ..resultSharing = ResultSharing.public;
+
+    await transport.saveSettings(study);
+
+    final request = requests.single;
+    expect(request.method, 'PATCH');
+    expect(request.uri.path, '/rest/v1/study');
+    expect(request.uri.queryParameters['id'], 'eq.$studyId');
+    expect(request.body, {
+      'registry_published': true,
+      'result_sharing': 'public',
+    });
   });
 }
 

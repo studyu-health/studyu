@@ -10,7 +10,7 @@ class StudyInfoFormData({
   factory fromStudy(Study study) {
     return StudyInfoFormData(
       title: study.title ?? '',
-      description: study.description ?? '',
+      description: study.description,
       iconName: study.iconName,
       contactInfoFormData: StudyContactInfoFormData.fromStudy(study),
     );
@@ -48,10 +48,9 @@ class StudyContactInfoFormData({
     final contact = study.contact;
     return StudyContactInfoFormData(
       organization: contact.organization,
-      institutionalReviewBoard: contact.institutionalReviewBoard ?? '',
-      institutionalReviewBoardNumber:
-          contact.institutionalReviewBoardNumber ?? '',
-      researchers: contact.researchers ?? '',
+      institutionalReviewBoard: contact.institutionalReviewBoard,
+      institutionalReviewBoardNumber: contact.institutionalReviewBoardNumber,
+      researchers: contact.researchers,
       email: contact.email,
       website: contact.website,
       phone: contact.phone,
@@ -69,9 +68,7 @@ class StudyContactInfoFormData({
     contact.email = email ?? '';
     contact.website = website ?? '';
     contact.phone = phone ?? '';
-    contact.additionalInfo = (additionalInfo == null || additionalInfo!.isEmpty)
-        ? null
-        : additionalInfo;
+    contact.additionalInfo = additionalInfo;
     study.contact = contact;
     return study;
   }

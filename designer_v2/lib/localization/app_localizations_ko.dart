@@ -3011,4 +3011,16 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get designer_email_invalid_request => '입력한 내용을 확인하고 다시 시도하세요.';
+
+  @override
+  String get study_design_conflict =>
+      '다른 세션에서 연구의 이 부분을 변경했습니다. 입력한 내용은 편집기에 남아 있습니다.';
+
+  @override
+  String get study_design_publish_conflict =>
+      '초안이 변경되었습니다. 게시하기 전에 최신 버전을 검토하세요.';
+
+  @override
+  String get study_design_discard_failed_edits =>
+      '저장하지 못한 변경 사항을 버리고 마지막으로 저장된 버전을 불러옵니다.';
 }

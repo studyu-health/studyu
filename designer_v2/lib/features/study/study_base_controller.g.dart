@@ -68,7 +68,7 @@ final class StudyBaseControllerProvider<T extends StudyControllerBaseState>
 }
 
 String _$studyBaseControllerHash() =>
-    r'5440172703363f8c16a51b78e152f8ff563cb89c';
+    r'97f38709b74bf41cf8c5ef22ec2ba99505ea6a55';
 
 final class StudyBaseControllerFamily extends $Family {
   StudyBaseControllerFamily._()

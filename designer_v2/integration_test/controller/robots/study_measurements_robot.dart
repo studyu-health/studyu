@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:patrol_finders/patrol_finders.dart';
-import 'package:studyu_designer_v2/common_views/primary_button.dart';
+import 'package:studyu_designer_v2/common_views/form_buttons.dart';
 import 'package:studyu_designer_v2/localization/app_translation.dart';
 
 class const StudyMeasurementsRobot(final PatrolTester $) {
@@ -13,18 +13,12 @@ class const StudyMeasurementsRobot(final PatrolTester $) {
     await $(tr.form_array_measurement_survey_questions_new).tap();
   }
 
-  Future<void> tapSaveSurveyButton() async {
-    await $(PrimaryButton)
-        .which<PrimaryButton>((widget) => widget.text == tr.dialog_save)
+  Future<void> closeAutosavedEditor() async {
+    await $(DismissButton)
+        .which<DismissButton>((widget) => widget.text == tr.dialog_close)
         .last
         .tap();
-  }
-
-  Future<void> tapSaveSurveyQuestionButton() async {
-    await $(PrimaryButton)
-        .which<PrimaryButton>((widget) => widget.text == tr.dialog_save)
-        .last
-        .tap();
+    await $.pumpAndSettle();
   }
 
   Future<void> enterSurveyName(String surveyName) async {

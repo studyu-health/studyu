@@ -36,11 +36,13 @@ void main() {
   WidgetsFlutterBinding.ensureInitialized();
 
   setUpAll(() async {
-    await loadEnv();
-    await runAsync(prefetchEmojiFont);
-    // Turn off the # in the URLs on the web
-    usePathUrlStrategy();
-    await SecureStorage.deleteAll();
+    await runLoggedStep('initialize Designer test environment', () async {
+      await loadEnv();
+      await runAsync(prefetchEmojiFont);
+      // Turn off the # in the URLs on the web
+      usePathUrlStrategy();
+      await SecureStorage.deleteAll();
+    });
   });
 
   group('Test all', () {
@@ -51,6 +53,7 @@ void main() {
         print("GO!");
         try {
           await Test1.go($).init();
+          markTestStep('completed', 'Designer study flow');
         } catch (error, stackTrace) {
           markTestStep(
             'failure',

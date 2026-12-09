@@ -6,6 +6,7 @@ import 'package:studyu_designer_v2/common_views/form_buttons.dart';
 import 'package:studyu_designer_v2/common_views/utils.dart';
 import 'package:studyu_designer_v2/features/forms/form_view_model.dart';
 import 'package:studyu_designer_v2/features/forms/unsaved_changes_dialog.dart';
+import 'package:studyu_designer_v2/localization/app_translation.dart';
 import 'package:studyu_designer_v2/theme.dart';
 
 /// Signature for a builder that renders the widget corresponding to the
@@ -25,6 +26,7 @@ class const FormScaffold<T extends FormViewModel>({
   required final Widget body,
   final List<Widget>? actions,
   final Widget? drawer,
+  final Future<bool> Function()? autosaveBeforeClose,
   final double actionsSpacing = 8.0,
   final double actionsPadding = 24.0,
   super.key,
@@ -39,6 +41,7 @@ class _FormScaffoldState<T extends FormViewModel>()
   T get formViewModel => widget.formViewModel;
 
   ModalRoute<dynamic>? _route;
+  bool _closing = false;
 
   @override
   void didChangeDependencies() {
@@ -67,6 +70,19 @@ class _FormScaffoldState<T extends FormViewModel>()
   }
 
   Future<void> _promptBackNavigationConfirmation() async {
+    final autosave = widget.autosaveBeforeClose;
+    if (autosave != null) {
+      if (_closing) return;
+      _closing = true;
+      try {
+        if (await autosave() && mounted && Navigator.of(context).canPop()) {
+          Navigator.of(context).pop();
+        }
+      } finally {
+        _closing = false;
+      }
+      return;
+    }
     if (!formViewModel.isDirty) {
       await formViewModel.cancel();
       if (mounted) {
@@ -79,7 +95,7 @@ class _FormScaffoldState<T extends FormViewModel>()
       barrierColor: ThemeConfig.modalBarrierColor(Theme.of(context)),
       builder: (context) => const UnsavedChangesDialog(),
     );
-    if (shouldPop!) {
+    if (shouldPop == true) {
       await formViewModel.cancel();
       if (mounted && Navigator.of(context).canPop()) {
         Navigator.of(context).pop();
@@ -90,10 +106,9 @@ class _FormScaffoldState<T extends FormViewModel>()
 
   @override
   Widget build(BuildContext context) {
-    final defaultActionButtons = buildFormButtons(
-      formViewModel,
-      formViewModel.formMode,
-    );
+    final defaultActionButtons = widget.autosaveBeforeClose == null
+        ? buildFormButtons(formViewModel, formViewModel.formMode)
+        : [DismissButton(text: tr.dialog_close)];
 
     // Wraps the whole side sheet in a [ReactiveForm] widget
     Widget inForm(widget) {

@@ -205,13 +205,6 @@ class MockStudyRepository extends _i1.Mock implements _i9.StudyRepository {
   ) as _i13.Future<void>);
 
   @override
-  _i13.Future<void> launch(_i5.Study? study) => (super.noSuchMethod(
-    Invocation.method(#launch, [study]),
-    returnValue: _i13.Future<void>.value(),
-    returnValueForMissingStub: _i13.Future<void>.value(),
-  ) as _i13.Future<void>);
-
-  @override
   _i13.Future<_i5.Study> duplicateAndSave(_i5.Study? model) =>
       (super.noSuchMethod(
         Invocation.method(#duplicateAndSave, [model]),
@@ -482,6 +475,102 @@ class MockStudyRepository extends _i1.Mock implements _i9.StudyRepository {
     Invocation.method(#dispose, []),
     returnValueForMissingStub: null,
   );
+}
+
+/// A class which mocks [StudyRepositoryDelegate].
+///
+/// See the documentation for Mockito's code generation for more information.
+class MockStudyRepositoryDelegate extends _i1.Mock
+    implements _i9.StudyRepositoryDelegate {
+  @override
+  _i2.StudyUApi get apiClient => (super.noSuchMethod(
+    Invocation.getter(#apiClient),
+    returnValue: _FakeStudyUApi_0(this, Invocation.getter(#apiClient)),
+    returnValueForMissingStub: _FakeStudyUApi_0(
+      this,
+      Invocation.getter(#apiClient),
+    ),
+  ) as _i2.StudyUApi);
+
+  @override
+  _i3.IAuthRepository get authRepository => (super.noSuchMethod(
+    Invocation.getter(#authRepository),
+    returnValue: _FakeIAuthRepository_1(
+      this,
+      Invocation.getter(#authRepository),
+    ),
+    returnValueForMissingStub: _FakeIAuthRepository_1(
+      this,
+      Invocation.getter(#authRepository),
+    ),
+  ) as _i3.IAuthRepository);
+
+  @override
+  _i13.Future<List<_i5.Study>> fetchAll() => (super.noSuchMethod(
+    Invocation.method(#fetchAll, []),
+    returnValue: _i13.Future<List<_i5.Study>>.value(<_i5.Study>[]),
+    returnValueForMissingStub: _i13.Future<List<_i5.Study>>.value(
+      <_i5.Study>[],
+    ),
+  ) as _i13.Future<List<_i5.Study>>);
+
+  @override
+  _i13.Future<_i5.Study> fetch(String? modelId) => (super.noSuchMethod(
+    Invocation.method(#fetch, [modelId]),
+    returnValue: _i13.Future<_i5.Study>.value(
+      _FakeStudy_3(this, Invocation.method(#fetch, [modelId])),
+    ),
+    returnValueForMissingStub: _i13.Future<_i5.Study>.value(
+      _FakeStudy_3(this, Invocation.method(#fetch, [modelId])),
+    ),
+  ) as _i13.Future<_i5.Study>);
+
+  @override
+  _i13.Future<_i5.Study> save(_i5.Study? model) => (super.noSuchMethod(
+    Invocation.method(#save, [model]),
+    returnValue: _i13.Future<_i5.Study>.value(
+      _FakeStudy_3(this, Invocation.method(#save, [model])),
+    ),
+    returnValueForMissingStub: _i13.Future<_i5.Study>.value(
+      _FakeStudy_3(this, Invocation.method(#save, [model])),
+    ),
+  ) as _i13.Future<_i5.Study>);
+
+  @override
+  _i13.Future<void> delete(_i5.Study? model) => (super.noSuchMethod(
+    Invocation.method(#delete, [model]),
+    returnValue: _i13.Future<void>.value(),
+    returnValueForMissingStub: _i13.Future<void>.value(),
+  ) as _i13.Future<void>);
+
+  @override
+  void onError(Object? error, StackTrace? stackTrace) => super.noSuchMethod(
+    Invocation.method(#onError, [error, stackTrace]),
+    returnValueForMissingStub: null,
+  );
+
+  @override
+  _i5.Study createNewInstance() => (super.noSuchMethod(
+    Invocation.method(#createNewInstance, []),
+    returnValue: _FakeStudy_3(this, Invocation.method(#createNewInstance, [])),
+    returnValueForMissingStub: _FakeStudy_3(
+      this,
+      Invocation.method(#createNewInstance, []),
+    ),
+  ) as _i5.Study);
+
+  @override
+  _i5.Study createDuplicate(_i5.Study? model) => (super.noSuchMethod(
+    Invocation.method(#createDuplicate, [model]),
+    returnValue: _FakeStudy_3(
+      this,
+      Invocation.method(#createDuplicate, [model]),
+    ),
+    returnValueForMissingStub: _FakeStudy_3(
+      this,
+      Invocation.method(#createDuplicate, [model]),
+    ),
+  ) as _i5.Study);
 }
 
 /// A class which mocks [AuthRepository].

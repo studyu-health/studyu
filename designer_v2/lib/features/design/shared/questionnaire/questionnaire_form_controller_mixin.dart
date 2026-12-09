@@ -1,4 +1,7 @@
+import 'dart:convert';
+
 import 'package:reactive_forms/reactive_forms.dart';
+import 'package:studyu_core/core.dart';
 import 'package:studyu_designer_v2/features/design/shared/questionnaire/question/question_conditional_row_form_controller.dart';
 import 'package:studyu_designer_v2/features/design/shared/questionnaire/question/question_form_controller.dart';
 import 'package:studyu_designer_v2/features/design/shared/questionnaire/question/question_form_data.dart';
@@ -24,31 +27,104 @@ mixin WithQuestionnaireControls<D, Q extends QuestionFormViewModel>
 
   late final questionnaireControls = {'questions': questionsArray};
 
-  void setQuestionnaireControlsFrom(QuestionnaireFormData data) {
-    if (data.questionsData != null) {
-      final viewModels = data.questionsData!
-          .map((data) => provideQuestionFormViewModel(data))
-          .toList();
-      questionFormViewModels.reset(viewModels);
+  bool get useScopedConditionQuestions => false;
+  List<Question>? _incomingQuestions;
 
-      _initializeAvailableQuestionsForConditionals(viewModels);
+  void setQuestionnaireControlsFrom(
+    QuestionnaireFormData data, {
+    bool reuseQuestions = false,
+    bool resetQuestionControls = false,
+  }) {
+    if (data.questionsData != null) {
+      if (useScopedConditionQuestions) {
+        _incomingQuestions = data.toQuestionnaire().questions;
+      }
+      try {
+        final existing = {
+          if (reuseQuestions)
+            for (final question in questionModels)
+              question.questionId: question,
+        };
+        final viewModels = data.questionsData!.map((question) {
+          final viewModel = existing.remove(question.questionId);
+          if (viewModel == null) return provideQuestionFormViewModel(question);
+          if (resetQuestionControls ||
+              questionFingerprint(viewModel.buildFormData()) !=
+                  questionFingerprint(question)) {
+            viewModel.formData = question;
+          }
+          return viewModel;
+        }).toList();
+        if (viewModels.length != questionModels.length ||
+            Iterable<int>.generate(viewModels.length).any(
+              (index) => !identical(viewModels[index], questionModels[index]),
+            )) {
+          questionFormViewModels.reset(viewModels);
+        }
+        _initializeAvailableQuestionsForConditionals(viewModels);
+        for (final removed in existing.values) {
+          removed.read();
+          removed.dispose();
+        }
+      } finally {
+        _incomingQuestions = null;
+      }
     }
+  }
+
+  String questionFingerprint(QuestionFormData data) =>
+      jsonEncode(data.toQuestion());
+
+  List<Question> availableConditionQuestionsFor(String questionId) {
+    final preceding =
+        _incomingQuestions?.takeWhile(
+          (question) => question.id != questionId,
+        ) ??
+        questionModels
+            .takeWhile((question) => question.questionId != questionId)
+            .map((question) => question.buildFormData().toQuestion());
+    return preceding
+        .where(
+          (question) =>
+              question is BooleanQuestion ||
+              question is ChoiceQuestion ||
+              question is ScaleQuestion ||
+              question is FreeTextQuestion,
+        )
+        .toList();
+  }
+
+  bool get hasPendingConditionChanges =>
+      questionModels.any((question) => question.hasPendingConditionChanges);
+
+  void prepareQuestionnaireDraft() {
+    for (final question in questionModels) {
+      question.flushConditionChanges();
+      question.cleanupInvalidConditions();
+      question.flushConditionChanges();
+    }
+  }
+
+  void moveQuestion(int oldIndex, int newIndex) {
+    final question = questionModels.removeAt(oldIndex);
+    questionModels.insert(newIndex, question);
+    final control = questionsArray.removeAt(oldIndex);
+    questionsArray.insert(newIndex, control);
   }
 
   void _initializeAvailableQuestionsForConditionals(
     List<Q> questionViewModels,
   ) {
-    final questions = questionViewModels
-        .map((vm) => vm.buildFormData().toQuestion())
-        .toList();
-
-    if (questions.isNotEmpty) {
+    if (!useScopedConditionQuestions) {
+      final questions = questionViewModels
+          .map((vm) => vm.buildFormData().toQuestion())
+          .toList();
+      if (questions.isEmpty) return;
       ConditionRowFormViewModel.availableQuestions = questions;
-
-      for (final vm in questionViewModels) {
-        if (vm.questionConditionalControl.value != null) {
-          vm.initializeDeferredConditions();
-        }
+    }
+    for (final vm in questionViewModels) {
+      if (vm.questionConditionalControl.value != null) {
+        vm.initializeDeferredConditions();
       }
     }
   }

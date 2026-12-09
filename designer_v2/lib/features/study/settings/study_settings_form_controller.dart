@@ -4,13 +4,12 @@ import 'package:studyu_core/core.dart';
 import 'package:studyu_designer_v2/domain/study.dart';
 import 'package:studyu_designer_v2/features/forms/form_view_model.dart';
 import 'package:studyu_designer_v2/features/study/study_controller.dart';
-import 'package:studyu_designer_v2/repositories/study_repository.dart';
 import 'package:studyu_designer_v2/utils/performance.dart';
 
 part 'study_settings_form_controller.g.dart';
 
 class StudySettingsFormViewModel({
-  required final IStudyRepository studyRepository,
+  required final Future<Study> Function(Study) saveSettings,
   required Study initialStudy,
 }) extends FormViewModel<Study> {
   this : super(formData: initialStudy) {
@@ -68,19 +67,12 @@ class StudySettingsFormViewModel({
   }
 
   @override
-  Future save() {
-    final study = buildFormData();
-    return studyRepository.save(study);
+  Future<void> save() async {
+    formData = await saveSettings(buildFormData());
   }
 
   @override
   Map<FormMode, String> get titles => throw UnimplementedError(); // unused
-
-  void setLaunchDefaults() {
-    isPublishedToRegistryControl.value = defaultPublishedToRegistry;
-    isPublishedToRegistryResultsControl.value =
-        defaultPublishedToRegistryResults;
-  }
 }
 
 /// Provides the [FormViewModel] responsible for managing the study settings.
@@ -89,13 +81,21 @@ class StudySettingsFormViewModel({
 /// before the [StudyController]'s [Study] is available (see also: [AsyncValue])
 @riverpod
 StudySettingsFormViewModel studySettingsFormViewModel(Ref ref, String studyId) {
-  final state = ref.watch(studyControllerProvider(studyId));
+  final provider = studyControllerProvider(studyId);
   final formViewModel = StudySettingsFormViewModel(
-    studyRepository: ref.watch(studyRepositoryProvider),
-    initialStudy: state.studyValueRequired,
+    saveSettings: ref.read(provider.notifier).saveSettings,
+    initialStudy: ref.read(provider).studyValueRequired,
   );
-  ref.onDispose(() {
-    print("studySettingsFormViewModelProvider.DISPOSE");
+  ref.listen(provider, (previous, next) {
+    final currentStudy = next.studyValue;
+    final previousStudy = previous?.studyValue;
+    if (currentStudy != null &&
+        !formViewModel.isDirty &&
+        (previousStudy?.registryPublished != currentStudy.registryPublished ||
+            previousStudy?.resultSharing != currentStudy.resultSharing)) {
+      formViewModel.formData = currentStudy;
+    }
   });
+  ref.onDispose(formViewModel.dispose);
   return formViewModel;
 }

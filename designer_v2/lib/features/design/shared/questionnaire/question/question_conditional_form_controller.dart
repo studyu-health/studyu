@@ -14,6 +14,7 @@ abstract class IConditionalQuestionProperties() {
   String get currentQuestionId;
   CompositeExpression? get compositeExpression;
   bool get isReadonly;
+  bool get hasScopedConditionQuestions;
 
   FormControl<LogicType> get logicTypeControl;
   FormArray get conditionsArray;
@@ -35,7 +36,15 @@ class ConditionalQuestionFormViewModel({
   @override
   required final FormControl<QuestionConditional<dynamic>?>
   questionConditionalControl,
+  final List<Question> Function()? availableConditionQuestions,
 }) extends FormViewModel implements IConditionalQuestionProperties {
+  @override
+  bool get hasScopedConditionQuestions => availableConditionQuestions != null;
+
+  List<Question> get _availableQuestions =>
+      availableConditionQuestions?.call() ??
+      ConditionRowFormViewModel.availableQuestions;
+
   /// Flag to prevent marking form as dirty during programmatic updates
   bool _isUpdatingProgrammatically = false;
 
@@ -105,6 +114,7 @@ class ConditionalQuestionFormViewModel({
     final conditionVm = ConditionRowFormViewModel(
       currentQuestionId: currentQuestionId,
       initialExpression: initialExpression,
+      resolveAvailableQuestions: availableConditionQuestions,
     );
 
     // Set the form mode to match the parent form mode
@@ -188,7 +198,8 @@ class ConditionalQuestionFormViewModel({
           : null;
 
       // Skip update if the condition hasn't actually changed
-      if (newSerializedCondition == _lastSerializedCondition) {
+      if (newSerializedCondition == _lastSerializedCondition &&
+          (questionConditionalControl.value == null) == (composite == null)) {
         return;
       }
 
@@ -200,7 +211,10 @@ class ConditionalQuestionFormViewModel({
       // Check if we have any conditions to save
       if (composite != null && composite.expressions.isNotEmpty) {
         // Create a new QuestionConditional with the composite expression
-        final conditional = QuestionConditional.withCondition(composite);
+        final conditional = QuestionConditional.withCondition(
+          composite,
+          defaultValue: questionConditionalControl.value?.defaultValue,
+        );
 
         // Check if the value is actually different to avoid unnecessary updates
         final currentValue = questionConditionalControl.value;
@@ -245,6 +259,16 @@ class ConditionalQuestionFormViewModel({
       _syncFormControlsWithConditions();
     } finally {
       _isUpdatingCondition = false;
+    }
+  }
+
+  bool get hasPendingConditionChanges =>
+      _updateDebounceTimer?.isActive ?? false;
+
+  void flushConditionChanges() {
+    if (hasPendingConditionChanges) {
+      _updateDebounceTimer!.cancel();
+      _updateConditionImmediate();
     }
   }
 
@@ -330,18 +354,21 @@ class ConditionalQuestionFormViewModel({
 
   @override
   void setControlsFrom(dynamic data) {
+    _updateDebounceTimer?.cancel();
+    unawaited(_conditionsValueChangesSubscription?.cancel());
     // Set flag to indicate this is a programmatic update during initialization
     _isUpdatingProgrammatically = true;
 
     try {
       final conditional = questionConditionalControl.value;
+      _deferredExpressions = null;
       if (conditional != null) {
         final compositeExpression = conditional.condition;
         logicTypeControl.value = compositeExpression.logicType;
 
         conditionFormViewModels.reset(null);
 
-        if (ConditionRowFormViewModel.availableQuestions.isEmpty) {
+        if (_availableQuestions.isEmpty) {
           _deferredExpressions = compositeExpression.expressions;
         } else {
           final validExpressions = _filterValidExpressions(
@@ -354,8 +381,9 @@ class ConditionalQuestionFormViewModel({
         }
         // Synchronously update the condition after initialization to ensure
         // the parent control reflects the correct state
-        updateCondition();
+        if (_deferredExpressions == null) updateCondition();
       } else {
+        _deferredExpressions = null;
         logicTypeControl.value = LogicType.and;
         conditionFormViewModels.reset(null);
 
@@ -373,8 +401,7 @@ class ConditionalQuestionFormViewModel({
 
   @override
   void initializeDeferredConditions() {
-    if (_deferredExpressions != null &&
-        ConditionRowFormViewModel.availableQuestions.isNotEmpty) {
+    if (_deferredExpressions != null && _availableQuestions.isNotEmpty) {
       _isUpdatingProgrammatically = true;
       try {
         conditionFormViewModels.reset(null);
@@ -394,9 +421,7 @@ class ConditionalQuestionFormViewModel({
   }
 
   List<Expression> _filterValidExpressions(List<Expression> expressions) {
-    final availableQuestionIds = ConditionRowFormViewModel.availableQuestions
-        .map((q) => q.id)
-        .toSet();
+    final availableQuestionIds = _availableQuestions.map((q) => q.id).toSet();
 
     return expressions.where((expression) {
       final questionId = _extractQuestionIdFromExpression(expression);
@@ -416,9 +441,7 @@ class ConditionalQuestionFormViewModel({
 
   @override
   void cleanupInvalidConditions() {
-    final availableQuestionIds = ConditionRowFormViewModel.availableQuestions
-        .map((q) => q.id)
-        .toSet();
+    final availableQuestionIds = _availableQuestions.map((q) => q.id).toSet();
 
     final indicesToRemove = <int>[];
 
@@ -426,7 +449,10 @@ class ConditionalQuestionFormViewModel({
       final conditionVm = conditionFormViewModels.formViewModels[i];
       final questionId = conditionVm.questionIdControl.value;
 
-      if (questionId == null || !availableQuestionIds.contains(questionId)) {
+      final isInvalid = hasScopedConditionQuestions
+          ? conditionVm.hasInvalidReference
+          : questionId == null || !availableQuestionIds.contains(questionId);
+      if (isInvalid) {
         indicesToRemove.add(i);
       }
     }

@@ -27,6 +27,8 @@ class QuestionFormViewModel({
   super.formData,
   super.delegate,
   super.validationSet = StudyFormValidationSet.draft,
+  final List<Question> Function()? availableConditionQuestions,
+  final VoidCallback? onDiscreteDraftChange,
 
   /// Customized titles (if any) depending on the context of use
   final Map<FormMode, String Function()>? _titles,
@@ -75,6 +77,9 @@ class QuestionFormViewModel({
     );
   }
 
+  @override
+  bool get hasScopedConditionQuestions => availableConditionQuestions != null;
+
   // - Form fields (any question type)
 
   final FormControl<QuestionID> questionIdControl = FormControl(
@@ -85,7 +90,7 @@ class QuestionFormViewModel({
         value: defaultQuestionType,
         onValueChanged: onQuestionTypeChanged,
       );
-  final FormControl<String> questionTextControl = FormControl();
+  final FormControl<String> questionTextControl = FormControl(value: '');
   final FormControl<String> questionInfoTextControl = FormControl();
 
   @override
@@ -128,6 +133,17 @@ class QuestionFormViewModel({
   @override
   void initializeDeferredConditions() =>
       conditionalProperties.initializeDeferredConditions();
+
+  void flushConditionChanges() => conditionalProperties.flushConditionChanges();
+
+  bool get hasPendingConditionChanges =>
+      conditionalProperties.hasPendingConditionChanges;
+
+  @override
+  void dispose() {
+    conditionalProperties.dispose();
+    super.dispose();
+  }
 
   // Initialize from existing data
   /*void _initializeConditions(QuestionConditional<bool>? initialCondition) {
@@ -301,16 +317,21 @@ class QuestionFormViewModel({
   static const int kDefaultScaleMaxValue = 10;
   static const int kNumMidValueControls = 10;
   static const int kMidValueDebounceMilliseconds = 350;
+  static const int kMaxScaleRange = 1000;
 
   late final FormControl<int> scaleMinValueControl = CustomFormControl(
     value: kDefaultScaleMinValue,
     onValueChanged: (_) => _onScaleRangeChanged(),
-    onValueChangedDebounceTime: kMidValueDebounceMilliseconds,
+    onValueChangedDebounceTime: hasScopedConditionQuestions
+        ? null
+        : kMidValueDebounceMilliseconds,
   );
   late final FormControl<int> scaleMaxValueControl = CustomFormControl(
     value: kDefaultScaleMaxValue,
     onValueChanged: (_) => _onScaleRangeChanged(),
-    onValueChangedDebounceTime: kMidValueDebounceMilliseconds,
+    onValueChangedDebounceTime: hasScopedConditionQuestions
+        ? null
+        : kMidValueDebounceMilliseconds,
   );
   late final FormControl<int> _scaleRangeControl = FormControl(
     value: scaleRange,
@@ -333,6 +354,10 @@ class QuestionFormViewModel({
   int get scaleMaxValue => scaleMaxValueControl.value ?? 0;
 
   int get scaleRange => scaleMaxValue - scaleMinValue;
+
+  bool get canSaveDraft =>
+      questionType != SurveyQuestionType.scale ||
+      (scaleRange >= 1 && scaleRange <= kMaxScaleRange);
 
   List<AbstractControl<int>> get scaleAllValueControls => [
     scaleMinValueControl,
@@ -693,7 +718,11 @@ class QuestionFormViewModel({
     control: choiceResponseOptionsArray,
     validators: [
       CountWhereValidator<dynamic>(
-        (dynamic value) => value != null,
+        (dynamic value) =>
+            value is Choice &&
+            (validationSet == StudyFormValidationSet.draft &&
+                    !hasScopedConditionQuestions ||
+                value.text.trim().isNotEmpty),
         minCount: customOptionsMin,
         maxCount: customOptionsMax,
       ),
@@ -707,15 +736,13 @@ class QuestionFormViewModel({
   );
 
   FormControlValidation get scaleRangeValid {
-    const int scaleRangeValidMax = 1000;
     return FormControlValidation(
       control: _scaleRangeControl,
-      validators: [Validators.min(1), Validators.max(scaleRangeValidMax)],
+      validators: [Validators.min(1), Validators.max(kMaxScaleRange)],
       validationMessages: {
         'min': (error) => tr.form_array_response_options_scale_rangevalid_min,
-        'max': (error) => tr.form_array_response_options_scale_rangevalid_max(
-          scaleRangeValidMax,
-        ),
+        'max': (error) =>
+            tr.form_array_response_options_scale_rangevalid_max(kMaxScaleRange),
       },
     );
   }
@@ -876,10 +903,20 @@ class QuestionFormViewModel({
   late final conditionalProperties = ConditionalQuestionFormViewModel(
     currentQuestionId: questionIdControl.value!,
     questionConditionalControl: questionConditionalControl,
+    availableConditionQuestions: availableConditionQuestions,
   );
 
   void onQuestionTypeChanged(SurveyQuestionType? questionType) {
     _updateFormControls(questionType);
+    if (questionConditionalControl.value case final condition?
+        when hasScopedConditionQuestions) {
+      if (condition.defaultValue != null &&
+          formData?.questionType != questionType) {
+        questionConditionalControl.value = QuestionConditional.withCondition(
+          condition.condition,
+        );
+      }
+    }
   }
 
   void onResponseOptionsChanged(List<AbstractControl> responseOptionControls) {
@@ -925,7 +962,7 @@ class QuestionFormViewModel({
     questionIdControl.value = data.questionId;
     questionTextControl.value = data.questionText;
     questionTypeControl.value = data.questionType;
-    questionInfoTextControl.value = data.questionInfoText ?? '';
+    questionInfoTextControl.value = data.questionInfoText;
 
     questionConditionalControl.value = data.conditional;
     conditionalProperties.setControlsFrom(
@@ -1000,11 +1037,12 @@ class QuestionFormViewModel({
 
   @override
   QuestionFormData buildFormData() {
+    final questionText = questionTextControl.value ?? '';
     switch (questionType) {
       case SurveyQuestionType.bool:
         return BoolQuestionFormData(
           questionId: questionId,
-          questionText: questionTextControl.value!, // required
+          questionText: questionText,
           questionType: questionTypeControl.value!, // required
           questionInfoText: questionInfoTextControl.value,
           conditional: questionConditionalControl.value,
@@ -1012,8 +1050,7 @@ class QuestionFormViewModel({
       case SurveyQuestionType.choice:
         return ChoiceQuestionFormData(
           questionId: questionId,
-          questionText: questionTextControl.value!,
-          // required
+          questionText: questionText,
           questionType: questionTypeControl.value!,
           // required
           questionInfoText: questionInfoTextControl.value,
@@ -1028,15 +1065,14 @@ class QuestionFormViewModel({
       case SurveyQuestionType.scale:
         return ScaleQuestionFormData(
           questionId: questionId,
-          questionText: questionTextControl.value!,
-          // required
+          questionText: questionText,
           questionType: questionTypeControl.value!,
           // required
           questionInfoText: questionInfoTextControl.value,
           conditional: questionConditionalControl.value,
-          minValue: scaleMinValueControl.value!.toDouble(),
+          minValue: scaleMinValue.toDouble(),
           // non-empty formatter
-          maxValue: scaleMaxValueControl.value!.toDouble(),
+          maxValue: scaleMaxValue.toDouble(),
           // non-empty formatter
           minLabel: scaleMinLabelControl.value,
           maxLabel: scaleMaxLabelControl.value,
@@ -1052,7 +1088,7 @@ class QuestionFormViewModel({
       case SurveyQuestionType.freeText:
         return FreeTextQuestionFormData(
           questionId: questionId,
-          questionText: questionTextControl.value!, // required
+          questionText: questionText,
           questionType: questionTypeControl.value!, // required
           questionInfoText: questionInfoTextControl.value,
           conditional: questionConditionalControl.value,
@@ -1061,12 +1097,15 @@ class QuestionFormViewModel({
             freeTextLengthControl.value!.end.toInt(),
           ], // required
           textType: freeTextTypeControl.value!,
-          textTypeExpression: customRegexControl.value,
+          textTypeExpression:
+              freeTextTypeControl.value == FreeTextQuestionType.custom
+              ? customRegexControl.value
+              : null,
         );
       case SurveyQuestionType.image:
         return ImageQuestionFormData(
           questionId: questionId,
-          questionText: questionTextControl.value!, // required
+          questionText: questionText,
           questionType: questionTypeControl.value!, // required
           questionInfoText: questionInfoTextControl.value,
           conditional: questionConditionalControl.value,
@@ -1074,17 +1113,18 @@ class QuestionFormViewModel({
       case SurveyQuestionType.audio:
         return AudioQuestionFormData(
           questionId: questionId,
-          questionText: questionTextControl.value!, // required
+          questionText: questionText,
           questionType: questionTypeControl.value!, // required
           questionInfoText: questionInfoTextControl.value,
           conditional: questionConditionalControl.value,
           maxRecordingDurationSeconds:
-              maxRecordingDurationSecondsControl.value!,
+              maxRecordingDurationSecondsControl.value ??
+              kDefaultMaxRecordingDurationSeconds,
         );
       case SurveyQuestionType.fitbit:
         return FitbitQuestionFormData(
           questionId: questionId,
-          questionText: questionTextControl.value!, // required
+          questionText: questionText,
           questionType: questionTypeControl.value!, // required
           questionInfoText: questionInfoTextControl.value,
           conditional: questionConditionalControl.value,
@@ -1096,7 +1136,7 @@ class QuestionFormViewModel({
       case SurveyQuestionType.pain:
         return PainQuestionFormData(
           questionId: questionId,
-          questionText: questionTextControl.value!, // required
+          questionText: questionText,
           questionType: questionTypeControl.value!, // required
           questionInfoText: questionInfoTextControl.value,
           conditional: questionConditionalControl.value,
@@ -1104,7 +1144,7 @@ class QuestionFormViewModel({
       case SurveyQuestionType.date:
         return DateQuestionFormData(
           questionId: questionId,
-          questionText: questionTextControl.value!, // required
+          questionText: questionText,
           questionType: questionTypeControl.value!, // required
           questionInfoText: questionInfoTextControl.value,
           conditional: questionConditionalControl.value,
@@ -1144,6 +1184,7 @@ class QuestionFormViewModel({
         onExecute: () {
           final controlIdx = answerOptionsArray.controls.indexOf(model);
           answerOptionsArray.removeAt(controlIdx);
+          onDiscreteDraftChange?.call();
         },
         isDestructive: true,
         isAvailable: isNotReadonly,
@@ -1155,7 +1196,12 @@ class QuestionFormViewModel({
 
   @override
   void onNewItem() {
-    answerOptionsArray.add(FormControl<Choice>());
+    answerOptionsArray.add(
+      FormControl<Choice>(
+        value: onDiscreteDraftChange == null ? null : Choice.withId(),
+      ),
+    );
+    onDiscreteDraftChange?.call();
   }
 
   @override

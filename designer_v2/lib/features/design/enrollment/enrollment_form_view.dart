@@ -3,16 +3,19 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:reactive_forms/reactive_forms.dart';
 import 'package:studyu_core/core.dart';
 import 'package:studyu_designer_v2/common_views/async_value_widget.dart';
+import 'package:studyu_designer_v2/common_views/form_buttons.dart';
 import 'package:studyu_designer_v2/common_views/form_table_layout.dart';
 import 'package:studyu_designer_v2/common_views/sidesheet/sidesheet_form.dart';
 import 'package:studyu_designer_v2/common_views/text_paragraph.dart';
 import 'package:studyu_designer_v2/domain/participation.dart';
 import 'package:studyu_designer_v2/features/design/enrollment/consent_item_form_controller.dart';
 import 'package:studyu_designer_v2/features/design/enrollment/consent_item_form_view.dart';
+import 'package:studyu_designer_v2/features/design/enrollment/enrollment_form_controller.dart';
 import 'package:studyu_designer_v2/features/design/enrollment/screener_question_form_controller.dart';
 import 'package:studyu_designer_v2/features/design/enrollment/screener_question_logic_form_view.dart';
 import 'package:studyu_designer_v2/features/design/shared/questionnaire/question/question_conditional_form_view.dart';
 import 'package:studyu_designer_v2/features/design/shared/questionnaire/question/question_form_view.dart';
+import 'package:studyu_designer_v2/features/design/shared/questionnaire/questionnaire_draft_actions.dart';
 import 'package:studyu_designer_v2/features/design/study_design_page_view.dart';
 import 'package:studyu_designer_v2/features/design/study_form_providers.dart';
 import 'package:studyu_designer_v2/features/forms/form_list_view.dart';
@@ -103,32 +106,32 @@ class const StudyDesignEnrollmentFormView(super.studyId, {super.key})
                       control: formViewModel.questionsArray,
                       items: formViewModel.questionModels,
                       onSelectItem: (viewModel) {
-                        final routeArgs = formViewModel
-                            .buildScreenerQuestionFormRouteArgs(viewModel);
-                        _showScreenerQuestionSidesheetWithArgs(
-                          routeArgs,
+                        _showScreenerQuestion(
                           context,
-                          ref,
-                          study.questionnaire,
+                          formViewModel,
+                          viewModel,
                         );
                       },
                       getActionsAt: (viewModel, _) =>
                           formViewModel.availablePopupActions(viewModel),
                       onNewItem: () {
-                        final routeArgs = formViewModel
-                            .buildNewScreenerQuestionFormRouteArgs();
-                        _showScreenerQuestionSidesheetWithArgs(
-                          routeArgs,
-                          context,
-                          ref,
-                          study.questionnaire,
-                        );
+                        final question = formViewModel.isScreenerAutosaveEnabled
+                            ? formViewModel.addScreenerDraftQuestion()
+                            : formViewModel.provide(
+                                formViewModel
+                                    .buildNewScreenerQuestionFormRouteArgs(),
+                              );
+                        _showScreenerQuestion(context, formViewModel, question);
                       },
                       sectionDescription:
                           tr.form_array_screener_questions_description,
                       onNewItemLabel: tr.form_array_screener_questions_new,
-                      rowTitle: (viewModel) =>
-                          viewModel.formData?.questionText ?? '',
+                      rowTitle: (viewModel) {
+                        final prompt = viewModel.questionTextControl.value;
+                        return prompt == null || prompt.isEmpty
+                            ? tr.form_field_question
+                            : prompt;
+                      },
                       leadingWidget: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
@@ -173,26 +176,7 @@ class const StudyDesignEnrollmentFormView(super.studyId, {super.key})
                         );
                       },
                       reorderable: !formViewModel.isReadonly,
-                      onReorder: (oldIndex, newIndex) {
-                        var effectiveNewIndex = newIndex;
-                        if (effectiveNewIndex > oldIndex) {
-                          effectiveNewIndex -= 1;
-                        }
-                        final item = formViewModel.questionModels.removeAt(
-                          oldIndex,
-                        );
-                        formViewModel.questionModels.insert(
-                          effectiveNewIndex,
-                          item,
-                        );
-                        final controlItem = formViewModel.questionsArray
-                            .removeAt(oldIndex);
-                        formViewModel.questionsArray.insert(
-                          effectiveNewIndex,
-                          controlItem,
-                        );
-                        formViewModel.save();
-                      },
+                      onReorder: formViewModel.reorderScreenerQuestion,
                     );
                   },
                 ),
@@ -282,20 +266,27 @@ class const StudyDesignEnrollmentFormView(super.studyId, {super.key})
     );
   }
 
-  // TODO: refactor to use [RoutingIntent] for sidesheet (so that it can be triggered from controller)
-  void _showScreenerQuestionSidesheetWithArgs(
-    ScreenerQuestionFormRouteArgs routeArgs,
+  Future<void> _showScreenerQuestion(
     BuildContext context,
-    WidgetRef ref,
-    StudyUQuestionnaire questionnaire,
-  ) {
-    final formViewModel = ref.watch(
-      screenerQuestionFormViewModelProvider(routeArgs),
-    );
-
-    showFormSideSheet<ScreenerQuestionFormViewModel>(
+    EnrollmentFormViewModel enrollment,
+    ScreenerQuestionFormViewModel question,
+  ) async {
+    final autosave = enrollment.isScreenerAutosaveEnabled;
+    await showFormSideSheet<ScreenerQuestionFormViewModel>(
       context: context,
-      formViewModel: formViewModel,
+      formViewModel: question,
+      guardUnsavedChanges: !autosave,
+      actionButtons: autosave || question.isReadonly
+          ? [
+              if (!question.isReadonly)
+                QuestionnaireDraftActions(
+                  studyId: studyId,
+                  source: enrollment.screenerDraftSource,
+                  closeAfterDiscard: true,
+                ),
+              DismissButton(text: tr.dialog_close),
+            ]
+          : null,
       tabs: <FormSideSheetTab<ScreenerQuestionFormViewModel>>[
         FormSideSheetTab(
           title: tr.navlink_screener_question_content,
@@ -317,11 +308,17 @@ class const StudyDesignEnrollmentFormView(super.studyId, {super.key})
           index: 2,
           formViewBuilder: (formViewModel) => ConditionalQuestionFormView(
             formViewModel: formViewModel,
-            allQuestions: questionnaire.questions,
+            allQuestions: autosave
+                ? enrollment.availableConditionQuestionsFor(question.questionId)
+                : enrollment
+                      .buildQuestionnaireFormData()
+                      .toQuestionnaire()
+                      .questions,
           ),
         ),
       ],
     );
+    if (autosave) await enrollment.flushScreenerDraft();
   }
 
   // TODO: refactor to use [RoutingIntent] for sidesheet (so that it can be triggered from controller)

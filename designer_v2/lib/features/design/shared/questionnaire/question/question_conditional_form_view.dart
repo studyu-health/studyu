@@ -19,6 +19,10 @@ class ConditionalQuestionFormView({
   super.key,
 }) extends FormConsumerWidget {
   this {
+    if (formViewModel.hasScopedConditionQuestions) {
+      formViewModel.initializeDeferredConditions();
+      return;
+    }
     final newAvailableQuestions = availableQuestions;
     final oldAvailableQuestions = ConditionRowFormViewModel.availableQuestions;
 

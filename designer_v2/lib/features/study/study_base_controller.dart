@@ -58,7 +58,7 @@ class StudyBaseController<T extends StudyControllerBaseState>()
       studyRepository: state.studyRepository,
       router: state.router,
       currentUser: state.currentUser,
-      studyWithMetadata: wrappedModel,
+      studyWithMetadata: wrappedModel.snapshot(),
     );
   }
 
