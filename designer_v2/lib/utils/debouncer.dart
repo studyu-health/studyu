@@ -11,7 +11,7 @@ import 'package:studyu_designer_v2/utils/typings.dart';
 /// called frequently, but it is not necessary or desirable for it to
 /// execute on every call.
 abstract class ExecutionLimiter({final int milliseconds = 300}) {
-  static Timer? _timer;
+  Timer? _timer;
 
   void dispose() {
     _timer?.cancel();
@@ -58,15 +58,15 @@ class Debouncer({
 
     final timerDuration = Duration(milliseconds: milliseconds);
 
-    if (leading && !(ExecutionLimiter._timer?.isActive ?? false)) {
+    if (leading && !(_timer?.isActive ?? false)) {
       startFutureOperation();
       // start a dummy timer so that subsequent calls fall through to the
       // else-branch
-      ExecutionLimiter._timer = Timer(timerDuration, () => {});
+      _timer = Timer(timerDuration, () => {});
     } else {
       _uncompletedFutureOperation?.cancel();
-      ExecutionLimiter._timer?.cancel();
-      ExecutionLimiter._timer = Timer(timerDuration, startFutureOperation);
+      _timer?.cancel();
+      _timer = Timer(timerDuration, startFutureOperation);
     }
   }
 }
@@ -78,12 +78,9 @@ class Debouncer({
 /// recently, ensuring a minimum delay between executions.
 class Throttler({super.milliseconds = 300}) extends ExecutionLimiter {
   void call(VoidCallback callback) {
-    if (ExecutionLimiter._timer?.isActive ?? false) return;
-    ExecutionLimiter._timer?.cancel();
+    if (_timer?.isActive ?? false) return;
+    _timer?.cancel();
     callback();
-    ExecutionLimiter._timer = Timer(
-      Duration(milliseconds: milliseconds),
-      () {},
-    );
+    _timer = Timer(Duration(milliseconds: milliseconds), () {});
   }
 }

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:studyu_designer_v2/common_views/layout_single_column.dart';
 import 'package:studyu_designer_v2/common_views/layout_two_column.dart';
@@ -32,6 +33,7 @@ import 'package:studyu_designer_v2/features/design/measurements/survey/survey_fo
 import 'package:studyu_designer_v2/features/design/measurements/survey/survey_form_view.dart';
 import 'package:studyu_designer_v2/features/design/measurements/survey/survey_preview_view.dart';
 import 'package:studyu_designer_v2/features/design/reports/reports_form_view.dart';
+import 'package:studyu_designer_v2/features/design/study_form_controller.dart';
 import 'package:studyu_designer_v2/features/design/study_form_providers.dart';
 import 'package:studyu_designer_v2/features/design/study_form_scaffold.dart';
 import 'package:studyu_designer_v2/features/email/email_link_page.dart';
@@ -65,6 +67,19 @@ class RouterConf() {
   static late GoRouter router;
 
   static final List<GoRoute> routes = publicRoutes + privateRoutes;
+
+  static Future<bool> _flushStudyDraft(
+    BuildContext context,
+    GoRouterState state,
+  ) async {
+    final studyId = state.pathParameters[RouteParams.studyId]!;
+    final container = ProviderScope.containerOf(context, listen: false);
+    final provider = studyFormViewModelProvider(studyId);
+    if (container.exists(provider)) {
+      await container.read(provider).flushAutosave();
+    }
+    return true;
+  }
 
   static final List<GoRoute> publicRoutes = [
     GoRoute(
@@ -168,6 +183,7 @@ class RouterConf() {
     GoRoute(
       path: "/studies/:${RouteParams.studyId}/edit/info",
       name: studyEditInfoRouteName,
+      onExit: _flushStudyDraft,
       pageBuilder: (context, state) {
         final studyId = state.pathParameters[RouteParams.studyId]!;
         return MaterialPage(
@@ -186,6 +202,7 @@ class RouterConf() {
     GoRoute(
       path: "/studies/:${RouteParams.studyId}/edit/enrollment",
       name: studyEditEnrollmentRouteName,
+      onExit: _flushStudyDraft,
       pageBuilder: (context, state) {
         final studyId = state.pathParameters[RouteParams.studyId]!;
         return MaterialPage(
@@ -204,6 +221,7 @@ class RouterConf() {
     GoRoute(
       path: "/studies/:${RouteParams.studyId}/edit/interventions",
       name: studyEditInterventionsRouteName,
+      onExit: _flushStudyDraft,
       pageBuilder: (context, state) {
         final studyId = state.pathParameters[RouteParams.studyId]!;
         return MaterialPage(
@@ -251,6 +269,7 @@ class RouterConf() {
     GoRoute(
       path: "/studies/:${RouteParams.studyId}/edit/measurements",
       name: studyEditMeasurementsRouteName,
+      onExit: _flushStudyDraft,
       pageBuilder: (context, state) {
         final studyId = state.pathParameters[RouteParams.studyId]!;
         return MaterialPage(
@@ -279,6 +298,12 @@ class RouterConf() {
                 studyId: routeArgs.studyId,
                 formViewModelBuilder: (ref) =>
                     ref.watch(surveyFormViewModelProvider(routeArgs)),
+                autosaveBeforeClose: (survey) => survey.isDraftAutosaveEnabled
+                    ? () async {
+                        await survey.flushDraft();
+                        return !survey.isDraftDirty;
+                      }
+                    : null,
                 formViewBuilder: (formViewModel) => TwoColumnLayout.split(
                   leftWidget: MeasurementSurveyFormView(
                     formViewModel: formViewModel,
@@ -298,6 +323,7 @@ class RouterConf() {
     GoRoute(
       path: "/studies/:${RouteParams.studyId}/edit/reports",
       name: studyEditReportsRouteName,
+      onExit: _flushStudyDraft,
       pageBuilder: (context, state) {
         final studyId = state.pathParameters[RouteParams.studyId]!;
         return MaterialPage(

@@ -40,8 +40,6 @@ class StudyIntegrationController(super.$, final Study Function() _mockStudyRef)
     await studyInfoRobot.enterStudyName(mockStudy.title!);
 
     _intermediateMockStudy.title = mockStudy.title;
-    // await _endActions(); // does not work
-    await studyDesignRobot.validateChangesSaved();
   }
 
   @override
@@ -104,10 +102,10 @@ class StudyIntegrationController(super.$, final Study Function() _mockStudyRef)
           option1: question.choices[0].text,
           option2: question.choices[1].text,
         );
+        await studyMeasurementsRobot.closeAutosavedEditor();
       }
+      await studyMeasurementsRobot.closeAutosavedEditor();
     }
-    await studyMeasurementsRobot.tapSaveSurveyQuestionButton();
-    await studyMeasurementsRobot.tapSaveSurveyButton();
 
     _intermediateMockStudy.observations.addAll(observations);
     await _endActions();

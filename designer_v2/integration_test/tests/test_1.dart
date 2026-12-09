@@ -39,7 +39,8 @@ class Test1.go(PatrolTester $) extends StudyBaseTest {
     await _step('sign in: submit', authRobot.tapSignInButton);
 
     await _step('init controller from current user', () async {
-      controller.init(env.client.auth.currentUser!.id);
+      await studiesRobot.waitForStudiesScreen();
+      await controller.init(env.client.auth.currentUser!.id);
     });
 
     await _step('create study: tap new study', studiesRobot.tapNewStudyButton);

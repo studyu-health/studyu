@@ -10,11 +10,13 @@ import 'package:studyu_designer_v2/utils/comparator_utils.dart';
 class ConditionRowFormViewModel({
   required final String currentQuestionId,
   Expression? initialExpression,
+  final List<Question> Function()? resolveAvailableQuestions,
 }) extends ManagedFormViewModel<ConditionRowFormData> {
   // --- Controls ---
   final questionIdControl = FormControl<String>();
   final comparatorControl = FormControl<dynamic>();
   final valueControl = FormControl<dynamic>();
+  String? _lastSelectedQuestionId;
 
   void _updateValueForQuestionType() {
     final question = selectedQuestion;
@@ -40,6 +42,8 @@ class ConditionRowFormViewModel({
 
   // todo do not make this static, try to use a provider to get the questions
   static List<Question> availableQuestions = [];
+  List<Question> get _availableQuestions =>
+      resolveAvailableQuestions?.call() ?? availableQuestions;
   void refreshAvailableQuestions() {
     final question = selectedQuestion;
     if (question != null) {
@@ -54,11 +58,17 @@ class ConditionRowFormViewModel({
       valueControl.value = extractValue(initialExpression);
       _updateValueForQuestionType();
     }
+    _lastSelectedQuestionId = questionIdControl.value;
 
     // Listen for question selection changes
     questionIdControl.valueChanges.listen((questionId) {
+      if (questionId == _lastSelectedQuestionId ||
+          questionId != questionIdControl.value) {
+        return;
+      }
+      _lastSelectedQuestionId = questionId;
       if (questionId != null) {
-        final question = availableQuestions.firstWhereOrNull(
+        final question = _availableQuestions.firstWhereOrNull(
           (q) => q.id == questionId,
         );
         if (question?.type == BooleanQuestion.questionType) {
@@ -115,9 +125,26 @@ class ConditionRowFormViewModel({
 
   // --- Get selected question object ---
   Question? get selectedQuestion {
-    return availableQuestions.firstWhereOrNull(
+    return _availableQuestions.firstWhereOrNull(
       (q) => q.id == questionIdControl.value,
     );
+  }
+
+  bool get hasInvalidReference {
+    if (questionIdControl.value == null) return false;
+    final question = selectedQuestion;
+    if (question == null) return true;
+    final comparator = comparatorControl.value;
+    if (comparator != null &&
+        !availableComparators.any((option) => option.value == comparator)) {
+      return true;
+    }
+    final value = valueControl.value;
+    if (question is! ChoiceQuestion || value == null) return false;
+    final choiceIds = question.choices.map((choice) => choice.id).toSet();
+    return value is List
+        ? value.any((id) => !choiceIds.contains(id))
+        : !choiceIds.contains(value);
   }
 
   // --- Get available comparators for selected question ---
@@ -443,6 +470,7 @@ class ConditionRowFormViewModel({
 
   @override
   void setControlsFrom(ConditionRowFormData data) {
+    _lastSelectedQuestionId = data.questionId;
     questionIdControl.value = data.questionId;
     comparatorControl.value = data.comparator;
     valueControl.value = data.value;
@@ -450,7 +478,7 @@ class ConditionRowFormViewModel({
     // Re-run question selection logic
     final questionId = questionIdControl.value;
     if (questionId != null) {
-      final question = availableQuestions.firstWhereOrNull(
+      final question = _availableQuestions.firstWhereOrNull(
         (q) => q.id == questionId,
       );
       if (question?.type == BooleanQuestion.questionType) {

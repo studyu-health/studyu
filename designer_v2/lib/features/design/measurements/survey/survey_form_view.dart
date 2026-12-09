@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:reactive_forms/reactive_forms.dart';
-import 'package:studyu_core/core.dart';
 import 'package:studyu_designer_v2/common_views/form_buttons.dart';
 import 'package:studyu_designer_v2/common_views/form_table_layout.dart';
 import 'package:studyu_designer_v2/common_views/primary_button.dart';
@@ -14,25 +12,24 @@ import 'package:studyu_designer_v2/features/design/shared/questionnaire/question
 import 'package:studyu_designer_v2/features/design/shared/questionnaire/question/question_form_controller.dart';
 import 'package:studyu_designer_v2/features/design/shared/questionnaire/question/question_form_view.dart';
 import 'package:studyu_designer_v2/features/design/shared/questionnaire/question/types/question_type.dart';
+import 'package:studyu_designer_v2/features/design/shared/questionnaire/questionnaire_draft_actions.dart';
 import 'package:studyu_designer_v2/features/design/shared/schedule/schedule_controls_view.dart';
-import 'package:studyu_designer_v2/features/design/study_form_providers.dart';
 import 'package:studyu_designer_v2/features/forms/form_list_view.dart';
 import 'package:studyu_designer_v2/features/forms/form_validation.dart';
 import 'package:studyu_designer_v2/localization/app_translation.dart';
-import 'package:studyu_designer_v2/routing/router_config.dart';
 import 'package:studyu_designer_v2/theme.dart';
 
 class const MeasurementSurveyFormView({
   required final MeasurementSurveyFormViewModel formViewModel,
   super.key,
-}) extends ConsumerStatefulWidget {
+}) extends StatefulWidget {
   @override
-  ConsumerState<MeasurementSurveyFormView> createState() =>
+  State<MeasurementSurveyFormView> createState() =>
       _MeasurementSurveyFormViewState();
 }
 
 class _MeasurementSurveyFormViewState()
-    extends ConsumerState<MeasurementSurveyFormView> {
+    extends State<MeasurementSurveyFormView> {
   bool isStylingInformationDismissed = true;
 
   void onDismissedCallback() => setState(() {
@@ -44,6 +41,15 @@ class _MeasurementSurveyFormViewState()
     final theme = Theme.of(context);
     return Column(
       children: [
+        if (widget.formViewModel.isDraftAutosaveEnabled &&
+            !widget.formViewModel.isReadonly)
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: QuestionnaireDraftActions(
+              studyId: widget.formViewModel.study.id,
+              source: widget.formViewModel,
+            ),
+          ),
         FormTableLayout(
           rows: [
             FormTableRow(
@@ -167,17 +173,20 @@ class _MeasurementSurveyFormViewState()
                 return FormListView<QuestionFormViewModel>(
                   control: widget.formViewModel.questionsArray,
                   items: widget.formViewModel.questionModels,
-                  onSelectItem: (viewModel) =>
-                      _onSelectItem(viewModel, context, ref),
+                  onSelectItem: _showQuestion,
                   getActionsAt: (viewModel, _) =>
                       widget.formViewModel.availablePopupActions(viewModel),
-                  onNewItem: () => _onNewItem(context, ref),
+                  onNewItem: _onNewItem,
                   onNewItemLabel:
                       tr.form_array_measurement_survey_questions_new,
-                  rowTitle: (viewModel) =>
-                      viewModel.formData?.questionText ?? '',
+                  rowTitle: (viewModel) {
+                    final prompt = viewModel.questionTextControl.value;
+                    return prompt == null || prompt.isEmpty
+                        ? tr.form_field_question
+                        : prompt;
+                  },
                   rowSuffix: (context, viewModel, rowIdx) {
-                    if (viewModel.formData?.conditional != null) {
+                    if (viewModel.questionConditionalControl.value != null) {
                       return Tooltip(
                         message: tr
                             .form_array_question_visibility_logic_question_tooltip,
@@ -219,25 +228,7 @@ class _MeasurementSurveyFormViewState()
                   reorderable:
                       widget.formViewModel.questionModels.length > 1 &&
                       !widget.formViewModel.isReadonly,
-                  onReorder: (oldIndex, newIndex) {
-                    var effectiveNewIndex = newIndex;
-                    if (effectiveNewIndex > oldIndex) {
-                      effectiveNewIndex -= 1;
-                    }
-                    final item = widget.formViewModel.questionModels.removeAt(
-                      oldIndex,
-                    );
-                    widget.formViewModel.questionModels.insert(
-                      effectiveNewIndex,
-                      item,
-                    );
-                    final controlItem = widget.formViewModel.questionsArray
-                        .removeAt(oldIndex);
-                    widget.formViewModel.questionsArray.insert(
-                      effectiveNewIndex,
-                      controlItem,
-                    );
-                  },
+                  onReorder: widget.formViewModel.reorderQuestion,
                 );
               },
             );
@@ -249,61 +240,39 @@ class _MeasurementSurveyFormViewState()
     );
   }
 
-  void _onNewItem(BuildContext context, WidgetRef ref) {
-    final routeArgs = widget.formViewModel.buildNewFormRouteArgs();
-    _showSidesheetWithArgs(routeArgs, context, ref);
+  void _onNewItem() {
+    final survey = widget.formViewModel;
+    final question = survey.isDraftAutosaveEnabled
+        ? survey.addDraftQuestion()
+        : survey.provide(survey.buildNewFormRouteArgs());
+    _showQuestion(question);
   }
 
-  void _onSelectItem(
-    QuestionFormViewModel item,
-    BuildContext context,
-    WidgetRef ref,
-  ) {
-    final routeArgs = widget.formViewModel.buildFormRouteArgs(item);
-    _showSidesheetWithArgs(routeArgs, context, ref);
-  }
-
-  // TODO: refactor to use [RoutingIntent] for sidesheet (so that it can be triggered from controller)
-  void _showSidesheetWithArgs(
-    SurveyQuestionFormRouteArgs routeArgs,
-    BuildContext context,
-    WidgetRef ref,
-  ) {
-    // Get questions only from the current survey
-    /* final currentSurveyQuestions = widget.formViewModel.study.observations
-        .whereType<QuestionnaireTask>()
-        .where((obs) => obs.id == widget.formViewModel.measurementId)
-        .expand((obs) => obs.questions.questions)
-        .toList();*/
-
-    // Add current unsaved questions from the form
-    final currentUnsavedQuestions = widget
-        .formViewModel
-        .questionFormViewModels
-        .formViewModels
-        .map((vm) => vm.buildFormData().toQuestion())
-        .toList();
-
-    // Combine both lists
-    final List<Question> allAvailableQuestions = [
-      // ...currentSurveyQuestions,
-      ...currentUnsavedQuestions,
-    ];
-
-    final surveyQuestionFormViewModel = ref.watch(
-      surveyQuestionFormViewModelProvider(routeArgs),
-    );
-    showFormSideSheet<QuestionFormViewModel>(
+  Future<void> _showQuestion(QuestionFormViewModel question) async {
+    final survey = widget.formViewModel;
+    final autosave = survey.isDraftAutosaveEnabled;
+    await showFormSideSheet<QuestionFormViewModel>(
       context: context,
-      formViewModel: surveyQuestionFormViewModel,
-      actionButtons: _buildQuestionFormButtons(surveyQuestionFormViewModel),
+      formViewModel: question,
+      guardUnsavedChanges: !autosave,
+      actionButtons: autosave || question.isReadonly
+          ? [
+              if (autosave && !question.isReadonly)
+                QuestionnaireDraftActions(
+                  studyId: survey.study.id,
+                  source: survey,
+                  closeAfterDiscard: true,
+                ),
+              DismissButton(text: tr.dialog_close),
+            ]
+          : _buildQuestionFormButtons(question),
       tabs: <FormSideSheetTab<QuestionFormViewModel>>[
         FormSideSheetTab(
           title: tr.navlink_screener_question_content,
           index: 0,
           formViewBuilder: (formViewModel) => SurveyQuestionFormView(
             formViewModel: formViewModel,
-            studyId: routeArgs.studyId,
+            studyId: survey.study.id,
           ),
         ),
         FormSideSheetTab(
@@ -311,11 +280,17 @@ class _MeasurementSurveyFormViewState()
           index: 1,
           formViewBuilder: (formViewModel) => ConditionalQuestionFormView(
             formViewModel: formViewModel,
-            allQuestions: allAvailableQuestions,
+            allQuestions: autosave
+                ? survey.availableConditionQuestionsFor(question.questionId)
+                : [
+                    for (final vm in survey.questionModels)
+                      vm.buildFormData().toQuestion(),
+                  ],
           ),
         ),
       ],
     );
+    if (autosave) await survey.flushDraft();
   }
 
   List<Widget> _buildQuestionFormButtons(QuestionFormViewModel formViewModel) {

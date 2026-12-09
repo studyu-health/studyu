@@ -1180,5 +1180,8 @@
   "designer_email_rate_limit": "Too many requests. Try again later.",
   "designer_email_delivery_failed": "Email delivery failed. Try again later.",
   "designer_email_change_failed": "Could not change your email address. Check the link or request a new one.",
-  "designer_email_invalid_request": "Check the details and try again."
+  "designer_email_invalid_request": "Check the details and try again.",
+  "study_design_conflict": "Another session changed this part of the study. Your edits are still open.",
+  "study_design_publish_conflict": "The draft changed. Review the latest version before publishing.",
+  "study_design_discard_failed_edits": "Discard the edits that could not be saved and load the latest saved version."
 }

@@ -168,14 +168,6 @@ extension StudyDuplicateX on Study {
     return copy;
   }
 
-  Study asNewlyPublished() {
-    final copy = Study.fromJson(toJson());
-    copy.copyJsonIgnoredAttributes(from: this, createdAt: true);
-    copy.resetParticipantData();
-    copy.status = StudyStatus.running;
-    return copy;
-  }
-
   Study copyJsonIgnoredAttributes({
     required Study from,
     bool createdAt = false,
@@ -206,17 +198,6 @@ extension StudyDuplicateX on Study {
     participants = [];
     participantsProgress = [];
     createdAt = null;
-    return this;
-  }
-
-  Study resetParticipantData() {
-    participantCount = 0;
-    activeSubjectCount = 0;
-    endedCount = 0;
-    missedDays = [];
-    results = [];
-    participants = [];
-    participantsProgress = [];
     return this;
   }
 }

@@ -3154,4 +3154,16 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get designer_email_invalid_request =>
       'Prüfen Sie Ihre Angaben und versuchen Sie es erneut.';
+
+  @override
+  String get study_design_conflict =>
+      'Diese Stelle der Studie wurde in einer anderen Sitzung geändert. Ihre Änderungen sind noch geöffnet.';
+
+  @override
+  String get study_design_publish_conflict =>
+      'Der Entwurf wurde geändert. Prüfen Sie die aktuelle Version vor der Veröffentlichung.';
+
+  @override
+  String get study_design_discard_failed_edits =>
+      'Verwerfen Sie die Änderungen, die nicht gespeichert werden konnten, und laden Sie die letzte gespeicherte Version.';
 }

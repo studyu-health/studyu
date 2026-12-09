@@ -81,29 +81,6 @@ class StudyRepository({
     return deleteParticipantsOperation.execute();
   }
 
-  @override
-  Future<void> launch(Study study) {
-    final wrappedModel = get(study.id);
-    if (wrappedModel == null) {
-      throw ModelNotFoundException();
-    }
-
-    final publishedCopy = study.asNewlyPublished();
-
-    final publishOperation = OptimisticUpdate(
-      applyOptimistic: () => {}, // nothing to do here
-      apply: () => save(publishedCopy, runOptimistically: false),
-      rollback: () {}, // nothing to do here
-      onUpdate: () => emitUpdate(),
-      onError: (e, stackTrace) {
-        emitError(modelStreamControllers[study.id], e, stackTrace);
-      },
-    );
-
-    deleteParticipants(study);
-    return publishOperation.execute();
-  }
-
   /// This method fetches the full study object, duplicates it and saves it as a draft.
   /// Since the Study object in the dashboard is fetched with limited columns (no intervention or measurement data),
   /// we need to fetch the full columns in order to duplicate it correctly.

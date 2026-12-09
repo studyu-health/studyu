@@ -14,6 +14,7 @@ class const SyncIndicator<T>({
   required final AsyncValue<T> state,
   required final bool isDirty,
   final DateTime? lastSynced,
+  final String? errorMessage,
   final int animationDuration = 1500,
   final double iconSize = 15.0,
   super.key,
@@ -64,7 +65,7 @@ class _SyncIndicatorState()
     return widget.state.when(
       data: (data) => MouseEventsRegion(builder: buildIndicator),
       error: (error, stackTrace) => Tooltip(
-        message: tr.sync_failed,
+        message: widget.errorMessage ?? tr.sync_failed,
         child: Icon(Icons.sync_problem_outlined, size: widget.iconSize),
       ),
       loading: () => MouseEventsRegion(builder: buildIndicator),

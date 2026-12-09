@@ -63,6 +63,21 @@ class _ScaleQuestionFormViewState()
           labelControlHelpText: tr.form_field_response_scale_max_label_tooltip,
           valueControlLabel: tr.form_field_response_scale_max_value,
         ),
+        if (formViewModel.hasScopedConditionQuestions)
+          ReactiveFormConsumer(
+            builder: (context, _, _) {
+              if (formViewModel.canSaveDraft) return const SizedBox.shrink();
+              final colors = Theme.of(context).colorScheme;
+              return Text(
+                formViewModel.scaleRange < 1
+                    ? tr.form_array_response_options_scale_rangevalid_min
+                    : tr.form_array_response_options_scale_rangevalid_max(
+                        QuestionFormViewModel.kMaxScaleRange,
+                      ),
+                style: TextStyle(color: colors.error),
+              );
+            },
+          ),
         const SizedBox(height: 16.0),
         const SizedBox(height: 8.0),
         if (isMinMaxColorsVisible)

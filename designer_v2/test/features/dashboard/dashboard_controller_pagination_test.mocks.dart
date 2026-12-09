@@ -205,13 +205,6 @@ class MockStudyRepository extends _i1.Mock implements _i9.StudyRepository {
   ) as _i13.Future<void>);
 
   @override
-  _i13.Future<void> launch(_i5.Study? study) => (super.noSuchMethod(
-    Invocation.method(#launch, [study]),
-    returnValue: _i13.Future<void>.value(),
-    returnValueForMissingStub: _i13.Future<void>.value(),
-  ) as _i13.Future<void>);
-
-  @override
   _i13.Future<_i5.Study> duplicateAndSave(_i5.Study? model) =>
       (super.noSuchMethod(
         Invocation.method(#duplicateAndSave, [model]),

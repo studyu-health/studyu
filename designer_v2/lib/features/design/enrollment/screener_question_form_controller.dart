@@ -13,6 +13,8 @@ class ScreenerQuestionFormViewModel({
   super.delegate,
   super.validationSet = StudyFormValidationSet.draft,
   super.titles,
+  super.availableConditionQuestions,
+  super.onDiscreteDraftChange,
 }) extends QuestionFormViewModel
     implements IScreenerQuestionLogicFormViewModel {
   this {
@@ -67,14 +69,12 @@ class ScreenerQuestionFormViewModel({
       return;
     }
 
-    // Build new form arrays consolidated with previous values (if any)
+    final previousIndices = {
+      for (final (index, key) in _previousOptionKeys.indexed) key: index,
+    };
     final newLogicControls = responseOptionControls.map((newControl) {
-      // Consolidate with previous value (if any)
-      final idx = prevResponseOptionControls
-          .map((c) => c.value)
-          .toList()
-          .indexOf(newControl.value);
-      final newValue = (idx != -1)
+      final idx = previousIndices[_optionKey(newControl.value)];
+      final newValue = (idx != null)
           ? responseOptionsLogicControls.controls[idx].value
           : defaultResponseOptionValidity;
       return FormControl<bool>(value: newValue);
@@ -82,12 +82,8 @@ class ScreenerQuestionFormViewModel({
     final newLogicDescriptionControls = responseOptionControls.map((
       newControl,
     ) {
-      // Consolidate with previous value (if any)
-      final idx = prevResponseOptionControls
-          .map((c) => c.value)
-          .toList()
-          .indexOf(newControl.value);
-      final newValue = (idx != -1)
+      final idx = previousIndices[_optionKey(newControl.value)];
+      final newValue = (idx != null)
           ? responseOptionsLogicDescriptionControls.controls[idx].value
           : null;
       return FormControl<String>(value: newValue);
@@ -111,6 +107,9 @@ class ScreenerQuestionFormViewModel({
     responseOptionsLogicDescriptionControls.addAll(newLogicDescriptionControls);
 
     prevResponseOptionControls = responseOptionControls;
+    _previousOptionKeys = responseOptionControls
+        .map((control) => _optionKey(control.value))
+        .toList();
   }
 
   @override
@@ -134,13 +133,16 @@ class ScreenerQuestionFormViewModel({
   @override
   QuestionFormData buildFormData() {
     final data = super.buildFormData();
+    data.sourceEligibilityCriterion = formData?.sourceEligibilityCriterion;
 
     final Map<dynamic, bool> responseOptionsValidity = {};
-    for (var i = 0; i < answerOptionsControls.length; i++) {
-      final optionControl = answerOptionsControls[i];
-      final logicControl = responseOptionsLogicControls.controls[i];
-      responseOptionsValidity[optionControl.value] =
-          logicControl.value ?? defaultResponseOptionValidity;
+    final validityByKey = {
+      for (final (index, key) in _previousOptionKeys.indexed)
+        key: responseOptionsLogicControls.controls[index].value,
+    };
+    for (final option in data.responseOptions) {
+      responseOptionsValidity[option] =
+          validityByKey[_optionKey(option)] ?? defaultResponseOptionValidity;
     }
     data.responseOptionsValidity = responseOptionsValidity;
 
@@ -176,15 +178,22 @@ class ScreenerQuestionFormViewModel({
     required dynamic responseOption,
     required List<AbstractControl> controls,
   }) {
+    final optionKey = _optionKey(responseOption);
+    final index = _previousOptionKeys.indexOf(optionKey);
+    if (index >= 0) return controls[index];
     for (var i = 0; i < controls.length; i++) {
       final optionControl = answerOptionsControls[i];
       final associatedControl = controls[i];
-      if (optionControl.value == responseOption) {
+      if (_optionKey(optionControl.value) == _optionKey(responseOption)) {
         return associatedControl;
       }
     }
     return null;
   }
+
+  List<Object?> _previousOptionKeys = [];
+
+  Object? _optionKey(Object? value) => value is Choice ? value.id : value;
 
   @override
   ScreenerQuestionFormViewModel createDuplicate() {

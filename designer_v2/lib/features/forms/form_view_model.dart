@@ -107,6 +107,7 @@ abstract class FormViewModel<T>({
   Debouncer? _immediateFormChildrenListenerDebouncer;
 
   CancelableOperation? _autosaveOperation;
+  bool _disposed = false;
 
   /// Map that stores the default enabled/disabled state for each control in
   /// the [form]
@@ -461,10 +462,13 @@ abstract class FormViewModel<T>({
     int debounce = Config.formAutosaveDebounce,
     bool onlyValid = true,
   }) {
-    if (_immediateFormChildrenSubscriptions.isNotEmpty) {
+    if (_disposed || _immediateFormChildrenSubscriptions.isNotEmpty) {
       return;
     }
     listenToImmediateFormChildren((control) {
+      if (_disposed || isReadonly || !isDirty || !isValid) {
+        return Future<void>.value();
+      }
       final saveFuture = save();
       _autosaveOperation = CancelableOperation.fromFuture(saveFuture);
       return saveFuture;
@@ -522,11 +526,13 @@ abstract class FormViewModel<T>({
   }
 
   void dispose() {
+    _disposed = true;
     _immediateFormChildrenListenerDebouncer?.dispose();
     _autosaveOperation?.cancel();
-    /*for (final subscription in _immediateFormChildrenSubscriptions) {
-      subscription.pause();
-    }*/
+    for (final subscription in _immediateFormChildrenSubscriptions) {
+      unawaited(subscription.cancel());
+    }
+    _immediateFormChildrenSubscriptions.clear();
   }
 
   // - Subclass responsibility

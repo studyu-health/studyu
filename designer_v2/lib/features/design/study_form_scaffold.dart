@@ -10,6 +10,7 @@ class const StudyFormScaffold<T extends FormViewModel>({
   required final StudyID studyId,
   required final FormViewModelBuilder<T> formViewModelBuilder,
   required final FormViewBuilder<T> formViewBuilder,
+  final Future<bool> Function()? Function(T)? autosaveBeforeClose,
   super.key,
 }) extends ConsumerWidget {
   @override
@@ -24,6 +25,7 @@ class const StudyFormScaffold<T extends FormViewModel>({
         final formViewModel = formViewModelBuilder(ref);
         return FormScaffold(
           formViewModel: formViewModel,
+          autosaveBeforeClose: autosaveBeforeClose?.call(formViewModel),
           body: formViewBuilder(formViewModel),
         );
         //return formViewBuilder(formViewModel);

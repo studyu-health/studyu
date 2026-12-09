@@ -19,6 +19,10 @@ class const StudiesRobot(final PatrolTester $) {
     await $(tr.study_status_running).waitUntilVisible();
   }
 
+  Future<void> waitForStudiesScreen() async {
+    await $(tr.action_button_new_study).waitUntilVisible();
+  }
+
   Future<void> tapNewStudyButton() async {
     await $(tr.action_button_new_study).tap();
   }

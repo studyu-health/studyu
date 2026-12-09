@@ -48,7 +48,7 @@ class const StudyDesignMeasurementsFormView(super.studyId, {super.key})
                         onNewItem: formViewModel.onNewItem,
                         onNewItemLabel: tr.form_array_measurements_surveys_new,
                         rowTitle: (viewModel) =>
-                            viewModel.formData?.title ?? '',
+                            viewModel.surveyTitleControl.value ?? '',
                         sectionTitle: tr.form_array_measurements_surveys,
                         // sectionTitleDivider: false,
                         emptyIcon: Icons.content_paste_off_rounded,
@@ -58,27 +58,7 @@ class const StudyDesignMeasurementsFormView(super.studyId, {super.key})
                             .form_array_measurements_surveys_empty_description,
                         hideLeadingTrailingWhenEmpty: true,
                         reorderable: !formViewModel.isReadonly,
-                        onReorder: (oldIndex, newIndex) {
-                          var effectiveNewIndex = newIndex;
-                          if (effectiveNewIndex > oldIndex) {
-                            effectiveNewIndex -= 1;
-                          }
-                          // Reorder the view models
-                          final item = formViewModel.measurementViewModels
-                              .removeAt(oldIndex);
-                          formViewModel.measurementViewModels.insert(
-                            effectiveNewIndex,
-                            item,
-                          );
-                          // Reorder the underlying form array to match
-                          final controlItem = formViewModel.measurementsArray
-                              .removeAt(oldIndex);
-                          formViewModel.measurementsArray.insert(
-                            effectiveNewIndex,
-                            controlItem,
-                          );
-                          formViewModel.save();
-                        },
+                        onReorder: formViewModel.reorderSurvey,
                       );
                     },
                   );

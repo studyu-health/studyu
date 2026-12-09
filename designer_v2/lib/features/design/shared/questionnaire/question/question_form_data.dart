@@ -91,6 +91,7 @@ abstract class QuestionFormData({
 
   /// Mapping from response option => qualifying/disqualifying
   Map<dynamic, bool> responseOptionsValidity = {};
+  EligibilityCriterion? sourceEligibilityCriterion;
 
   List<dynamic> get responseOptions; // subclass responsibility
 
@@ -119,7 +120,10 @@ abstract class QuestionFormData({
   EligibilityCriterion? toEligibilityCriterion() {
     if (responseOptions.isEmpty) return null;
 
-    final criterion = EligibilityCriterion.withId();
+    final source = sourceEligibilityCriterion;
+    final criterion = source == null
+        ? EligibilityCriterion.withId()
+        : (EligibilityCriterion(source.id)..reason = source.reason);
     // todo implement other expression types
     final expression = ChoiceExpression()..target = questionId;
     // Screener conditions are implemented as disqualifying by default in the
@@ -149,6 +153,7 @@ abstract class QuestionFormData({
   void setResponseOptionsValidityFrom(
     List<EligibilityCriterion> eligibilityCriteria,
   ) {
+    sourceEligibilityCriterion = eligibilityCriteria.firstOrNull;
     final Map<dynamic, bool> result = {};
 
     for (final responseOption in responseOptions) {
@@ -195,7 +200,7 @@ class ChoiceQuestionFormData({
       questionId: question.id,
       questionType: SurveyQuestionType.choice,
       questionText: question.prompt ?? '',
-      questionInfoText: question.rationale ?? '',
+      questionInfoText: question.rationale,
       isMultipleChoice: question.multiple,
       isSelectionRequired: question.selectionRequired,
       answerOptions: question.choices,
@@ -271,7 +276,7 @@ class BoolQuestionFormData({
       questionId: question.id,
       questionType: SurveyQuestionType.bool,
       questionText: question.prompt ?? '',
-      questionInfoText: question.rationale ?? '',
+      questionInfoText: question.rationale,
       conditional: question.conditional,
     );
     data.setResponseOptionsValidityFrom(eligibilityCriteria);
@@ -336,7 +341,7 @@ class ImageQuestionFormData({
       questionId: question.id,
       questionType: SurveyQuestionType.image,
       questionText: question.prompt ?? '',
-      questionInfoText: question.rationale ?? '',
+      questionInfoText: question.rationale,
       conditional: question.conditional,
     );
     data.setResponseOptionsValidityFrom(eligibilityCriteria);
@@ -402,7 +407,7 @@ class AudioQuestionFormData({
       questionId: question.id,
       questionType: SurveyQuestionType.audio,
       questionText: question.prompt ?? '',
-      questionInfoText: question.rationale ?? '',
+      questionInfoText: question.rationale,
       conditional: question.conditional,
       maxRecordingDurationSeconds: question.maxRecordingDurationSeconds,
     );
@@ -498,7 +503,7 @@ class ScaleQuestionFormData({
       questionId: question.id,
       questionType: SurveyQuestionType.scale,
       questionText: question.prompt ?? '',
-      questionInfoText: question.rationale ?? '',
+      questionInfoText: question.rationale,
       maxValue: question.maximum,
       minValue: question.minimum,
       minLabel: question.minLabel,
@@ -596,7 +601,7 @@ class FreeTextQuestionFormData({
       questionId: question.id,
       questionType: SurveyQuestionType.freeText,
       questionText: question.prompt ?? '',
-      questionInfoText: question.rationale ?? '',
+      questionInfoText: question.rationale,
       textLengthRange: question.lengthRange,
       textType: question.textType,
       textTypeExpression: question.customTypeExpression,
@@ -669,7 +674,7 @@ class FitbitQuestionFormData({
       questionId: question.id,
       questionType: SurveyQuestionType.fitbit,
       questionText: question.prompt ?? '',
-      questionInfoText: question.rationale ?? '',
+      questionInfoText: question.rationale,
       types: question.types,
       conditional: question.conditional,
     );
@@ -687,7 +692,7 @@ class FitbitQuestionFormData({
         ? null
         : QuestionConditional<FitbitQuestion>.withCondition(
             conditional!.condition,
-            defaultValue: conditional?.defaultValue as FitbitQuestion,
+            defaultValue: conditional?.defaultValue as FitbitQuestion?,
           );
     return question;
   }
@@ -750,7 +755,7 @@ class PainQuestionFormData({
       questionId: question.id,
       questionType: SurveyQuestionType.pain,
       questionText: question.prompt ?? '',
-      questionInfoText: question.rationale ?? '',
+      questionInfoText: question.rationale,
       conditional: question.conditional,
     );
     data.setResponseOptionsValidityFrom(eligibilityCriteria);
@@ -819,7 +824,7 @@ class DateQuestionFormData({
       questionId: question.id,
       questionType: SurveyQuestionType.date,
       questionText: question.prompt ?? '',
-      questionInfoText: question.rationale ?? '',
+      questionInfoText: question.rationale,
       inputType: question.inputType,
       minDate: question.minDate,
       maxDate: question.maxDate,

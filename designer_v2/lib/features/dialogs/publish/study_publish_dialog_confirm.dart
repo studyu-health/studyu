@@ -1,32 +1,55 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:reactive_forms/reactive_forms.dart';
+import 'package:studyu_core/core.dart';
 import 'package:studyu_designer_v2/common_views/dialog.dart';
 import 'package:studyu_designer_v2/common_views/form_buttons.dart';
 import 'package:studyu_designer_v2/common_views/form_control_label.dart';
 import 'package:studyu_designer_v2/common_views/primary_button.dart';
 import 'package:studyu_designer_v2/domain/participation.dart';
+import 'package:studyu_designer_v2/features/design/study_form_controller.dart';
+import 'package:studyu_designer_v2/features/design/study_form_providers.dart';
+import 'package:studyu_designer_v2/features/study/realtime_study_design.dart';
 import 'package:studyu_designer_v2/features/study/settings/study_settings_form_controller.dart';
 import 'package:studyu_designer_v2/features/study/study_controller.dart';
-import 'package:studyu_designer_v2/features/study/study_page_view.dart';
 import 'package:studyu_designer_v2/localization/app_translation.dart';
+import 'package:studyu_designer_v2/services/notification_service.dart';
 import 'package:studyu_designer_v2/theme.dart';
 
-class const PublishConfirmationDialog(super.studyId, {super.key})
-    extends StudyPageWidget {
+class const PublishConfirmationDialog(final String studyId, {super.key})
+    extends ConsumerStatefulWidget {
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<PublishConfirmationDialog> createState() =>
+      _PublishConfirmationDialogState();
+}
+
+class _PublishConfirmationDialogState()
+    extends ConsumerState<PublishConfirmationDialog> {
+  final _registryControl = FormControl<bool>(
+    value: StudySettingsFormViewModel.defaultPublishedToRegistry,
+  );
+  late final _form = FormGroup({'registry': _registryControl});
+  Study? _reviewed;
+
+  @override
+  void dispose() {
+    _form.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final studyId = widget.studyId;
     final controller = ref.watch(studyControllerProvider(studyId).notifier);
     final state = ref.watch(studyControllerProvider(studyId));
-    final formViewModel = ref.watch(
-      studySettingsFormViewModelProvider(studyId),
-    );
-    formViewModel.setLaunchDefaults();
+    final reviewed = _reviewed ??= state.studyValueRequired;
+    final validator = ref.watch(studyPublishValidatorProvider(studyId));
+    final draftForm = ref.watch(studyFormViewModelProvider(studyId));
 
     final theme = Theme.of(context);
 
     return ReactiveForm(
-      formGroup: formViewModel.form,
+      formGroup: _form,
       child: StandardDialog(
         titleText: tr.study_launch_title,
         body: Column(
@@ -57,7 +80,7 @@ class const PublishConfirmationDialog(super.studyId, {super.key})
                       ),
                       const SizedBox(height: 4.0),
                       SelectableText(
-                        state.studyParticipation!.launchDescription,
+                        reviewed.participation.launchDescription,
                         style: ThemeConfig.bodyTextMuted(theme)
                             .copyWith(fontStyle: FontStyle.italic),
                       ),
@@ -106,15 +129,11 @@ class const PublishConfirmationDialog(super.studyId, {super.key})
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        ReactiveCheckbox(
-                          formControl:
-                              formViewModel.isPublishedToRegistryControl,
-                        ),
+                        ReactiveCheckbox(formControl: _registryControl),
                         const SizedBox(width: 8.0),
                         Flexible(
                           child: FormControlLabel(
-                            formControl:
-                                formViewModel.isPublishedToRegistryControl,
+                            formControl: _registryControl,
                             text: tr
                                 .study_settings_publish_study_launch_description,
                           ),
@@ -134,10 +153,28 @@ class const PublishConfirmationDialog(super.studyId, {super.key})
               return PrimaryButton(
                 text: tr.action_button_study_launch,
                 icon: null,
-                onPressedFuture: () => controller.publishStudy(
-                  toRegistry: formViewModel.isPublishedToRegistryControl.value!,
-                ),
-                //.whenComplete(() => Navigator.maybePop(context)),
+                enabled:
+                    validator.isValid &&
+                    !state.isDirty &&
+                    !state.syncState.isLoading,
+                onPressedFuture: () async {
+                  final notifications = ref.read(notificationServiceProvider);
+                  if (draftForm.hasPendingDesignEdits) {
+                    notifications.showMessage(tr.sync_dirty);
+                    return;
+                  }
+                  try {
+                    await controller.publishStudy(
+                      reviewed: reviewed,
+                      toRegistry: _registryControl.value!,
+                    );
+                  } on StudyDesignConflict {
+                    if (context.mounted) Navigator.maybePop(context);
+                    notifications.showMessage(tr.study_design_publish_conflict);
+                  } catch (_) {
+                    notifications.showMessage(tr.sync_failed);
+                  }
+                },
               );
             },
           ),

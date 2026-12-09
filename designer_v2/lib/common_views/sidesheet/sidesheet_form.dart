@@ -131,6 +131,7 @@ Future<Object?> showFormSideSheet<T extends FormViewModel>({
   bool ignoreAppBar = true,
   bool barrierDismissible = true,
   Color? barrierColor,
+  bool guardUnsavedChanges = true,
 }) {
   barrierColor ??= ThemeConfig.modalBarrierColor(Theme.of(context));
 
@@ -165,7 +166,11 @@ Future<Object?> showFormSideSheet<T extends FormViewModel>({
     ignoreAppBar: ignoreAppBar,
     barrierDismissible: barrierDismissible,
     barrierColor: barrierColor,
-    wrapRoute: (sidesheet) =>
-        _FormSidesheetPopEntry(formViewModel: formViewModel, child: sidesheet),
+    wrapRoute: guardUnsavedChanges
+        ? (sidesheet) => _FormSidesheetPopEntry(
+            formViewModel: formViewModel,
+            child: sidesheet,
+          )
+        : null,
   );
 }
