@@ -1,10 +1,16 @@
+import 'dart:convert';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:studyu_app/models/app_state.dart';
 import 'package:studyu_app/services/pending_deep_link_service.dart';
 import 'package:studyu_app/services/restore_account_service.dart';
 import 'package:studyu_core/core.dart';
-import 'package:supabase/supabase.dart';
+import 'package:studyu_flutter_common/studyu_flutter_common.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 void main() {
   group('RestoreAccountService', () {
@@ -13,9 +19,11 @@ void main() {
       'plugins.it_nomads.com/flutter_secure_storage',
     );
     final storage = <String, String>{};
+    var failAttemptDeletion = false;
 
     setUp(() {
       storage.clear();
+      failAttemptDeletion = false;
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(channel, (call) async {
             final arguments = call.arguments as Map<Object?, Object?>;
@@ -23,6 +31,10 @@ void main() {
             return switch (call.method) {
               'write' => storage[key!] = arguments['value']! as String,
               'read' => storage[key],
+              'delete'
+                  when failAttemptDeletion &&
+                      key == participantRecoveryAttemptKey =>
+                throw PlatformException(code: 'storage_unavailable'),
               'delete' => storage.remove(key),
               _ => throw UnimplementedError(call.method),
             };
@@ -34,6 +46,177 @@ void main() {
           .setMockMethodCallHandler(channel, null);
     });
     tearDown(RestoreAccountService.clearCache);
+
+    group('recovery RPC', () {
+      const recoveryUuid = '00000000-0000-0000-0000-000000000001';
+      const recoveredEmail = 'recovered@example.com';
+      const accepted = {'success': true, 'email': recoveredEmail};
+      const attemptKey = participantRecoveryAttemptKey;
+      final requests = <Map<String, dynamic>>[];
+      final rpcNames = <String>[];
+      late Object response;
+      late bool loseNextResponse;
+
+      setUp(() async {
+        SharedPreferences.setMockInitialValues({});
+        requests.clear();
+        rpcNames.clear();
+        response = accepted;
+        loseNextResponse = false;
+        final supabase = await Supabase.initialize(
+          url: 'https://example.supabase.co',
+          publishableKey: 'test',
+          accessToken: () async => null,
+          httpClient: MockClient((request) async {
+            expect(request.method, 'POST');
+            expect(request.url.path, startsWith('/rest/v1/rpc/'));
+            final rpcName = request.url.pathSegments.last;
+            rpcNames.add(rpcName);
+            if (rpcName == 'recover_account_v2') {
+              final body = jsonDecode(request.body) as Map<String, dynamic>;
+              requests.add(body);
+              expect(jsonDecode(storage[attemptKey]!), {
+                'recovery_id': body['p_recovery_id'],
+                'attempt_id': body['p_attempt_id'],
+                'password': body['p_new_password'],
+              });
+            }
+            if (loseNextResponse) {
+              loseNextResponse = false;
+              throw http.ClientException('Simulated lost response');
+            }
+            return http.Response(
+              jsonEncode(response),
+              200,
+              request: request,
+              headers: {'content-type': 'application/json'},
+            );
+          }),
+        );
+        addTearDown(supabase.dispose);
+      });
+
+      test('retries a lost response with the stored attempt', () async {
+        loseNextResponse = true;
+        final first = await RestoreAccountService.recoverAccount(BigInt.one);
+        final retry = await RestoreAccountService.recoverAccount(BigInt.one);
+
+        expect(first.error, 'recovery_network_error');
+        expect(requests, hasLength(2));
+        expect(requests.last, requests.first);
+        expect(requests.last['p_recovery_id'], recoveryUuid);
+        expect(requests.last['p_attempt_id'], isNotEmpty);
+        expect(requests.last['p_new_password'], isNotEmpty);
+        expect(retry.success, isTrue);
+        expect(retry.email, recoveredEmail);
+        expect(retry.password, requests.last['p_new_password']);
+      });
+
+      test('replaces an attempt with invalid saved JSON', () async {
+        storage[attemptKey] = '{';
+
+        final result = await RestoreAccountService.recoverAccount(BigInt.one);
+
+        expect(result.success, isTrue);
+        expect(requests.single['p_recovery_id'], recoveryUuid);
+      });
+
+      test('creates a fresh attempt for a different phrase', () async {
+        await RestoreAccountService.recoverAccount(BigInt.one);
+        final result = await RestoreAccountService.recoverAccount(BigInt.two);
+
+        expect(result.success, isTrue);
+        expect(requests, hasLength(2));
+        expect(requests.last['p_recovery_id'], isNot(recoveryUuid));
+        expect(
+          requests.last['p_attempt_id'],
+          isNot(requests.first['p_attempt_id']),
+        );
+        expect(
+          requests.last['p_new_password'],
+          isNot(requests.first['p_new_password']),
+        );
+      });
+
+      test(
+        'clears a superseded attempt and waits for an explicit retry',
+        () async {
+          response = {'success': false, 'error': 'recovery_restart_required'};
+
+          final result = await RestoreAccountService.recoverAccount(BigInt.one);
+
+          expect(result.error, 'recovery_failed');
+          expect(requests, hasLength(1));
+          expect(storage, isNot(contains(attemptKey)));
+        },
+      );
+
+      test('preserves the error from a rejected recovery request', () async {
+        response = {'success': false, 'error': 'recovery_not_found'};
+
+        final result = await RestoreAccountService.recoverAccount(BigInt.one);
+
+        expect(result.success, isFalse);
+        expect(result.error, 'recovery_not_found');
+      });
+
+      test('rejects a response with an unexpected format', () async {
+        response = [];
+
+        final result = await RestoreAccountService.recoverAccount(BigInt.one);
+
+        expect(result.success, isFalse);
+        expect(result.error, 'recovery_failed');
+      });
+
+      test('does not send an out-of-range recovery ID', () async {
+        final result = await RestoreAccountService.recoverAccount(-BigInt.one);
+
+        expect(result.error, 'invalid_recovery_id');
+        expect(rpcNames, isEmpty);
+        expect(storage, isEmpty);
+      });
+
+      test('returns no phrase when a phrase RPC fails', () async {
+        RestoreAccountService.debugCurrentUserIdGetterForTesting = () => 'user';
+        addTearDown(
+          RestoreAccountService.debugResetCurrentUserIdGetterForTesting,
+        );
+
+        loseNextResponse = true;
+        expect(await RestoreAccountService.getRecoveryPhrase(), isNull);
+        loseNextResponse = true;
+        expect(await RestoreAccountService.rotateRecoveryPhrase(), isNull);
+        expect(rpcNames, ['get_or_create_recovery', 'rotate_recovery_id']);
+      });
+
+      for (final failDeletion in [false, true]) {
+        test(
+          failDeletion
+              ? 'keeps sign-in successful if attempt deletion fails'
+              : 'clears the attempt after sign-in',
+          () async {
+            failAttemptDeletion = failDeletion;
+            RestoreAccountService.debugConfigureRecoveryForTesting(
+              storeCredentials: (_, _) async {},
+              clearActiveSubjectState: () async {},
+              signInParticipant: () async {
+                expect(storage, contains(attemptKey));
+                return true;
+              },
+            );
+            addTearDown(RestoreAccountService.debugResetRecoveryForTesting);
+
+            final result = await RestoreAccountService.performRecovery(
+              BigInt.one,
+            );
+
+            expect(result.success, isTrue);
+            expect(storage.containsKey(attemptKey), failDeletion);
+          },
+        );
+      }
+    });
 
     test('decodeRecoveryPhrase accepts German recovery phrases', () {
       final recoveryId = BigInt.parse(
