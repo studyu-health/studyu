@@ -147,17 +147,18 @@ class _StudyScaffoldState() extends ConsumerState<StudyScaffold> {
                 error: (e, str) => Container(),
               ),
             ),
-            Flexible(
-              flex: 11,
-              child: TabbedNavbar(
-                tabs: tabs,
-                selectedTab: widget.selectedTab,
-                height: widget.appbarHeight,
-                disabledBackgroundColor: theme.appBarTheme.backgroundColor,
-                disabledTooltipText: tr.navlink_unavailable_tooltip,
-                isScrollable: true,
+            if (tabs.any((tab) => tab.enabled))
+              Flexible(
+                flex: 11,
+                child: TabbedNavbar(
+                  tabs: tabs,
+                  selectedTab: widget.selectedTab,
+                  height: widget.appbarHeight,
+                  disabledBackgroundColor: theme.appBarTheme.backgroundColor,
+                  disabledTooltipText: tr.navlink_unavailable_tooltip,
+                  isScrollable: true,
+                ),
               ),
-            ),
           ],
         ),
         //backgroundColor: theme.colorScheme.primaryContainer.withOpacity(0.5),

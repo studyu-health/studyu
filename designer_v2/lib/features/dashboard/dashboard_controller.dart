@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:studyu_core/core.dart';
 import 'package:studyu_designer_v2/common_views/search.dart';
+import 'package:studyu_designer_v2/constants.dart';
 import 'package:studyu_designer_v2/domain/study.dart';
 import 'package:studyu_designer_v2/features/dashboard/dashboard_navigation.dart';
 import 'package:studyu_designer_v2/features/dashboard/dashboard_state.dart';
@@ -439,11 +440,14 @@ class DashboardController()
     _dispatch(study.id);
   }
 
-  void onClickNewStudy() {
-    final Study newStudy = _studyRepository.delegate.createNewInstance();
-    newStudy.save();
-    _dispatch(newStudy.id);
-  }
+  Future<void> onClickNewStudy() =>
+      _runStudyAction(Config.newStudyId, () async {
+        final study = _studyRepository.delegate.createNewInstance();
+        await _studyRepository.save(study, runOptimistically: false);
+        if (ref.mounted && _authRepository.currentUser?.id == study.userId) {
+          _dispatch(study.id);
+        }
+      });
 
   Future<void> pinStudy(String modelId) => _runStudyAction(modelId, () async {
     final wasUnpinned = !_userRepository.user.preferences.pinnedStudies

@@ -14,17 +14,27 @@ abstract class StudyBaseTest.go(
   super.$,
   final Study Function() selectedMockupStudy,
 ) extends StudyRobots {
-  final bool randomTest = true;
+  static const _fixtureEmail = String.fromEnvironment(
+    'STUDYU_E2E_DESIGNER_EMAIL',
+  );
+  static const _fixturePassword = String.fromEnvironment(
+    'STUDYU_E2E_DESIGNER_PASSWORD',
+  );
+
+  bool get randomTest => _fixtureEmail.isEmpty;
   final StudyIntegrationController controller = StudyIntegrationController(
     $,
     selectedMockupStudy,
   );
 
   Future<void> init() async {
+    if (_fixtureEmail.isEmpty != _fixturePassword.isEmpty) {
+      throw StateError('Set both Designer test account credentials.');
+    }
     final email = randomTest
         ? '${DateTime.now().millisecondsSinceEpoch}@studyu.health'
-        : 'test@studyu.health';
-    const password = 'password';
+        : _fixtureEmail;
+    final password = randomTest ? 'studyu-e2e-password' : _fixturePassword;
 
     await super.$.tester.pumpWidget(
       ProviderScope(

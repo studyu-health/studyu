@@ -42,7 +42,6 @@ class MockupStudies() {
       ..questions = [
         ChoiceQuestion.withId()
           ..prompt = 'Test Question B'
-          ..rationale = ''
           ..choices = [
             Choice.withId()..text = 'Test Option B1',
             Choice.withId()..text = 'Test Option B2',

@@ -25,6 +25,7 @@ import 'package:studyu_designer_v2/features/dashboard/studies_filter/filter_type
 import 'package:studyu_designer_v2/localization/app_localizations_en.dart';
 import 'package:studyu_designer_v2/localization/app_translation.dart';
 import 'package:studyu_designer_v2/repositories/auth_repository.dart';
+import 'package:studyu_designer_v2/repositories/model_repository.dart';
 import 'package:studyu_designer_v2/repositories/study_repository.dart';
 import 'package:studyu_designer_v2/repositories/user_repository.dart';
 import 'package:studyu_designer_v2/utils/model_action.dart';
@@ -34,6 +35,7 @@ import 'dashboard_controller_pagination_test.mocks.dart';
 
 @GenerateNiceMocks([
   MockSpec<StudyRepository>(),
+  MockSpec<StudyRepositoryDelegate>(),
   MockSpec<AuthRepository>(),
   MockSpec<UserRepository>(),
   MockSpec<sb.User>(),
@@ -109,7 +111,7 @@ class _Harness({
         studyRepositoryProvider.overrideWithValue(studyRepo),
         authRepositoryProvider.overrideWithValue(authRepo),
         userRepositoryProvider.overrideWithValue(userRepo),
-        dashboardDispatchProvider.overrideWithValue((_) {}),
+        dashboardDispatchProvider.overrideWithValue(dispatchedStudyIds.add),
         dashboardMyStudiesDispatchProvider.overrideWithValue(() {
           myStudiesDispatchCount++;
           unawaited(controller.setStudiesFilter(null));
@@ -140,6 +142,7 @@ class _Harness({
   late final StudyUUser studyUUser;
   late final ProviderContainer container;
   int myStudiesDispatchCount = 0;
+  final dispatchedStudyIds = <String>[];
 
   DashboardController get controller =>
       container.read(dashboardControllerProvider.notifier);
@@ -188,6 +191,26 @@ class _Harness({
 
 void main() {
   setUpAll(() => AppTranslation.setForTesting(AppLocalizationsEn()));
+
+  test('opening a new draft waits for persistence', () async {
+    final harness = _Harness();
+    final draft = _study('new-draft')..userId = harness.user.id;
+    final delegate = MockStudyRepositoryDelegate();
+    final save = Completer<WrappedModel<Study>>();
+    when(harness.studyRepo.delegate).thenReturn(delegate);
+    when(delegate.createNewInstance()).thenReturn(draft);
+    when(harness.studyRepo.save(draft, runOptimistically: false))
+        .thenAnswer((_) => save.future);
+
+    final creation = harness.controller.onClickNewStudy();
+    await harness.controller.onClickNewStudy();
+    expect(harness.dispatchedStudyIds, isEmpty);
+    verify(harness.studyRepo.save(draft, runOptimistically: false)).called(1);
+
+    save.complete(WrappedModel(draft));
+    await creation;
+    expect(harness.dispatchedStudyIds, [draft.id]);
+  });
 
   group('DashboardController pagination', () {
     test('initial fetch requests page 0 with default params', () async {

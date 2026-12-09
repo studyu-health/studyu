@@ -42,7 +42,7 @@ final class DashboardControllerProvider
 }
 
 String _$dashboardControllerHash() =>
-    r'115878f6f8508c6159c6ec3ce3d78b7221377096';
+    r'abeeca66bf72e82eca215747bd4bb5f87063d248';
 
 abstract class _$DashboardController extends $Notifier<DashboardState> {
   DashboardState build();
