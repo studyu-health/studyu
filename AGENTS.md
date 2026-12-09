@@ -65,11 +65,9 @@ These rules are a contract, not a replacement for source code, tests, or linked 
 - Android/iOS/permissions/notifications/camera/audio/Fitbit/deep-link change → validate on the
   relevant platform when available.
 - Bug fix → add a regression test when practical. Never weaken a test just to make it pass.
-- Before pushing → run `sonar analyze --staged` (or `--base dev`) to catch new SonarQube issues
-  locally. It does not compute coverage.
-- Before pushing → run `fvm dart run melos test:coverage`, then
-  `fvm dart scripts/normalize_lcov.dart coverage/sonar/lcov.info` to reproduce coverage locally.
-  The 80%-on-new-code gate itself only evaluates in CI; see `docs/sonarqube.md`.
+- Use the GitHub Actions SonarQube check for the pull request quality gate.
+- Local SonarQube scans are optional. For a requested manual scan, use `sonar-scanner` and your
+  platform's credential store. See [Optional manual scanner runs](docs/sonarqube.md#optional-manual-scanner-runs).
 - Before reporting done: state exactly which checks ran, which passed, and what you couldn't
   verify.
 

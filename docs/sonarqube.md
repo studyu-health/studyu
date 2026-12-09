@@ -126,7 +126,7 @@ condition, or discuss the exception in the pull request.
 Run these commands from the repository root:
 
 ```bash
-fvm exec melos test:coverage
+fvm dart run melos test:coverage
 fvm dart scripts/normalize_lcov.dart coverage/sonar/lcov.info
 fvm dart scripts/normalize_lcov.dart --check
 ```
@@ -135,8 +135,100 @@ fvm dart scripts/normalize_lcov.dart --check
 the package test reports and the package LCOV reports. The normalizer merges the package reports
 into `coverage/sonar/lcov.info`. This file is the only coverage input of the scan.
 
-A local run does not contact SonarQube, and it does not evaluate the quality gate. The scan
-requires `SONAR_TOKEN` and `SONAR_HOST_URL`, so it runs in GitHub Actions only.
+These commands generate reports locally. The GitHub Actions workflow runs the standard SonarQube
+scan and reports the pull request quality gate.
+
+## Optional manual scanner runs
+
+Install [SonarScanner CLI](https://docs.sonarsource.com/sonarqube-community-build/analyzing-source-code/scanners/sonarscanner)
+for your platform. StudyU runs Community Build. `sonar analyze --staged` requires Vortex, which is
+unavailable on this server. The browser login from `sonar auth login` applies to the `sonar` CLI.
+
+### Save your scanner token once
+
+Sign in to [StudyU SonarQube](https://sonar.cloud.studyu.health) and open **My Account → Security**.
+Generate a **Project Analysis Token** for `studyu-health_studyu`. Save the token in your platform's
+credential store with the command below. Enter the token at the hidden prompt. Repeat this step
+when you replace the token.
+
+**macOS.** Use the system Keychain.
+
+```sh
+security add-generic-password -U -a "$(id -un)" -s studyu-sonar-scanner -w
+```
+
+**Windows.** Use Windows Credential Manager through the [Python Keyring CLI](https://keyring.readthedocs.io/en/stable/#command-line-utility).
+If you use `pipx`, install the CLI with `pipx install keyring`. Run this command in PowerShell.
+
+```powershell
+keyring -b keyring.backends.Windows.WinVaultKeyring set studyu-sonar-scanner scanner
+```
+
+**Linux.** Use `secret-tool` with an unlocked [Secret Service keyring](https://manpages.debian.org/trixie/libsecret-tools/secret-tool.1.en.html).
+On Debian and Ubuntu, `secret-tool` comes from `libsecret-tools`. On a headless machine without a
+keyring, use GitHub Actions for the scan.
+
+```sh
+secret-tool store --label='StudyU SonarScanner' service studyu-sonar-scanner account "$(id -un)"
+```
+
+### Run the scanner
+
+Run the scanner from the repository root. It uploads source code and reports to the StudyU server.
+The commands use a separate SonarQube branch for your OS account and current Git branch.
+
+On macOS or Linux, run this block to generate fresh reports and scan. The scanner receives the
+saved token in its process environment.
+
+```sh
+(
+  set +x
+  set -e
+  unset SONAR_TOKEN sonar_token
+  case "$(uname -s)" in
+    Darwin) sonar_token="$(security find-generic-password -a "$(id -un)" -s studyu-sonar-scanner -w)" ;;
+    Linux) sonar_token="$(secret-tool lookup service studyu-sonar-scanner account "$(id -un)")" ;;
+  esac
+  test -n "${sonar_token:-}"
+  git_branch="$(git rev-parse --abbrev-ref HEAD)"
+
+  fvm dart run melos test:coverage
+  fvm dart scripts/normalize_lcov.dart coverage/sonar/lcov.info
+  fvm dart analyze --no-fatal-warnings --format=machine > coverage/sonar/dart-analyze.txt
+
+  SONAR_TOKEN="$sonar_token" SONAR_HOST_URL=https://sonar.cloud.studyu.health \
+    sonar-scanner "-Dsonar.branch.name=local-scan/$(id -un)/$git_branch"
+)
+```
+
+The workspace coverage command uses a POSIX shell and the coverage normalizer expects POSIX
+paths. For the full scan with fresh reports on Windows, use GitHub Actions or run the Linux
+procedure in WSL with the Linux SDK and a Secret Service keyring. For a native Windows scanner
+run with reports already prepared for the current checkout, use PowerShell.
+
+```powershell
+& {
+    $branch = git rev-parse --abbrev-ref HEAD
+    if ($LASTEXITCODE -ne 0) { throw 'Open the StudyU repository root first.' }
+
+    $token = keyring -b keyring.backends.Windows.WinVaultKeyring get studyu-sonar-scanner scanner
+    if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($token)) {
+        throw 'Save the StudyU token in Windows Credential Manager first.'
+    }
+
+    $previousToken = $env:SONAR_TOKEN
+    $previousHost = $env:SONAR_HOST_URL
+    try {
+        $env:SONAR_TOKEN = $token
+        $env:SONAR_HOST_URL = 'https://sonar.cloud.studyu.health'
+        sonar-scanner.bat "-Dsonar.branch.name=local-scan/$env:USERNAME/$branch"
+        if ($LASTEXITCODE -ne 0) { throw "SonarScanner exited with code $LASTEXITCODE." }
+    } finally {
+        $env:SONAR_TOKEN = $previousToken
+        $env:SONAR_HOST_URL = $previousHost
+    }
+}
+```
 
 ## Known limits
 
