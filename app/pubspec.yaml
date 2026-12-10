@@ -13,8 +13,8 @@ resolution: workspace
 dependencies:
   camera: ^0.12.1
   collection: ^1.19.1
-  cross_file: ^0.3.5+5
-  cupertino_icons: ^1.0.9
+  cross_file: ^0.4.0
+  cupertino_icons: ^2.0.0
   fitbitter:
     git:
       url: https://github.com/hpi-studyu/fitbitter.git
@@ -25,7 +25,7 @@ dependencies:
   flutter_driver:
     sdk: flutter
   flutter_file_dialog: ^3.3.2
-  flutter_local_notifications: ^22.3.1
+  flutter_local_notifications: ^23.0.4
   flutter_localizations:
     sdk: flutter
   flutter_material_design_icons: ^3.1.0+7447
