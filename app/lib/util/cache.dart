@@ -195,8 +195,7 @@ class Cache() {
 
       // Check user email
       if (await SecureStorage.containsKey('user_email')) {
-        final userEmail = await SecureStorage.read('user_email');
-        debugInfo.writeln('User Email: $userEmail');
+        debugInfo.writeln('User Email: EXISTS');
       } else {
         debugInfo.writeln('User Email: NOT FOUND');
       }
@@ -212,8 +211,8 @@ class Cache() {
           debugInfo.writeln(
             '  - Progress Count: ${cachedSubject.progress.length}',
           );
-        } catch (e) {
-          debugInfo.writeln('  - Error loading cached subject: $e');
+        } catch (_) {
+          debugInfo.writeln('  - Could not load cached subject');
         }
       } else {
         debugInfo.writeln('Cache Subject: NOT FOUND');
@@ -225,8 +224,8 @@ class Cache() {
       } else {
         debugInfo.writeln('User Password: NOT FOUND');
       }
-    } catch (e) {
-      debugInfo.writeln('Error retrieving cached data: $e');
+    } catch (_) {
+      debugInfo.writeln('Could not read cached data');
     }
 
     return debugInfo.toString();

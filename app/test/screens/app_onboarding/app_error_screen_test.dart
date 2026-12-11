@@ -79,4 +79,64 @@ void main() {
 
     expect(Uri.parse(launchedUrl!).path, 'researcher@example.org');
   });
+
+  testWidgets(
+    'copies cached diagnostics and the storage report from Study unavailable',
+    (tester) async {
+      final messenger = tester.binding.defaultBinaryMessenger;
+      const storageChannel = MethodChannel(
+        'plugins.it_nomads.com/flutter_secure_storage',
+      );
+      const androidStorageChannel = MethodChannel(
+        'health.studyu.app/secure_storage_diagnostics',
+      );
+      String? clipboard;
+      messenger.setMockMethodCallHandler(storageChannel, (call) async {
+        expect(call.method, 'containsKey');
+        return (call.arguments as Map)['key'] == userEmailKey;
+      });
+      messenger.setMockMethodCallHandler(androidStorageChannel, (call) async {
+        expect(call.method, 'readKeys');
+        return [userEmailKey, 'onboarded'];
+      });
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') {
+          clipboard = (call.arguments as Map)['text'] as String;
+        }
+        return null;
+      });
+      addTearDown(() {
+        messenger.setMockMethodCallHandler(storageChannel, null);
+        messenger.setMockMethodCallHandler(androidStorageChannel, null);
+        messenger.setMockMethodCallHandler(SystemChannels.platform, null);
+      });
+
+      await tester.pumpWidget(
+        const MaterialApp(
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          locale: Locale('en'),
+          home: AppErrorScreen(reason: AppErrorReason.deletedStudy),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final report = tester
+          .widget<SelectableText>(find.byType(SelectableText))
+          .data;
+      expect(report, contains('Cached User Data Debug Info'));
+      expect(report, contains('User Email: EXISTS'));
+      expect(report, contains('Secure storage (2 entries)'));
+      expect(report, contains('user_password: MISSING'));
+      expect(report, contains('onboarded'));
+
+      final copy = find.text('Copy all');
+      await tester.ensureVisible(copy);
+      await tester.tap(copy);
+      await tester.pumpAndSettle();
+
+      expect(clipboard, report);
+    },
+    variant: const TargetPlatformVariant({TargetPlatform.android}),
+  );
 }
