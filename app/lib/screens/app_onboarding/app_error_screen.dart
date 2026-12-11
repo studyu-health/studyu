@@ -32,7 +32,6 @@ class const AppErrorScreen({
 
 class _AppErrorScreenState() extends State<AppErrorScreen> {
   String? cachedUserData;
-  bool isLoadingData = true;
 
   @override
   void initState() {
@@ -43,10 +42,7 @@ class _AppErrorScreenState() extends State<AppErrorScreen> {
   Future<void> _loadCachedUserData() async {
     final data = await Cache.getCachedUserData();
     if (!mounted) return;
-    setState(() {
-      cachedUserData = data;
-      isLoadingData = false;
-    });
+    setState(() => cachedUserData = data);
   }
 
   @override
@@ -89,13 +85,10 @@ class _AppErrorScreenState() extends State<AppErrorScreen> {
                 if (widget.reason == AppErrorReason.deletedStudy)
                   SecureStorageDebugCard(
                     cachedInformation: cachedUserData,
-                    isLoadingCachedInformation: isLoadingData,
+                    isLoadingCachedInformation: cachedUserData == null,
                   )
                 else
-                  DebugInformationCard(
-                    information: cachedUserData ?? 'No data available',
-                    isLoading: isLoadingData,
-                  ),
+                  DebugInformationCard(information: cachedUserData),
                 const SizedBox(height: 24),
                 // Action buttons
                 Row(

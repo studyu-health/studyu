@@ -5,14 +5,14 @@ import 'package:studyu_app/l10n/app_localizations.dart';
 
 class const DebugInformationCard({
   super.key,
-  required final String information,
-  final bool isLoading = false,
+  required final String? information,
   final bool canCopy = false,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final l10n = AppLocalizations.of(context)!;
+    final report = information;
     const textStyle = TextStyle(fontFamily: 'monospace', fontSize: 12);
 
     return Card(
@@ -34,14 +34,16 @@ class const DebugInformationCard({
                 if (canCopy)
                   Flexible(
                     child: TextButton(
-                      onPressed: isLoading ? null : () => _copyAll(context),
+                      onPressed: report == null
+                          ? null
+                          : () => _copyAll(context, report),
                       child: Text(l10n.copy_all_information),
                     ),
                   ),
               ],
             ),
             const SizedBox(height: 12),
-            if (isLoading)
+            if (report == null)
               const Center(child: CircularProgressIndicator())
             else
               Container(
@@ -52,8 +54,8 @@ class const DebugInformationCard({
                   border: Border.all(color: theme.colorScheme.outlineVariant),
                 ),
                 child: canCopy
-                    ? SelectableText(information, style: textStyle)
-                    : Text(information, style: textStyle),
+                    ? SelectableText(report, style: textStyle)
+                    : Text(report, style: textStyle),
               ),
           ],
         ),
@@ -61,11 +63,11 @@ class const DebugInformationCard({
     );
   }
 
-  Future<void> _copyAll(BuildContext context) async {
+  Future<void> _copyAll(BuildContext context, String report) async {
     final l10n = AppLocalizations.of(context)!;
     String message;
     try {
-      await Clipboard.setData(ClipboardData(text: information));
+      await Clipboard.setData(ClipboardData(text: report));
       message = l10n.all_information_copied;
     } on PlatformException {
       message = 'Could not copy. Select the text to copy it manually.';

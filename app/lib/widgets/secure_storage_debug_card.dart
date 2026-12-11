@@ -27,14 +27,15 @@ class _SecureStorageDebugCardState() extends State<SecureStorageDebugCard> {
     return FutureBuilder<String>(
       future: _report,
       builder: (context, snapshot) => DebugInformationCard(
-        information: [
-          if (widget.cachedInformation case final information?)
-            information.trimRight(),
-          snapshot.data ?? 'Could not read secure storage.',
-        ].join('\n\n'),
-        isLoading:
+        information:
             widget.isLoadingCachedInformation ||
-            snapshot.connectionState != ConnectionState.done,
+                snapshot.connectionState != ConnectionState.done
+            ? null
+            : [
+                if (widget.cachedInformation case final information?)
+                  information.trimRight(),
+                snapshot.data ?? 'Could not read secure storage.',
+              ].join('\n\n'),
         canCopy: true,
       ),
     );

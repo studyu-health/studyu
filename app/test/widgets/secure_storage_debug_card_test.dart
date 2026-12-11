@@ -24,6 +24,14 @@ Future<void> showCard(WidgetTester tester) async {
 }
 
 void main() {
+  tearDown(() {
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(storageChannel, null);
+    messenger.setMockMethodCallHandler(androidStorageChannel, null);
+    messenger.setMockMethodCallHandler(SystemChannels.platform, null);
+  });
+
   testWidgets(
     'copies the displayed report without values or private key names',
     (tester) async {
@@ -47,11 +55,6 @@ void main() {
         }
         return null;
       });
-      addTearDown(() {
-        messenger.setMockMethodCallHandler(storageChannel, null);
-        messenger.setMockMethodCallHandler(SystemChannels.platform, null);
-      });
-
       await showCard(tester);
 
       final report = tester
@@ -91,11 +94,6 @@ recovery_phrase_pending_[redacted]''');
         calls.add(call.method);
         return null;
       });
-      addTearDown(() {
-        messenger.setMockMethodCallHandler(androidStorageChannel, null);
-        messenger.setMockMethodCallHandler(storageChannel, null);
-      });
-
       await showCard(tester);
 
       expect(calls, ['readKeys']);
@@ -118,11 +116,6 @@ recovery_phrase_pending_[redacted]''');
         }
         return null;
       });
-      addTearDown(() {
-        messenger.setMockMethodCallHandler(androidStorageChannel, null);
-        messenger.setMockMethodCallHandler(SystemChannels.platform, null);
-      });
-
       await showCard(tester);
       await tester.tap(find.text('Copy all'));
       await tester.pumpAndSettle();
