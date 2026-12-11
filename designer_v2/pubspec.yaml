@@ -11,7 +11,7 @@ environment:
 resolution: workspace
 
 dependencies:
-  archive: ^4.0.9
+  archive: ^4.7.1
   async: ^2.13.1
   collection: ^1.19.1
   csv: ^8.0.0
@@ -26,31 +26,31 @@ dependencies:
   flutter_localizations:
     sdk: flutter
   flutter_material_design_icons: ^3.1.0+7447
-  flutter_riverpod: ^3.4.3
+  flutter_riverpod: ^3.5.0
   flutter_web_plugins:
     sdk: flutter
-  go_router: ^18.0.1
+  go_router: ^18.1.5
   intl: ^0.20.3
-  material_color_utilities: ^0.13.0 # integration_test
-  package_info_plus: ^10.2.1
+  material_color_utilities: ^0.13.1 # integration_test
+  package_info_plus: ^10.2.2
   pointer_interceptor: ^0.10.1+3
   pretty_qr_code: ^3.6.0
   reactive_color_picker: ^2.2.2
   reactive_forms: ^18.2.2
   reactive_multi_select_flutter: ^2.0.2
   reactive_range_slider: ^2.1.1
-  riverpod_annotation: ^4.0.7
+  riverpod_annotation: ^4.0.8
   rxdart: ^0.28.0
   studyu_core: ^4.10.0
   studyu_flutter_common: ^1.11.0
-  supabase: ^2.16.1
-  supabase_flutter: ^2.17.2
-  url_launcher: ^6.3.2
+  supabase: ^2.16.5
+  supabase_flutter: ^2.18.3
+  url_launcher: ^6.3.3
   uuid: ^4.6.0
-  web: ^1.1.1
+  web: ^1.1.2
 
 dev_dependencies:
-  build_runner: ^2.16.1
+  build_runner: ^2.17.1
   # flutter_launcher_icons: ^0.14.4
   # Deprecated? icons_launcher may be an alternative.
   fake_async: ^1.3.3
@@ -62,9 +62,9 @@ dev_dependencies:
   json_diff: ^0.2.1
   lint: ^2.14.0
   mockito: ^5.8.1
-  patrol_finders: ^3.6.0
-  riverpod_generator: ^4.0.9
-  test: ^1.31.0
+  patrol_finders: ^3.7.1
+  riverpod_generator: ^4.0.10
+  test: ^1.33.0
 
 flutter:
   uses-material-design: true
