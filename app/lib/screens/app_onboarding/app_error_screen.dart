@@ -5,6 +5,8 @@ import 'package:studyu_app/app_router.dart';
 import 'package:studyu_app/l10n/app_localizations.dart';
 import 'package:studyu_app/util/cache.dart';
 import 'package:studyu_app/util/schedule_notifications.dart';
+import 'package:studyu_app/widgets/debug_information_card.dart';
+import 'package:studyu_app/widgets/secure_storage_debug_card.dart';
 import 'package:studyu_core/core.dart';
 import 'package:studyu_flutter_common/studyu_flutter_common.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -39,18 +41,12 @@ class _AppErrorScreenState() extends State<AppErrorScreen> {
   }
 
   Future<void> _loadCachedUserData() async {
-    try {
-      final data = await Cache.getCachedUserData();
-      setState(() {
-        cachedUserData = data;
-        isLoadingData = false;
-      });
-    } catch (e) {
-      setState(() {
-        cachedUserData = 'Error loading cached data: $e';
-        isLoadingData = false;
-      });
-    }
+    final data = await Cache.getCachedUserData();
+    if (!mounted) return;
+    setState(() {
+      cachedUserData = data;
+      isLoadingData = false;
+    });
   }
 
   @override
@@ -90,47 +86,16 @@ class _AppErrorScreenState() extends State<AppErrorScreen> {
                   style: const TextStyle(fontSize: 16),
                 ),
                 const SizedBox(height: 24),
-                // Debug information section
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16.0),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            const Icon(MdiIcons.informationOutline),
-                            const SizedBox(width: 8),
-                            Text(
-                              'Debug Information',
-                              style: Theme.of(context).textTheme.titleMedium,
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 12),
-                        if (isLoadingData)
-                          const Center(child: CircularProgressIndicator())
-                        else
-                          Container(
-                            width: double.infinity,
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                              color: Colors.grey[100],
-                              borderRadius: BorderRadius.circular(8),
-                              border: Border.all(color: Colors.grey[300]!),
-                            ),
-                            child: Text(
-                              cachedUserData ?? 'No data available',
-                              style: const TextStyle(
-                                fontFamily: 'monospace',
-                                fontSize: 12,
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
+                if (widget.reason == AppErrorReason.deletedStudy)
+                  SecureStorageDebugCard(
+                    cachedInformation: cachedUserData,
+                    isLoadingCachedInformation: isLoadingData,
+                  )
+                else
+                  DebugInformationCard(
+                    information: cachedUserData ?? 'No data available',
+                    isLoading: isLoadingData,
                   ),
-                ),
                 const SizedBox(height: 24),
                 // Action buttons
                 Row(
