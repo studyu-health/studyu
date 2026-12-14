@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:studyu_designer_v2/features/design/interventions/study_schedule_form_controller_mixin.dart';
@@ -23,6 +24,15 @@ void main() {
     );
     expect(find.text('Blind interventions'), findsOneWidget);
     expect(tester.widget<Switch>(find.byType(Switch)).value, isFalse);
+    final label = find.text(tr.blind_interventions_label);
+    await tester.tap(label, kind: PointerDeviceKind.mouse);
+    await tester.pumpAndSettle();
+    expect(controls.blindInterventionsControl.value, isTrue);
+    expect(controls.blindInterventionsControl.dirty, isTrue);
+    expect(tester.widget<Switch>(find.byType(Switch)).value, isTrue);
+    await tester.tap(label, kind: PointerDeviceKind.mouse);
+    await tester.pumpAndSettle();
+    expect(tester.widget<Switch>(find.byType(Switch)).value, isFalse);
     await tester.tap(find.byType(Switch));
     await tester.pumpAndSettle();
     final saved = controls.buildStudyScheduleFormData().toStudySchedule();
@@ -34,6 +44,12 @@ void main() {
     await tester.tap(find.byType(Switch));
     await tester.pumpAndSettle();
     expect(controls.buildStudyScheduleFormData().blindInterventions, isFalse);
+    controls.blindInterventionsControl.markAsDisabled();
+    await tester.pumpAndSettle();
+    await tester.tap(label, kind: PointerDeviceKind.mouse);
+    await tester.pumpAndSettle();
+    expect(controls.blindInterventionsControl.value, isFalse);
+    expect(tester.widget<Switch>(find.byType(Switch)).onChanged, isNull);
   });
 
   testWidgets('number of cycles uses a dropdown from 1 to 9', (tester) async {

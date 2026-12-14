@@ -228,20 +228,14 @@ class _StudyScheduleFormViewState() extends State<StudyScheduleFormView> {
               control: widget.formViewModel.blindInterventionsControl,
               label: tr.blind_interventions,
               labelHelpText: tr.blind_interventions_tooltip,
-              input: Row(
-                children: [
-                  ReactiveSwitch(
-                    formControl: widget.formViewModel.blindInterventionsControl,
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: FormControlLabel(
-                      formControl:
-                          widget.formViewModel.blindInterventionsControl,
-                      text: tr.blind_interventions_label,
-                    ),
-                  ),
-                ],
+              input: ReactiveSwitchListTile(
+                formControl: widget.formViewModel.blindInterventionsControl,
+                controlAffinity: ListTileControlAffinity.leading,
+                contentPadding: EdgeInsets.zero,
+                title: Text(
+                  tr.blind_interventions_label,
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
               ),
             ),
             // TODO washout
