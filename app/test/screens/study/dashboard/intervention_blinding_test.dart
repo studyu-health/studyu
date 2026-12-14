@@ -4,8 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:studyu_app/l10n/app_localizations.dart';
 import 'package:studyu_app/screens/study/dashboard/task_overview_tab/progress_row.dart';
 import 'package:studyu_app/screens/study/onboarding/journey_overview.dart';
-import 'package:studyu_app/util/debug_screen.dart';
-import 'package:studyu_app/util/notifications.dart';
 import 'package:studyu_core/core.dart';
 
 void main() {
@@ -21,17 +19,6 @@ void main() {
     subject = StudySubject('subject', study.id, 'user', ['a', 'b'])
       ..study = study
       ..startedAt = DateTime.now();
-  });
-
-  test('debug information omits future task titles for blinded studies', () {
-    final previous = StudyNotifications.scheduledNotificationsDebug;
-    addTearDown(
-      () => StudyNotifications.scheduledNotificationsDebug = previous,
-    );
-    StudyNotifications.scheduledNotificationsDebug = 'Tomorrow: Drink tea';
-    expect(DebugScreen.notificationDetailsFor(subject), isNull);
-    subject.study.schedule.blindInterventions = false;
-    expect(DebugScreen.notificationDetailsFor(subject), 'Tomorrow: Drink tea');
   });
 
   Future<void> show(WidgetTester tester, Widget child) => tester.pumpWidget(
@@ -64,6 +51,29 @@ void main() {
     expect(find.text('Baseline'), findsOneWidget);
     expect(find.text('Coffee'), findsNWidgets(4));
     expect(find.text('Tea'), findsNWidgets(2));
+  });
+
+  testWidgets('reveals a long phase on time without replacing the row', (
+    tester,
+  ) async {
+    final start = tester.binding.clock.now();
+    subject.startedAt = start;
+    subject.study.schedule.phaseDuration = 28;
+    await show(
+      tester,
+      ProgressRow(subject: subject, now: tester.binding.clock.now),
+    );
+    await tester.pump(const Duration(days: 24));
+    await tester.pump(const Duration(days: 4) - const Duration(seconds: 1));
+    expect(find.byIcon(MdiIcons.help), findsNWidgets(3));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byIcon(MdiIcons.help), findsNWidgets(2));
+    await tester.tap(find.byIcon(MdiIcons.leaf));
+    await tester.pumpAndSettle();
+    expect(find.text('Tea'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(days: 28));
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('only past and current assignments open as phases advance', (

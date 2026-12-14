@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -7,18 +8,58 @@ import 'package:studyu_app/util/intervention.dart';
 import 'package:studyu_app/widgets/intervention_card.dart';
 import 'package:studyu_core/core.dart';
 
-class const ProgressRow({super.key, final StudySubject? subject})
-    extends StatefulWidget {
+class const ProgressRow({
+  super.key,
+  final StudySubject? subject,
+  final DateTime Function() now = DateTime.now,
+}) extends StatefulWidget {
   @override
   State<ProgressRow> createState() => _ProgressRowState();
 }
 
 class _ProgressRowState() extends State<ProgressRow> {
+  Timer? _phaseTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    _schedulePhaseRefresh();
+  }
+
+  @override
+  void didUpdateWidget(ProgressRow oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _schedulePhaseRefresh();
+  }
+
+  void _schedulePhaseRefresh() {
+    _phaseTimer?.cancel();
+    final subject = widget.subject!;
+    final schedule = subject.study.schedule;
+    if (!schedule.blindInterventions) return;
+    final now = widget.now();
+    final next = subject.getInterventionIndexForDate(now) + 1;
+    if (next >= schedule.numberOfPhases) return;
+    final delay = subject.startOfPhase(next).difference(now);
+    // Browser timers cannot represent delays longer than about 24.8 days.
+    const maxDelay = Duration(days: 24);
+    _phaseTimer = Timer(delay > maxDelay ? maxDelay : delay, () {
+      setState(() {});
+      _schedulePhaseRefresh();
+    });
+  }
+
+  @override
+  void dispose() {
+    _phaseTimer?.cancel();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
-    final now = DateTime.now();
+    final now = widget.now();
     final currentPhase = widget.subject!.getInterventionIndexForDate(now);
     final schedule = widget.subject!.study.schedule;
 
