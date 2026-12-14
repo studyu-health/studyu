@@ -1679,4 +1679,14 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get time_format_24_hour => '24시간제 (14:30)';
+
+  @override
+  String journey_blind_summary(num days, num phases) {
+    return '총 $phases단계 · 단계당 $days일. 각 단계가 시작되면 해당 중재를 확인할 수 있습니다.';
+  }
+
+  @override
+  String journey_phase_number(Object number) {
+    return '$number단계';
+  }
 }

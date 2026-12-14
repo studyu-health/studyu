@@ -17,6 +17,12 @@ import 'package:studyu_flutter_common/studyu_flutter_common.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 class DebugScreen() {
+  // Scheduled reminders can include task names from future phases.
+  static String? notificationDetailsFor(StudySubject? subject) {
+    if (subject?.study.schedule.blindInterventions ?? false) return null;
+    return StudyNotifications.scheduledNotificationsDebug ?? 'No data';
+  }
+
   static Future<void> showDebugScreen(BuildContext context) async {
     final studyNotifications = context.read<AppState>().studyNotifications;
 
@@ -38,6 +44,9 @@ class DebugScreen() {
       context: context,
       builder: (_) => _DebugDialog(
         studyNotifications: studyNotifications,
+        notificationDetails: notificationDetailsFor(
+          context.read<AppState>().activeSubject,
+        ),
         pendingNotifications: pendingNotifications,
         pendingNotificationsPlugin: pendingNotificationsPlugin,
         versionString: versionString,
@@ -120,6 +129,7 @@ class const _DebugDialog({
   required final Future<List<PendingNotificationRequest>>
   pendingNotificationsPlugin,
   required final String versionString,
+  required final String? notificationDetails,
 }) extends StatefulWidget {
   @override
   State<_DebugDialog> createState() => __DebugDialogState();
@@ -155,8 +165,10 @@ class __DebugDialogState() extends State<_DebugDialog> {
           _buildPendingNotificationsInfo(),
           const SizedBox(height: 8),
           _buildPendingNotificationsPluginInfo(),
-          const SizedBox(height: 16),
-          _buildScheduledNotificationsInfo(),
+          if (widget.notificationDetails case final details?) ...[
+            const SizedBox(height: 16),
+            _buildScheduledNotificationsInfo(details),
+          ],
           const SizedBox(height: 16),
           _buildReferrerDebugInfo(),
         ],
@@ -267,14 +279,12 @@ class __DebugDialogState() extends State<_DebugDialog> {
     );
   }
 
-  Widget _buildScheduledNotificationsInfo() {
+  Widget _buildScheduledNotificationsInfo(String details) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const Text("Scheduled Notifications:"),
-        SelectableText(
-          StudyNotifications.scheduledNotificationsDebug ?? 'No data',
-        ),
+        SelectableText(details),
       ],
     );
   }
@@ -356,8 +366,10 @@ class __DebugDialogState() extends State<_DebugDialog> {
       'Pending Notifications Plugin Number: ${pendingNotificationsPluginCount ?? 'null'}',
     );
     buffer.writeln('Preview Mode: ${context.read<AppState>().isPreview}');
-    buffer.writeln('Scheduled Notifications Debug:');
-    buffer.write(StudyNotifications.scheduledNotificationsDebug ?? 'No data');
+    if (widget.notificationDetails case final details?) {
+      buffer.writeln('Scheduled Notifications Debug:');
+      buffer.write(details);
+    }
 
     return buffer.toString();
   }

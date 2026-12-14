@@ -3216,6 +3216,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'24-hour (14:30)'**
   String get time_format_24_hour;
+
+  /// No description provided for @journey_blind_summary.
+  ///
+  /// In en, this message translates to:
+  /// **'{phases, plural, =1{1 phase} other{{phases} phases}} · {days, plural, =1{1 day} other{{days} days}} per phase. You will see each intervention when its phase starts.'**
+  String journey_blind_summary(num days, num phases);
+
+  /// No description provided for @journey_phase_number.
+  ///
+  /// In en, this message translates to:
+  /// **'Phase {number}'**
+  String journey_phase_number(Object number);
 }
 
 class _AppLocalizationsDelegate

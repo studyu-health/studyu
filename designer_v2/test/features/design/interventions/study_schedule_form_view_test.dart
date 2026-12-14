@@ -1,12 +1,40 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:studyu_designer_v2/features/design/interventions/study_schedule_form_controller_mixin.dart';
+import 'package:studyu_designer_v2/features/design/interventions/study_schedule_form_data.dart';
 import 'package:studyu_designer_v2/features/design/interventions/study_schedule_form_view.dart';
 import 'package:studyu_designer_v2/localization/app_localizations_en.dart';
 import 'package:studyu_designer_v2/localization/app_translation.dart';
 
 void main() {
   setUpAll(() => AppTranslation.setForTesting(AppLocalizationsEn()));
+
+  testWidgets('Blind interventions persists when the schedule reopens', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1200, 1600);
+    addTearDown(tester.view.reset);
+    final controls = _StudyScheduleTestControls();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: StudyScheduleFormView(formViewModel: controls)),
+      ),
+    );
+    expect(find.text('Blind interventions'), findsOneWidget);
+    expect(tester.widget<Switch>(find.byType(Switch)).value, isFalse);
+    await tester.tap(find.byType(Switch));
+    await tester.pumpAndSettle();
+    final saved = controls.buildStudyScheduleFormData().toStudySchedule();
+    final reopened = _StudyScheduleTestControls()
+      ..setStudyScheduleControlsFrom(
+        StudyScheduleFormData.fromDomainModel(saved),
+      );
+    expect(reopened.studyScheduleControls['blindInterventions']!.value, isTrue);
+    await tester.tap(find.byType(Switch));
+    await tester.pumpAndSettle();
+    expect(controls.buildStudyScheduleFormData().blindInterventions, isFalse);
+  });
 
   testWidgets('number of cycles uses a dropdown from 1 to 9', (tester) async {
     tester.view.devicePixelRatio = 1;
