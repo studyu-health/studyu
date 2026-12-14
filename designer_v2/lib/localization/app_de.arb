@@ -1138,5 +1138,8 @@
   "invitation_message_alternative": "Alternativ kannst du die StudyU Health-App öffnen und diesen Teilnahmecode eingeben:",
   "form_field_report_improvementDirection_hint": "Wähle eine Verbesserungsrichtung aus",
   "form_field_report_data_source_hint": "Wähle eine Datenquelle aus",
-  "form_field_report_data_source_empty": "Keine Skalenfrage definiert"
+  "form_field_report_data_source_empty": "Keine Skalenfrage definiert",
+  "blind_interventions": "Interventionen verblinden",
+  "blind_interventions_label": "Jede Intervention erst zu Beginn ihrer Phase anzeigen.",
+  "blind_interventions_tooltip": "Die App blendet künftige Zuweisungen aus. Die Studiendaten enthalten weiterhin den vollständigen Ablauf. Teilnehmende können wiederkehrende Muster erkennen."
 }

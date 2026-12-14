@@ -116,15 +116,22 @@ class _JourneyOverviewScreen() extends State<JourneyOverviewScreen> {
       ),
     );
 
+    final schedule = subject!.study.schedule;
+    final l10n = AppLocalizations.of(context)!;
     final scaffold = Scaffold(
       appBar: AppBar(
         automaticallyImplyLeading: false,
         centerTitle: true,
-        title: Text(AppLocalizations.of(context)!.your_journey),
+        title: Text(l10n.your_journey),
       ),
       body: TitleDescriptionLayout(
         descriptionWidget: StudyOnboardingDescription(
-          text: AppLocalizations.of(context)!.journey_overview_description,
+          text: schedule.blindInterventions
+              ? l10n.journey_blind_summary(
+                  schedule.phaseDuration,
+                  schedule.numberOfPhases,
+                )
+              : l10n.journey_overview_description,
         ),
         descriptionBottomSpacing: 0,
         child: Timeline(subject: subject),
@@ -151,32 +158,32 @@ class const Timeline({required final StudySubject? subject, super.key})
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final interventionsInOrder = subject!.getInterventionsInOrder();
+    final schedule = subject!.study.schedule;
+    final interventions = schedule.blindInterventions
+        ? null
+        : subject!.getInterventionsInOrder();
     final now = DateTime.now();
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
-        ...interventionsInOrder.asMap().entries.map((entry) {
-          final index = entry.key;
-          final intervention = entry.value;
-          return InterventionTile(
-            title: intervention.name,
-            iconName: intervention.icon,
-            color: intervention.isBaseline()
+        for (var index = 0; index < schedule.numberOfPhases; index++)
+          InterventionTile(
+            title: interventions == null
+                ? AppLocalizations.of(context)!.journey_phase_number(index + 1)
+                : interventions[index].name,
+            iconName: interventions?[index].icon ?? 'help',
+            color: interventions == null || interventions[index].isBaseline()
                 ? Colors.grey
                 : theme.colorScheme.secondary,
-            date: now.add(
-              Duration(days: index * subject!.study.schedule.phaseDuration),
-            ),
+            date: now.add(Duration(days: index * schedule.phaseDuration)),
             isFirst: index == 0,
-          );
-        }),
+          ),
         InterventionTile(
           title: AppLocalizations.of(context)!.journey_results_available,
           iconName: 'flagCheckered',
           color: Colors.green,
           isLast: true,
-          date: subject!.endDate(now),
+          date: now.add(Duration(days: schedule.length)),
         ),
       ],
     );
