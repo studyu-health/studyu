@@ -279,32 +279,6 @@
   "maximum": "Maximum",
   "support_email_sent": "Email opened",
   "support_email_sent_description": "Your message to the study team was prepared in your email app. Review and send the email, then wait for their reply.\n\nIf you are currently participating in a study, continue tracking your results outside the app until the issue is resolved.",
-  "sync_fitbit_data": "Sync Fitbit via Google Health",
-  "fitbit_data_synced": "Fitbit data synced successfully",
-  "fitbit_data_not_synced": "No new data. Sync your tracker with Google Health and try again.",
-  "fitbit_configuration_error": "This app is not configured for Google Health. Contact the study team.",
-  "fitbit_authorization_error": "Select the Google account linked to Fitbit and allow access to the requested data.",
-  "error_syncing_fitbit_data": "Could not reach Google Health. Please try again later.",
-  "fitbit_data_synced_dialog_title": "Fitbit Data Synced",
-  "fitbit_data_synced_info": "Data was synced for the following data types:",
-  "fitbit_data_earliest_date": "Earliest date: {date}",
-  "fitbit_data_latest_date": "Latest date: {date}",
-  "fitbit_data_details_btn": "Details",
-  "fitbit_data_close_btn": "Close",
-  "@fitbit_data_earliest_date": {
-    "placeholders": {
-      "date": {
-        "type": "String"
-      }
-    }
-  },
-  "@fitbit_data_latest_date": {
-    "placeholders": {
-      "date": {
-        "type": "String"
-      }
-    }
-  },
   "painIndicatorText": "Pain Level",
   "dialogTitle": "Select Pain Level",
   "cancelButton": "Cancel",

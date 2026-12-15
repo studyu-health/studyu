@@ -2524,9 +2524,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String get fitbit_question_type_required => 'Wähle einen Messwert aus.';
 
   @override
-  String get screenshots_for_guidance => 'Screenshots zur Anleitung:';
-
-  @override
   String get fitbit_question_type_heartrate_description =>
       'Erfasst die Herzfrequenz, gemessen jede Minute über den Tag verteilt.';
 

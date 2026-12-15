@@ -2405,9 +2405,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get fitbit_question_type_required => '측정 항목을 선택하세요.';
 
   @override
-  String get screenshots_for_guidance => '안내용 스크린샷:';
-
-  @override
   String get fitbit_question_type_heartrate_description =>
       '하루 동안 매분 측정된 심박수를 기록합니다.';
 

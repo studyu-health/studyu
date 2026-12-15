@@ -4271,12 +4271,6 @@ abstract class AppLocalizations {
   /// **'Select a measurement.'**
   String get fitbit_question_type_required;
 
-  /// No description provided for @screenshots_for_guidance.
-  ///
-  /// In en, this message translates to:
-  /// **'Screenshots for Guidance:'**
-  String get screenshots_for_guidance;
-
   /// No description provided for @fitbit_question_type_heartrate_description.
   ///
   /// In en, this message translates to:

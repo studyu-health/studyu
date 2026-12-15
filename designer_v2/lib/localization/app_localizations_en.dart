@@ -2497,9 +2497,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get fitbit_question_type_required => 'Select a measurement.';
 
   @override
-  String get screenshots_for_guidance => 'Screenshots for Guidance:';
-
-  @override
   String get fitbit_question_type_heartrate_description =>
       'Captures heart rate measured every minute throughout the day.';
 

@@ -961,7 +961,6 @@
   "study_import_button": "Studie aus JSON importieren",
   "study_import_success": "Studie erfolgreich importiert",
   "fitbit_question_type_required": "Wähle einen Messwert aus.",
-  "screenshots_for_guidance": "Screenshots zur Anleitung:",
   "fitbit_question_type_heartrate_description": "Erfasst die Herzfrequenz, gemessen jede Minute über den Tag verteilt.",
   "fitbit_question_type_steps_description": "Zeichnet die Anzahl der gegangenen Schritte auf, gemessen jede Minute.",
   "fitbit_question_type_sleep_description": "Erfasst Schlafstadien (Wach, Leichtschlaf, Tiefschlaf, REM) in 30-Sekunden- bis 1-Minuten-Intervallen während des Schlafs.",

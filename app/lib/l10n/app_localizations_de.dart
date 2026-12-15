@@ -788,52 +788,6 @@ class AppLocalizationsDe extends AppLocalizations {
       'Deine Nachricht an das Studienteam wurde in deiner E-Mail-App vorbereitet. Prüfe und sende die E-Mail. Warte dann auf eine Antwort.\n\nWenn du aktuell an einer Studie teilnimmst, dokumentiere deine Ergebnisse außerhalb der App, bis das Problem behoben ist.';
 
   @override
-  String get sync_fitbit_data => 'Fitbit über Google Health synchronisieren';
-
-  @override
-  String get fitbit_data_synced =>
-      'Fitbit-Daten wurden erfolgreich synchronisiert';
-
-  @override
-  String get fitbit_data_not_synced =>
-      'Keine neuen Daten. Synchronisiere deinen Tracker mit Google Health und versuche es erneut.';
-
-  @override
-  String get fitbit_configuration_error =>
-      'Diese App ist nicht für Google Health eingerichtet. Bitte kontaktiere das Studienteam.';
-
-  @override
-  String get fitbit_authorization_error =>
-      'Wähle das mit Fitbit verknüpfte Google-Konto und erlaube den Zugriff auf die angeforderten Daten.';
-
-  @override
-  String get error_syncing_fitbit_data =>
-      'Google Health ist nicht erreichbar. Bitte versuche es später erneut.';
-
-  @override
-  String get fitbit_data_synced_dialog_title => 'Fitbit-Daten synchronisiert';
-
-  @override
-  String get fitbit_data_synced_info =>
-      'Daten wurden für die folgenden Datentypen synchronisiert:';
-
-  @override
-  String fitbit_data_earliest_date(String date) {
-    return 'Frühestes Datum: $date';
-  }
-
-  @override
-  String fitbit_data_latest_date(String date) {
-    return 'Spätestes Datum: $date';
-  }
-
-  @override
-  String get fitbit_data_details_btn => 'Details';
-
-  @override
-  String get fitbit_data_close_btn => 'Schließen';
-
-  @override
   String get painIndicatorText => 'Schmerzlevel';
 
   @override
