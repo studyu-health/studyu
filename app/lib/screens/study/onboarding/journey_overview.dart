@@ -8,6 +8,8 @@ import 'package:studyu_app/screens/study/onboarding/onboarding_progress.dart';
 import 'package:studyu_app/services/pending_deep_link_service.dart';
 import 'package:studyu_app/services/study_start_service.dart';
 import 'package:studyu_app/util/date_time_preferences.dart';
+import 'package:studyu_app/wearables/sync.dart';
+import 'package:studyu_app/wearables/wearable_card.dart';
 import 'package:studyu_app/widgets/bottom_onboarding_navigation.dart';
 import 'package:studyu_app/widgets/loading_overlay.dart';
 import 'package:studyu_app/widgets/onboarding_shell.dart';
@@ -156,6 +158,14 @@ class const Timeline({required final StudySubject? subject, super.key})
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
+        if (subject!.study.metrics.isNotEmpty) ...[
+          Text(
+            metricNames(AppLocalizations.of(context)!, subject!.study.metrics),
+            style: theme.textTheme.titleMedium,
+          ),
+          Text(AppLocalizations.of(context)!.wearableNotice),
+          const SizedBox(height: 12),
+        ],
         ...interventionsInOrder.asMap().entries.map((entry) {
           final index = entry.key;
           final intervention = entry.value;

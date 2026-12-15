@@ -9,6 +9,7 @@ import 'package:studyu_app/screens/study/dashboard/task_overview_tab/progress_ro
 import 'package:studyu_app/screens/study/dashboard/task_overview_tab/task_box.dart';
 import 'package:studyu_app/theme.dart';
 import 'package:studyu_app/util/date_time_preferences.dart';
+import 'package:studyu_app/wearables/wearable_card.dart';
 import 'package:studyu_app/widgets/intervention_card.dart';
 import 'package:studyu_core/core.dart';
 import 'package:studyu_flutter_common/studyu_flutter_common.dart';
@@ -146,7 +147,15 @@ class _TaskOverviewState() extends State<TaskOverview> {
           ),
         ),
         // Todo: find good way to calculate duration of intervention and display it
-        Expanded(child: ListView(children: [...buildScheduleToday(context)])),
+        Expanded(
+          child: ListView(
+            children: [
+              if (widget.subject != null)
+                WearableCard(subject: widget.subject!),
+              ...buildScheduleToday(context),
+            ],
+          ),
+        ),
       ],
     );
   }

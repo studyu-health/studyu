@@ -2,7 +2,6 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
-import 'package:http/http.dart' as http;
 import 'package:studyu_app/util/google_health.dart';
 import 'package:studyu_core/core.dart';
 import 'package:studyu_flutter_common/studyu_flutter_common.dart';
@@ -18,70 +17,35 @@ abstract final class FitbitHandler() {
     serverClientId: kIsWeb ? null : _webId,
   );
 
-  // Remove credentials from installations that used the retired Fitbit API.
-  static Future<void> deleteFitbitCredentials(String studyKey) async {
-    final key = 'fitbit_credentials_$studyKey';
-    if (await SecureStorage.containsKey(key)) await SecureStorage.delete(key);
-  }
-
-  static Future<List<FitbitData>> syncFitbitData(
-    FitbitQuestion question,
-    String taskId,
-    StudySubject subject,
-  ) async {
-    final scopes = googleHealthScopes(question.types);
-    if (scopes.isEmpty || _webId.isEmpty) throw FitbitFailure.configuration;
-    final signIn = GoogleSignIn.instance;
+  static bool get configured {
     try {
-      await _initialized;
-      // Do not silently link the last participant's account on a shared device.
-      final auth = kIsWeb
-          ? signIn.authorizationClient
-          : (await signIn.authenticate(scopeHint: scopes)).authorizationClient;
-      final grant =
-          await auth.authorizationForScopes(scopes) ??
-          await auth.authorizeScopes(scopes);
-      final client = http.Client();
-      try {
-        return await readQuestion(
-          GoogleHealth(client, grant.accessToken),
-          question,
-          taskId,
-          subject,
-          DateTime.now(),
-        );
-      } on FitbitFailure catch (failure) {
-        if (!kIsWeb && failure == FitbitFailure.authorization) {
-          await auth.clearAuthorizationToken(accessToken: grant.accessToken);
-        }
-        rethrow;
-      } finally {
-        client.close();
-        if (kIsWeb) {
-          await auth.clearAuthorizationToken(accessToken: grant.accessToken);
-        }
-      }
-    } on GoogleSignInException catch (error) {
-      if (error.code == GoogleSignInExceptionCode.clientConfigurationError) {
-        throw FitbitFailure.configuration;
-      }
-      throw FitbitFailure.authorization;
+      return _webId.isNotEmpty;
+    } catch (_) {
+      return false;
     }
   }
 
-  @visibleForTesting
-  static Future<List<FitbitData>> readQuestion(
-    GoogleHealth api,
+  static Future<void> initialize() => _initialized;
+  static Future<void> purgeLegacy() async {
+    final entries = await SecureStorage.storage.readAll();
+    for (final key in entries.keys.where(
+      (k) => k.startsWith('fitbit_credentials_'),
+    )) {
+      await SecureStorage.delete(key);
+    }
+  }
+
+  // Legacy questionnaire responses are immutable. Skip their samples when
+  // creating the first daily records after an upgrade.
+  static Map<String, Set<DateTime>> previousTimestamps(
     FitbitQuestion question,
     String taskId,
     StudySubject subject,
-    DateTime now,
-  ) async {
-    final end = now.toUtc().copyWith(second: 0, millisecond: 0, microsecond: 0);
-    final today = DateTime(now.year, now.month, now.day).toUtc();
+  ) {
     final known = <String, Set<DateTime>>{};
     for (final entry in subject.progress) {
-      if (entry.subjectId != subject.id ||
+      if (entry.isWearableImport ||
+          entry.subjectId != subject.id ||
           entry.taskId != taskId ||
           entry.resultType != 'QuestionnaireState') {
         continue;
@@ -94,32 +58,11 @@ abstract final class FitbitHandler() {
         final data = _previousReading(raw);
         if (data == null) continue;
         final time = data.time.toUtc();
-        if (time.isBefore(end)) (known[data.type] ??= {}).add(time);
+        (known[data.type] ??= {}).add(time);
       }
     }
 
-    final result = <FitbitData>[];
-    for (final type in question.types.toSet()) {
-      final seen = known[type.name] ?? <DateTime>{};
-      // Read the last sync day again to include late device uploads.
-      final latest = seen.isEmpty
-          ? now
-          : seen.reduce((a, b) => a.isAfter(b) ? a : b).toLocal();
-      var start = seen.isEmpty
-          ? today
-          : DateTime(latest.year, latest.month, latest.day).toUtc();
-      final enrolled = subject.startedAt?.toUtc();
-      if (enrolled != null && enrolled.isAfter(start)) start = enrolled;
-      final data = await api.read(type, start, end);
-      for (final item in data) {
-        final time = fitbitTimestamp(item).toUtc();
-        if (!time.isBefore(start) && time.isBefore(end) && seen.add(time)) {
-          result.add(item);
-        }
-      }
-    }
-    return result
-      ..sort((a, b) => fitbitTimestamp(a).compareTo(fitbitTimestamp(b)));
+    return known;
   }
 
   // Answer.fromJson converts older lists of JSON objects to Dart map strings.

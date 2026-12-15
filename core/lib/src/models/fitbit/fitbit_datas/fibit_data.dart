@@ -1,6 +1,11 @@
+import 'package:json_annotation/json_annotation.dart';
 import 'package:studyu_core/core.dart';
 
 abstract class FitbitData(var String type, var DateTime dateTime) {
+  @JsonKey(includeIfNull: false)
+  Map<String, String>? origin;
+  @JsonKey(includeIfNull: false)
+  DateTime? endTime;
   @override
   String toString() {
     return 'FitbitData(type: $type, dateTime: $dateTime)';

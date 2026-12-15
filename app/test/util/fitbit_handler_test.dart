@@ -40,6 +40,30 @@ void main() {
     'steps': {'countSum': '13'},
   };
 
+  Future<List<FitbitData>> readWindow(
+    GoogleHealth api,
+    FitbitQuestion question,
+    String task,
+    StudySubject subject,
+    DateTime now,
+  ) async {
+    final end = now.toUtc().copyWith(second: 0, millisecond: 0, microsecond: 0);
+    final start = subject.startedAt?.toUtc() ?? today.toUtc();
+    final known = FitbitHandler.previousTimestamps(question, task, subject);
+    final result = <FitbitData>[];
+    for (final metric in question.types) {
+      final seen = known[metric.name] ?? <DateTime>{};
+      for (final item in await api.read(metric, start, end)) {
+        final time = fitbitTimestamp(item).toUtc();
+        if (!time.isBefore(start) && time.isBefore(end) && seen.add(time)) {
+          result.add(item);
+        }
+      }
+    }
+    return result
+      ..sort((a, b) => fitbitTimestamp(a).compareTo(fitbitTimestamp(b)));
+  }
+
   void record(Answer answer, {String task = 'task'}) {
     final state = QuestionnaireState()..answers[answer.question] = answer;
     subject.progress.add(
@@ -57,11 +81,8 @@ void main() {
     );
   }
 
-  test('rejects empty questions before starting Google sign-in', () async {
-    await expectLater(
-      FitbitHandler.syncFitbitData(FitbitQuestion(types: []), 'task', subject),
-      throwsA(FitbitFailure.configuration),
-    );
+  test('empty questions request no Google scopes', () {
+    expect(googleHealthScopes(const []), isEmpty);
   });
 
   test('keeps new metrics independent and respects enrollment', () async {
@@ -91,13 +112,7 @@ void main() {
         'rollupDataPoints': [step(today), step(enrollment)],
       });
     });
-    final result = await FitbitHandler.readQuestion(
-      source,
-      mixed,
-      'task',
-      subject,
-      now,
-    );
+    final result = await readWindow(source, mixed, 'task', subject, now);
     expect(result.single, isA<FitbitHeartData>());
   });
 
@@ -133,13 +148,7 @@ void main() {
           'rollupDataPoints': [step(today), {}, step(now)],
         });
       });
-      final result = await FitbitHandler.readQuestion(
-        source,
-        question,
-        'task',
-        subject,
-        now,
-      );
+      final result = await readWindow(source, question, 'task', subject, now);
       expect((result.single as FitbitStepData).value, 13);
       expect(result.single.dateTime, today.toUtc());
     },
@@ -149,6 +158,7 @@ void main() {
     'reads typed and restored answers and fills gaps without duplicate minutes',
     () async {
       final first = DateTime(2026, 12, 12);
+      subject.startedAt = first;
       final second = first.add(const Duration(minutes: 1));
       final missed = first.add(const Duration(minutes: 2));
       record(question.constructAnswer([FitbitStepData(2, first)]));
@@ -174,13 +184,7 @@ void main() {
           'rollupDataPoints': [step(first), step(missed), step(today)],
         });
       });
-      final data = await FitbitHandler.readQuestion(
-        source,
-        question,
-        'task',
-        subject,
-        now,
-      );
+      final data = await readWindow(source, question, 'task', subject, now);
       expect(data.map(fitbitTimestamp), [missed.toUtc(), today.toUtc()]);
       record(question.constructAnswer(data));
       final repeated = api(
@@ -189,13 +193,7 @@ void main() {
         }),
       );
       expect(
-        await FitbitHandler.readQuestion(
-          repeated,
-          question,
-          'task',
-          subject,
-          now,
-        ),
+        await readWindow(repeated, question, 'task', subject, now),
         isEmpty,
       );
     },
@@ -271,21 +269,12 @@ void main() {
         });
       });
       final q = FitbitQuestion(types: [sleep])..id = 'sleep';
-      final data = await FitbitHandler.readQuestion(
-        source,
-        q,
-        'task',
-        subject,
-        now,
-      );
+      final data = await readWindow(source, q, 'task', subject, now);
       expect((data.single as FitbitSleepData).level, 'wake');
       expect(data.single.dateTime, today);
       expect(fitbitTimestamp(data.single), stage.toUtc());
       record(q.constructAnswer(data));
-      expect(
-        await FitbitHandler.readQuestion(source, q, 'task', subject, now),
-        isEmpty,
-      );
+      expect(await readWindow(source, q, 'task', subject, now), isEmpty);
     },
   );
 

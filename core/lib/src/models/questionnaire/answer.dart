@@ -68,6 +68,11 @@ class Answer<V> {
       default:
         // todo Why does value has a type of List<dynamic> instead of List<String>?
         if (value is List) {
+          if (value.isNotEmpty &&
+              value.first is Map &&
+              (value.first as Map).containsKey('dateTime')) {
+            return Answer<List<dynamic>>.parseJson(data);
+          }
           data[keyResponse] = value.map((e) => e.toString()).toList();
           return Answer<List<String>>.parseJson(data);
         } else {

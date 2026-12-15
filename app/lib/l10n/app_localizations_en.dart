@@ -1741,4 +1741,75 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get time_format_24_hour => '24-hour (14:30)';
+
+  @override
+  String get wearableTitle => 'Wearable data';
+
+  @override
+  String get wearableNotice =>
+      'You can join without connecting. When you connect, available measurements sync automatically from the start of your study. Access and history limits may leave gaps.';
+
+  @override
+  String get wearableConnect => 'Connect';
+
+  @override
+  String get wearableLater => 'Set up later';
+
+  @override
+  String get wearableChange => 'Change source';
+
+  @override
+  String get wearableChoose => 'Choose one data source';
+
+  @override
+  String get wearableReconnect => 'Reconnect';
+
+  @override
+  String get wearableDisconnected => 'Not connected';
+
+  @override
+  String get wearableConnected => 'Connected';
+
+  @override
+  String get wearableSync => 'Sync now';
+
+  @override
+  String get wearableBusy => 'Syncing…';
+
+  @override
+  String get wearableImport => 'Importing available history…';
+
+  @override
+  String get wearableLast => 'Last successful sync';
+
+  @override
+  String get wearableLatest => 'Latest measurement';
+
+  @override
+  String get wearableEmpty =>
+      'No recent data. Check your tracker and permissions.';
+
+  @override
+  String get wearableFailed => 'Sync failed. Check your connection and retry.';
+
+  @override
+  String get wearableDenied =>
+      'Reconnect and grant read access to the selected source.';
+
+  @override
+  String get wearableFiltered =>
+      'Some records lack a permitted device or source. These records were skipped.';
+
+  @override
+  String get wearableSteps => 'Steps';
+
+  @override
+  String get wearableHeart => 'Heart rate';
+
+  @override
+  String get wearableSleep => 'Sleep stages';
+
+  @override
+  String get wearableUnavailable =>
+      'No compatible integration is available on this device. Contact the study team.';
 }

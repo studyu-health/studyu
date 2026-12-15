@@ -611,9 +611,6 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get dialog_subject_fitbit_credentials => 'Fitbit-Zugangsdaten';
-
-  @override
   String get form_question_create => 'Neue Frage';
 
   @override
@@ -695,7 +692,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get question_type_audio => 'Audio';
 
   @override
-  String get question_type_fitbit => 'Fitbit';
+  String get question_type_fitbit => 'Wearable-Daten';
 
   @override
   String get form_array_response_options_bool_yes => 'Ja';
@@ -1032,7 +1029,7 @@ class AppLocalizationsDe extends AppLocalizations {
       'Das Standarddatum liegt nach dem spätesten erlaubten Datum';
 
   @override
-  String get fitbit_question_title => 'Fitbit';
+  String get fitbit_question_title => 'Wearable-Daten';
 
   @override
   String get navlink_question_visibility_logic => 'Sichtbarkeit';
@@ -2511,76 +2508,6 @@ class AppLocalizationsDe extends AppLocalizations {
       'Hier wird gerade noch dran gearbeitet, bitte hab ein wenig Geduld und komm denächst wieder!';
 
   @override
-  String get fitbit_credentials_instruction =>
-      'Um Fitbit-Daten zu integrieren, folge diesen Schritten, um deine Client-ID und dein Client-Secret zu erhalten:';
-
-  @override
-  String get fitbit_credentials_step1 => '1. Gehe zum Fitbit Developer Portal.';
-
-  @override
-  String get fitbit_credentials_step2 =>
-      '2. Melde dich mit deinem Fitbit-Konto an oder erstelle eins, falls du noch keines hast.';
-
-  @override
-  String get fitbit_credentials_step3 =>
-      '3. Navigiere zum Abschnitt \"Verwalten\" und wähle \"App registrieren\".';
-
-  @override
-  String get fitbit_credentials_step4 =>
-      '4. Fülle die erforderlichen Felder wie Anwendungsname, Beschreibung und Redirect-URL (verwende: \"studyu://fitbit/auth\") aus.';
-
-  @override
-  String get fitbit_credentials_step5 =>
-      '5. Wähle unter \"OAuth 2.0 Application Type\" die Option \"Client\" und setze den Zugriff auf \"Nur Lesen\".';
-
-  @override
-  String get fitbit_credentials_step6 =>
-      '6. Sende das Formular ab, um deine \"Client ID\" und dein \"Client Secret\" zu erhalten.';
-
-  @override
-  String get fitbit_credentials_step7 =>
-      '7. Bitte fülle das folgende Formular aus, um Zugang zu Intraday-Daten zu erhalten. Ohne diesen Schritt kannst du keine Daten von Fitbit für deine Versuche abrufen.';
-
-  @override
-  String get fitbit_credentials_step8 =>
-      '8. Kopiere die unten stehenden Zugangsdaten und füge sie ein.';
-
-  @override
-  String get fitbit_credentials_screenshot_step1 =>
-      'Schritt 1: Developer Portal';
-
-  @override
-  String get fitbit_credentials_screenshot_step2 => 'Schritt 2: Login';
-
-  @override
-  String get fitbit_credentials_screenshot_step3 =>
-      'Schritt 3: App registrieren';
-
-  @override
-  String get fitbit_credentials_screenshot_step4 =>
-      'Schritt 4: Details eingeben';
-
-  @override
-  String get fitbit_credentials_screenshot_step5 =>
-      'Schritt 5: Zugriff einstellen';
-
-  @override
-  String get fitbit_credentials_screenshot_step6 =>
-      'Schritt 6: Zugangsdaten erhalten';
-
-  @override
-  String get fitbit_credentials_screenshot_step7 =>
-      'Schritt 7: Formular ausfüllen';
-
-  @override
-  String get fitbit_only_participant_title =>
-      'Wenn du diese Studie nur für dich selbst durchführst';
-
-  @override
-  String get fitbit_only_participant_subtitle =>
-      'Da du sowohl Ersteller als auch einziger Teilnehmer dieser Studie bist, brauchst du das Formular für den Zugriff auf Intraday-Daten nicht auszufüllen. Befolge einfach diese Schritte:';
-
-  @override
   String get study_import_title => 'Studie importieren';
 
   @override
@@ -2594,46 +2521,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get study_import_success => 'Studie erfolgreich importiert';
 
   @override
-  String get fitbit_only_participant_step_1 =>
-      'Wähle beim Erstellen deiner Fitbit-App als Anwendungstyp „Persönlich“.';
-
-  @override
-  String get fitbit_only_participant_step_2 =>
-      'Verwende beim Synchronisieren deiner Daten unbedingt dasselbe Google-Konto, das du mit deiner Fitbit-Uhr und der von dir eingerichteten Fitbit-App verbunden hast.';
-
-  @override
-  String get client_id => 'Client ID';
-
-  @override
-  String get client_id_label_help =>
-      'Gib die Client-ID aus dem Fitbit Developer Portal ein.';
-
-  @override
-  String get client_id_hint => 'Client ID';
-
-  @override
-  String get client_secret => 'Client Secret';
-
-  @override
-  String get client_secret_label_help =>
-      'Gib das Client Secret aus dem Fitbit Developer Portal ein.';
-
-  @override
-  String get client_secret_hint => 'Client Secret';
-
-  @override
-  String get fitbit_credentials_how_to_obtain =>
-      'So erhältst du Fitbit-Zugangsdaten';
-
-  @override
-  String get fitbit_client_id_required => 'Client-ID ist erforderlich';
-
-  @override
-  String get fitbit_client_secret_required => 'Client-Secret ist erforderlich';
-
-  @override
-  String get fitbit_question_type_required =>
-      'Mindestens ein Fitbit-Datentyp muss ausgewählt werden.';
+  String get fitbit_question_type_required => 'Wähle einen Messwert aus.';
 
   @override
   String get screenshots_for_guidance => 'Screenshots zur Anleitung:';
@@ -3007,4 +2895,36 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get form_field_report_data_source_empty =>
       'Keine Skalenfrage definiert';
+
+  @override
+  String get wearableIntegration => 'Übertragungsweg';
+
+  @override
+  String get wearableChoice => 'Teilnehmer wählen selbst';
+
+  @override
+  String get wearableAll => 'Alle unterstützten Geräte';
+
+  @override
+  String get wearableDevices => 'Zulässige Geräte';
+
+  @override
+  String get wearablePhone => 'Smartphone';
+
+  @override
+  String get wearableOther => 'Andere Wearables';
+
+  @override
+  String get wearableLock => 'Quelle nach der ersten Verbindung sperren';
+
+  @override
+  String get wearableManual =>
+      'Erkennbare manuelle Einträge lokaler Gesundheits-Apps erlauben';
+
+  @override
+  String get wearableHint =>
+      'Wähle die Messwerte über eine Wearable-Frage. Die Verbindung ist auch später möglich. Die App synchronisiert automatisch ab Studienbeginn. Graue Geräte sind über diesen Weg nicht verfügbar. Bei Gerätebeschränkungen werden Daten ohne eindeutige Herkunft übersprungen.';
+
+  @override
+  String get wearableInvalid => 'Wähle mindestens ein kompatibles Gerät.';
 }

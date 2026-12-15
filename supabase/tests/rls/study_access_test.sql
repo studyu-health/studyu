@@ -442,11 +442,6 @@ VALUES (
   'cascade-delete-code'
 );
 
-INSERT INTO public.study_fitbit_credentials (study_id, fitbit_credentials)
-VALUES (
-  (SELECT id FROM public.study WHERE title = 'Study: delete cascade regression'),
-  '{"clientId":"test-client","clientSecret":"test-secret"}'
-);
 
 INSERT INTO public.repo (project_id, user_id, study_id, provider)
 VALUES (
@@ -467,9 +462,7 @@ SELECT is(count(*)::int, 0, 'Deleting a study cascades to repo')
 FROM public.repo
 WHERE project_id = 'cascade-delete-project';
 
-SELECT is(count(*)::int, 0, 'Deleting a study cascades to fitbit credentials')
-FROM public.study_fitbit_credentials
-WHERE fitbit_credentials = '{"clientId":"test-client","clientSecret":"test-secret"}';
+SELECT hasnt_table('public', 'study_fitbit_credentials', 'No legacy Fitbit credential store');
 
 SELECT is(count(*)::int, 0, 'Deleting a study cascades to invite codes')
 FROM public.study_invite

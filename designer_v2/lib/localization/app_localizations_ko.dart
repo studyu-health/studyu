@@ -592,9 +592,6 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get dialog_subject_fitbit_credentials => 'Fitbit 인증 정보';
-
-  @override
   String get form_question_create => '새 문항';
 
   @override
@@ -674,7 +671,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get question_type_audio => '오디오';
 
   @override
-  String get question_type_fitbit => 'Fitbit';
+  String get question_type_fitbit => '웨어러블 데이터';
 
   @override
   String get form_array_response_options_bool_yes => '예';
@@ -993,7 +990,7 @@ class AppLocalizationsKo extends AppLocalizations {
       '기본 날짜가 선택 가능한 날짜 범위를 지났습니다.';
 
   @override
-  String get fitbit_question_title => 'Fitbit';
+  String get fitbit_question_title => '웨어러블 데이터';
 
   @override
   String get navlink_question_visibility_logic => '표시 조건';
@@ -2392,69 +2389,6 @@ class AppLocalizationsKo extends AppLocalizations {
       '아직 준비 중인 기능입니다. 잠시 후 다시 확인해 주세요.';
 
   @override
-  String get fitbit_credentials_instruction =>
-      'Fitbit 데이터를 연동하려면 다음 절차에 따라 Client ID와 Client Secret을 발급받으세요:';
-
-  @override
-  String get fitbit_credentials_step1 =>
-      '1. Fitbit Developer Portal(개발자 포털)로 이동하세요.';
-
-  @override
-  String get fitbit_credentials_step2 =>
-      '2. Fitbit 계정으로 로그인하세요. 계정이 없다면 새로 만드세요.';
-
-  @override
-  String get fitbit_credentials_step3 =>
-      '3. ‘Manage’(관리)에서 ‘Register an App’(앱 등록)을 선택하세요.';
-
-  @override
-  String get fitbit_credentials_step4 =>
-      '4. 앱 이름, 설명, Redirect URL 등 필수 항목을 입력하세요. Redirect URL에는 \"studyu://fitbit/auth\"를 사용하세요.';
-
-  @override
-  String get fitbit_credentials_step5 =>
-      '5. ‘OAuth 2.0 Application Type’에서 ‘Client’를 선택하고, ‘Access’를 ‘Read-Only’로 설정하세요.';
-
-  @override
-  String get fitbit_credentials_step6 =>
-      '6. 양식을 제출하여 ‘Client ID’와 ‘Client Secret’을 발급받으세요.';
-
-  @override
-  String get fitbit_credentials_step7 =>
-      '7. 하루 중 상세 데이터(intraday data)에 대한 접근 권한을 요청하려면 다음 양식을 작성하세요. 이 절차를 완료하지 않으면 연구에 사용할 Fitbit 데이터를 가져올 수 없습니다.';
-
-  @override
-  String get fitbit_credentials_step8 => '8. 발급받은 인증 정보를 아래 입력란에 복사하여 붙여 넣으세요.';
-
-  @override
-  String get fitbit_credentials_screenshot_step1 => '1단계: 개발자 포털';
-
-  @override
-  String get fitbit_credentials_screenshot_step2 => '2단계: 로그인';
-
-  @override
-  String get fitbit_credentials_screenshot_step3 => '3단계: 앱 등록';
-
-  @override
-  String get fitbit_credentials_screenshot_step4 => '4단계: 세부 정보 입력';
-
-  @override
-  String get fitbit_credentials_screenshot_step5 => '5단계: 접근 권한 설정';
-
-  @override
-  String get fitbit_credentials_screenshot_step6 => '6단계: 인증 정보 발급';
-
-  @override
-  String get fitbit_credentials_screenshot_step7 => '7단계: 양식 작성';
-
-  @override
-  String get fitbit_only_participant_title => '본인만 참여하는 연구인 경우';
-
-  @override
-  String get fitbit_only_participant_subtitle =>
-      '연구를 만든 본인이 유일한 참여자라면 하루 중 상세 데이터(intraday data) 요청 양식을 작성하지 않아도 됩니다. 다음 절차를 따르세요:';
-
-  @override
   String get study_import_title => '연구 가져오기';
 
   @override
@@ -2468,44 +2402,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get study_import_success => '연구를 가져왔습니다.';
 
   @override
-  String get fitbit_only_participant_step_1 =>
-      'Fitbit 앱을 등록할 때 앱 유형을 ‘Personal’(개인용)로 선택하세요.';
-
-  @override
-  String get fitbit_only_participant_step_2 =>
-      '데이터를 동기화할 때는 Fitbit 시계와 설정한 Fitbit 앱에 연결된 Google 계정과 동일한 계정을 사용하세요.';
-
-  @override
-  String get client_id => '클라이언트 ID';
-
-  @override
-  String get client_id_label_help =>
-      'Fitbit Developer Portal에서 발급받은 Client ID를 입력하세요.';
-
-  @override
-  String get client_id_hint => '클라이언트 ID';
-
-  @override
-  String get client_secret => '클라이언트 시크릿';
-
-  @override
-  String get client_secret_label_help =>
-      'Fitbit Developer Portal에서 발급받은 Client Secret을 입력하세요.';
-
-  @override
-  String get client_secret_hint => '클라이언트 시크릿';
-
-  @override
-  String get fitbit_credentials_how_to_obtain => 'Fitbit 인증 정보 발급 방법';
-
-  @override
-  String get fitbit_client_id_required => '클라이언트 ID를 입력하세요.';
-
-  @override
-  String get fitbit_client_secret_required => '클라이언트 시크릿을 입력하세요.';
-
-  @override
-  String get fitbit_question_type_required => 'Fitbit 데이터 유형을 하나 이상 선택하세요.';
+  String get fitbit_question_type_required => '측정 항목을 선택하세요.';
 
   @override
   String get screenshots_for_guidance => '안내용 스크린샷:';
@@ -2873,4 +2770,35 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get form_field_report_data_source_empty => '설정된 척도형 설문 문항이 없습니다';
+
+  @override
+  String get wearableIntegration => '연결 방식';
+
+  @override
+  String get wearableChoice => '참여자 선택';
+
+  @override
+  String get wearableAll => '지원되는 모든 기기';
+
+  @override
+  String get wearableDevices => '허용된 기기';
+
+  @override
+  String get wearablePhone => '스마트폰';
+
+  @override
+  String get wearableOther => '기타 웨어러블';
+
+  @override
+  String get wearableLock => '첫 연결 후 출처 고정';
+
+  @override
+  String get wearableManual => '로컬 건강 앱에서 직접 입력한 기록 허용';
+
+  @override
+  String get wearableHint =>
+      '웨어러블 질문에서 측정 항목을 선택하세요. 나중에 연결해도 연구 시작일부터 자동 동기화됩니다. 회색 기기는 사용할 수 없습니다. 기기를 제한하면 출처가 불확실한 기록은 제외됩니다.';
+
+  @override
+  String get wearableInvalid => '호환되는 기기를 하나 이상 선택하세요.';
 }

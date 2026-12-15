@@ -27,6 +27,18 @@ DateTime fitbitTimestamp(FitbitData data) =>
 
 /// Google Health v4. Keep the one-minute resolution of StudyU questionnaires.
 class GoogleHealth(final http.Client client, final String accessToken) {
+  Future<String> identity() async {
+    final data = await _response(
+      client.get(
+        Uri.https('health.googleapis.com', '/v4/users/me/identity'),
+        headers: {'Authorization': 'Bearer $accessToken'},
+      ),
+    );
+    final id = data['healthUserId'] as String?;
+    if (id == null || id.isEmpty) throw FitbitFailure.authorization;
+    return id;
+  }
+
   Future<List<FitbitData>> read(
     FitbitQuestionType type,
     DateTime from,
@@ -62,7 +74,7 @@ class GoogleHealth(final http.Client client, final String accessToken) {
     DateTime start,
     DateTime end,
     String? token,
-  ) async {
+  ) {
     final name = type == FitbitQuestionType.heartrate
         ? 'heart-rate'
         : type.name;
@@ -89,6 +101,90 @@ class GoogleHealth(final http.Client client, final String accessToken) {
               'range': {'startTime': from, 'endTime': until},
             }),
           );
+    return _response(request);
+  }
+
+  // Rollups omit device provenance. Use individual records for restricted studies.
+  Future<List<FitbitData>> readDeviceRecords(
+    FitbitQuestionType type,
+    DateTime from,
+    DateTime until,
+  ) async {
+    final name = type == FitbitQuestionType.heartrate
+        ? 'heart-rate'
+        : type.name;
+    final field = switch (type) {
+      FitbitQuestionType.steps => 'steps.interval.start_time',
+      FitbitQuestionType.heartrate => 'heart_rate.sample_time.physical_time',
+      FitbitQuestionType.sleep => 'sleep.interval.end_time',
+    };
+    final records = <FitbitData>[];
+    for (var a = from.toUtc(); a.isBefore(until);) {
+      final next = a.add(const Duration(days: 1));
+      final b = next.isBefore(until) ? next : until.toUtc();
+      String? token;
+      final seen = <String>{};
+      do {
+        final uri = Uri.https(
+          'health.googleapis.com',
+          '/v4/users/me/dataTypes/$name/dataPoints',
+          {
+            'filter':
+                '$field >= "${a.toIso8601String()}" AND $field < "${b.toIso8601String()}"',
+            'dataSourceFamily': _wearables,
+            'pageSize': type == FitbitQuestionType.sleep ? '25' : '10000',
+            'pageToken': ?token,
+          },
+        );
+        final page = await _response(
+          client.get(uri, headers: {'Authorization': 'Bearer $accessToken'}),
+        );
+        for (final row
+            in (page['dataPoints'] as List? ?? const [])
+                .cast<Map<String, dynamic>>()) {
+          final dataSource = row['dataSource'] as Map<String, dynamic>?;
+          if (dataSource?['recordingMethod'] == 'MANUAL') continue;
+          final device = dataSource?['device'] as Map<String, dynamic>?;
+          final model = [
+            device?['manufacturer'],
+            device?['displayName'],
+          ].whereType<String>().join(' ').trim();
+          final origin = {'provider': 'googleHealth', 'source': model};
+          if (type == FitbitQuestionType.sleep) {
+            for (final item in _decode(type, row)) {
+              records.add(item..origin = origin);
+            }
+          } else if (type == FitbitQuestionType.steps) {
+            final point = row['steps'] as Map<String, dynamic>;
+            final span = point['interval'] as Map<String, dynamic>;
+            records.add(
+              FitbitStepData(
+                  double.parse(point['count'].toString()),
+                  DateTime.parse(span['startTime'] as String),
+                )
+                ..origin = origin
+                ..endTime = DateTime.parse(span['endTime'] as String),
+            );
+          } else {
+            final point = row['heartRate'] as Map<String, dynamic>;
+            final sample = point['sampleTime'] as Map<String, dynamic>;
+            records.add(
+              FitbitHeartData(
+                double.parse(point['beatsPerMinute'].toString()),
+                DateTime.parse(sample['physicalTime'] as String),
+              )..origin = origin,
+            );
+          }
+        }
+        token = page['nextPageToken'] as String?;
+        if (token != null && !seen.add(token)) throw FitbitFailure.request;
+      } while (token != null && token.isNotEmpty);
+      a = b;
+    }
+    return records;
+  }
+
+  Future<Map<String, dynamic>> _response(Future<http.Response> request) async {
     final response = await request.timeout(const Duration(seconds: 30));
     if (response.statusCode == 401 || response.statusCode == 403) {
       throw FitbitFailure.authorization;
@@ -129,7 +225,7 @@ class GoogleHealth(final http.Client client, final String accessToken) {
             level == 'awake' ? 'wake' : level,
             DateTime.parse(stage['startTime'] as String),
             date,
-          );
+          )..endTime = DateTime.tryParse(stage['endTime'] as String? ?? '');
         }
     }
   }

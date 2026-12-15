@@ -1,8 +1,33 @@
-# Fitbit questions with Google Health
+# Wearable measurements
 
-StudyU uses the [Google Health API](https://developers.google.com/health/about)
-for manual questionnaire sync. The Fitbit Web API and Fitbit OAuth stopped
-working on November 2, 2026. Participants must grant access through Google.
+Add a wearable question to a measurement. Select steps, heart rate or sleep.
+Existing Fitbit questions keep their IDs. If a study has no wearable settings,
+the app uses the Google Health API.
+
+## Select the integration and devices
+
+| Integration | Eligible sources |
+| --- | --- |
+| Google Health API | Fitbit and Google Pixel Watch |
+| Health Connect / Apple Health | Local data available on Android or iOS through Flutter `health` |
+| Participant choice | Either integration, subject to the study rules and the platform |
+
+Select all supported devices or select device families. The Designer disables
+incompatible options and removes them from the selection. If no selection
+remains, choose a replacement or cancel the change.
+
+Google Health can combine Fitbit and Pixel Watch data. For restricted studies,
+StudyU requests individual data points and checks the device metadata. The
+local integration checks the recording app and device model. A writer app alone
+cannot identify a tracker. A restriction can exclude all records if the service
+omits the model. Test each tracker and metric before recruitment.
+
+By default, the app locks the connection on this installation for this
+participant. It excludes identifiable manual entries. You can allow manual
+entries for the local integration. A source identifies an account or a
+writer and model, where available. Devices with the same model can share a
+source. If the study permits a change, the new source covers the period after
+the previous sync. The app does not combine two sources for the same interval.
 
 ## Configure a StudyU installation
 
@@ -31,13 +56,24 @@ StudyU keeps the study login separate from Google authorization.
 6. Rebuild the app. Never put a client secret or participant token in the
    environment file, the app, or Designer.
 
-The app ignores existing Fitbit application credentials. This change does
-not delete database records. It does not migrate old Fitbit tokens.
+For local access on iOS, enable HealthKit in the signing profile and run
+CocoaPods on macOS. Android builds require API level 26 or higher. Check
+Health Connect availability on the test device. Grant history and background
+access if available. The app requests read access only.
 
-## Data and limits
+## Upgrade the database
+
+Review remaining credentials and revoke them at the provider before you
+apply `20261215090000_wearable_config.sql`. The migration adds
+`study.wearable_config` and drops `study_fitbit_credentials`, its contents
+and its access policies. Coordinate the release with clients that still
+query this table. StudyU removes keys with the prefix `fitbit_credentials_`
+from secure storage on launch. Participants must grant new access.
+
+## Check the data
 
 The app requests the [read scopes](https://developers.google.com/health/scopes)
-for the current question. Each scope includes a group of metrics. StudyU
+for the selected measurements. Each scope includes a group of metrics. StudyU
 queries only the selected metrics.
 
 | Metric | Scope suffix after `googlehealth.` | Value |
@@ -46,25 +82,34 @@ queries only the selected metrics.
 | Heart rate | `health_metrics_and_measurements.readonly` | Mean beats per minute in each minute |
 | Sleep | `sleep.readonly` | Stage and start time for each reconciled sleep stage |
 
-The `google-wearables` filter includes Fitbit and Pixel Watch. It excludes
-phone-only and manual entries. It cannot verify a particular tracker model.
-StudyU stores sleep stage transitions, without separate short awakening
-overlays. The sleep date uses the local date when the session ended.
+The table describes Google rollups and reconciled sleep. For device filters
+and local data, the app keeps the available step intervals and sleep stages.
+Heart rate is the mean of the available samples in each minute. A missing
+minute is not a zero. The app does not add short awakening overlays to the
+sleep stages. Compare intervals and device metadata before you combine
+data across integrations.
 
-The first sync for each metric starts at local midnight or study start,
-whichever is later. Later syncs repeat the last recorded day and include
-subsequent days through the last complete minute. StudyU skips timestamps
-already saved for the subject, task, question, and metric. Prior days can
-still miss late uploads. Existing samples are not overwritten.
+## Verify the participant workflow
 
-## Verify with a test study
+1. Save a study with a wearable question and reopen it. Switch between
+   integration methods. Check the disabled devices and the saved selection.
+2. Start the study with no tracker. Decline access and check that other
+   tasks remain available. Connect later from the dashboard.
+3. Check the last sync and latest measurement. Compare the first import
+   with available data from the participant's study start. Verify that it
+   excludes earlier records. Check a Fitbit-only study with a Pixel Watch.
+4. Resume the app, restore the network and use **Sync now**. Check for
+   duplicates, late uploads and corrected values. Automatic sync repeats
+   three days and checks the full history weekly. Manual sync checks the
+   full available history. A failed import keeps the previous cursor.
+5. On each mobile platform, check a daily background attempt and a missed
+   run. The operating system controls execution. Check recovery after you
+   revoke and restore access. The browser requires an active page.
+6. Export a mixed questionnaire. Check that wearable records have their
+   own period ID and leave scheduled task completion unchanged. A submitted
+   questionnaire acknowledges the import without copying the measurements.
+   Conditional questions require an explicit sync when they are visible.
 
-1. Select one Fitbit metric in Designer. Save and reopen the questionnaire.
-2. Sync a tracker with Google Health. Open the question in a development build.
-3. Cancel authorization. Check that the question stays unanswered. Retry with
-   the linked Google account and grant access.
-4. Submit the questionnaire. Compare the times and values with Google Health.
-5. Repeat after reloading the study and after a missed day. Check for duplicate
-   minutes and verify that the current day is included.
-6. Repeat for all metrics. Revoke access and verify that the participant can
-   authorize again. Never include personal data or tokens in test reports.
+The provider can limit history. Repeated imports replace values with the
+same metric and timestamp. They do not propagate deletions at the provider.
+Keep participant data and authorization tokens out of test reports.

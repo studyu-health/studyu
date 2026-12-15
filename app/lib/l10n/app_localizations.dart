@@ -3228,6 +3228,138 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'24-hour (14:30)'**
   String get time_format_24_hour;
+
+  /// No description provided for @wearableTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Wearable data'**
+  String get wearableTitle;
+
+  /// No description provided for @wearableNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'You can join without connecting. When you connect, available measurements sync automatically from the start of your study. Access and history limits may leave gaps.'**
+  String get wearableNotice;
+
+  /// No description provided for @wearableConnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect'**
+  String get wearableConnect;
+
+  /// No description provided for @wearableLater.
+  ///
+  /// In en, this message translates to:
+  /// **'Set up later'**
+  String get wearableLater;
+
+  /// No description provided for @wearableChange.
+  ///
+  /// In en, this message translates to:
+  /// **'Change source'**
+  String get wearableChange;
+
+  /// No description provided for @wearableChoose.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose one data source'**
+  String get wearableChoose;
+
+  /// No description provided for @wearableReconnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Reconnect'**
+  String get wearableReconnect;
+
+  /// No description provided for @wearableDisconnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Not connected'**
+  String get wearableDisconnected;
+
+  /// No description provided for @wearableConnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected'**
+  String get wearableConnected;
+
+  /// No description provided for @wearableSync.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync now'**
+  String get wearableSync;
+
+  /// No description provided for @wearableBusy.
+  ///
+  /// In en, this message translates to:
+  /// **'Syncing…'**
+  String get wearableBusy;
+
+  /// No description provided for @wearableImport.
+  ///
+  /// In en, this message translates to:
+  /// **'Importing available history…'**
+  String get wearableImport;
+
+  /// No description provided for @wearableLast.
+  ///
+  /// In en, this message translates to:
+  /// **'Last successful sync'**
+  String get wearableLast;
+
+  /// No description provided for @wearableLatest.
+  ///
+  /// In en, this message translates to:
+  /// **'Latest measurement'**
+  String get wearableLatest;
+
+  /// No description provided for @wearableEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No recent data. Check your tracker and permissions.'**
+  String get wearableEmpty;
+
+  /// No description provided for @wearableFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync failed. Check your connection and retry.'**
+  String get wearableFailed;
+
+  /// No description provided for @wearableDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'Reconnect and grant read access to the selected source.'**
+  String get wearableDenied;
+
+  /// No description provided for @wearableFiltered.
+  ///
+  /// In en, this message translates to:
+  /// **'Some records lack a permitted device or source. These records were skipped.'**
+  String get wearableFiltered;
+
+  /// No description provided for @wearableSteps.
+  ///
+  /// In en, this message translates to:
+  /// **'Steps'**
+  String get wearableSteps;
+
+  /// No description provided for @wearableHeart.
+  ///
+  /// In en, this message translates to:
+  /// **'Heart rate'**
+  String get wearableHeart;
+
+  /// No description provided for @wearableSleep.
+  ///
+  /// In en, this message translates to:
+  /// **'Sleep stages'**
+  String get wearableSleep;
+
+  /// No description provided for @wearableUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'No compatible integration is available on this device. Contact the study team.'**
+  String get wearableUnavailable;
 }
 
 class _AppLocalizationsDelegate

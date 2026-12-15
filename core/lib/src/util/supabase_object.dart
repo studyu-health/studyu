@@ -18,7 +18,6 @@ String tableName(Type cls) {
   if (cls == Repo) return Repo.tableName;
   if (cls == StudyInvite) return StudyInvite.tableName;
   if (cls == StudyUUser) return StudyUUser.tableName;
-  if (cls == StudyFitbitCredentials) return StudyFitbitCredentials.tableName;
   throw ArgumentError('$cls is not a supported Supabase type');
 }
 
@@ -32,9 +31,6 @@ abstract class SupabaseObjectFunctions<T extends SupabaseObject>()
     if (T == Repo) return Repo.fromJson(json) as T;
     if (T == StudyInvite) return StudyInvite.fromJson(json) as T;
     if (T == StudyUUser) return StudyUUser.fromJson(json) as T;
-    if (T == StudyFitbitCredentials) {
-      return StudyFitbitCredentials.fromJson(json) as T;
-    }
     throw ArgumentError('$T is not a supported Supabase type');
   }
 

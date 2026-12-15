@@ -1686,4 +1686,71 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get time_format_24_hour => '24시간제 (14:30)';
+
+  @override
+  String get wearableTitle => '웨어러블 데이터';
+
+  @override
+  String get wearableNotice =>
+      '연결 없이 참여할 수 있습니다. 연결하면 연구 시작일부터 가능한 측정값이 자동으로 동기화됩니다. 권한 및 기록 제한으로 일부 데이터가 누락될 수 있습니다.';
+
+  @override
+  String get wearableConnect => '연결';
+
+  @override
+  String get wearableLater => '나중에 설정';
+
+  @override
+  String get wearableChange => '출처 변경';
+
+  @override
+  String get wearableChoose => '데이터 출처 선택';
+
+  @override
+  String get wearableReconnect => '다시 연결';
+
+  @override
+  String get wearableDisconnected => '연결 안 됨';
+
+  @override
+  String get wearableConnected => '연결됨';
+
+  @override
+  String get wearableSync => '지금 동기화';
+
+  @override
+  String get wearableBusy => '동기화 중…';
+
+  @override
+  String get wearableImport => '이전 기록 가져오는 중…';
+
+  @override
+  String get wearableLast => '마지막 동기화';
+
+  @override
+  String get wearableLatest => '최근 측정값';
+
+  @override
+  String get wearableEmpty => '최근 데이터가 없습니다. 트래커와 권한을 확인하세요.';
+
+  @override
+  String get wearableFailed => '동기화 실패. 연결을 확인하고 다시 시도하세요.';
+
+  @override
+  String get wearableDenied => '선택한 출처를 다시 연결하고 읽기 권한을 허용하세요.';
+
+  @override
+  String get wearableFiltered => '허용된 기기나 출처가 확인되지 않는 일부 기록을 제외했습니다.';
+
+  @override
+  String get wearableSteps => '걸음 수';
+
+  @override
+  String get wearableHeart => '심박수';
+
+  @override
+  String get wearableSleep => '수면 단계';
+
+  @override
+  String get wearableUnavailable => '호환되는 연결 방식이 없습니다. 연구팀에 문의하세요.';
 }

@@ -13,6 +13,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:studyu_app/app.dart';
 import 'package:studyu_app/app_router.dart';
 import 'package:studyu_app/util/debug_mode.dart';
+import 'package:studyu_app/util/fitbit_handler.dart';
 import 'package:studyu_core/core.dart';
 import 'package:studyu_flutter_common/studyu_flutter_common.dart';
 import 'package:supabase/supabase.dart';
@@ -61,6 +62,13 @@ Future<void> main() async {
     // device could be offline
     debugPrint('Error loading env: $error');
   }
+  unawaited(
+    FitbitHandler.purgeLegacy().catchError((Object _) {
+      debugPrint(
+        'Could not remove legacy wearable credentials. Will retry on launch.',
+      );
+    }),
+  );
   await _configureLocalTimeZone();
   await _storeE2eParticipantCredentials();
   final queryParameters = Uri.base.queryParameters;
