@@ -5,6 +5,7 @@ import 'package:studyu_app/l10n/app_localizations.dart';
 import 'package:studyu_app/models/app_state.dart';
 import 'package:studyu_app/util/date_time_preferences.dart';
 import 'package:studyu_app/util/fitbit_handler.dart';
+import 'package:studyu_app/util/google_health.dart';
 import 'package:studyu_app/util/string_extensions.dart';
 import 'package:studyu_app/widgets/questionnaire/questions/question_widget.dart';
 import 'package:studyu_core/core.dart';
@@ -21,33 +22,26 @@ class const FitbitQuestionWidget({
 }
 
 class _FitbitQuestionWidgetState() extends State<FitbitQuestionWidget> {
-  late List<FitbitData> value;
   bool _isLoading = false;
 
-  @override
-  void initState() {
-    super.initState();
-    value = [];
-  }
-
   Future<void> _syncFitbitData() async {
+    final state = context.read<AppState>();
+    final subject = state.activeSubject;
+    if (subject == null || _isLoading) return;
+    final question = widget.question;
+    final taskId = widget.taskId;
+    bool stillActive() =>
+        state.activeSubject?.id == subject.id &&
+        widget.question.id == question.id &&
+        widget.taskId == taskId;
+    setState(() => _isLoading = true);
     try {
-      setState(() {
-        _isLoading = true;
-      });
-      final study = context.read<AppState>().activeSubject!.study;
       final data = await FitbitHandler.syncFitbitData(
-        study,
-        widget.question,
-        widget.taskId,
-        context.read<AppState>().activeSubject!,
+        question,
+        taskId,
+        subject,
       );
-
-      setState(() {
-        value = data;
-        _isLoading = false;
-      });
-      if (!mounted) return;
+      if (!mounted || !stillActive()) return;
       if (data.isEmpty) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -56,24 +50,21 @@ class _FitbitQuestionWidgetState() extends State<FitbitQuestionWidget> {
         );
         return;
       }
-
       _showSyncSuccessSnackbar(data);
-
-      widget.onDone(widget.question.constructAnswer(value));
-    } catch (e) {
-      setState(() {
-        _isLoading = false;
-      });
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            AppLocalizations.of(context)!
-                .error_syncing_fitbit_data(e.toString()),
-          ),
-        ),
-      );
-      StudyULogger.error('Error syncing Fitbit data: $e');
+      widget.onDone(question.constructAnswer(data));
+    } catch (error) {
+      if (!mounted || !stillActive()) return;
+      final strings = AppLocalizations.of(context)!;
+      final message = switch (error) {
+        FitbitFailure.configuration => strings.fitbit_configuration_error,
+        FitbitFailure.authorization => strings.fitbit_authorization_error,
+        _ => strings.error_syncing_fitbit_data,
+      };
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(message)));
+      StudyULogger.error('Fitbit sync failed (${error.runtimeType}).');
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 
@@ -84,13 +75,14 @@ class _FitbitQuestionWidgetState() extends State<FitbitQuestionWidget> {
     final Map<String, DateTime> latestDates = {};
 
     for (final d in data) {
+      final timestamp = fitbitTimestamp(d).toLocal();
       if (!earliestDates.containsKey(d.type) ||
-          d.dateTime.isBefore(earliestDates[d.type]!)) {
-        earliestDates[d.type] = d.dateTime;
+          timestamp.isBefore(earliestDates[d.type]!)) {
+        earliestDates[d.type] = timestamp;
       }
       if (!latestDates.containsKey(d.type) ||
-          d.dateTime.isAfter(latestDates[d.type]!)) {
-        latestDates[d.type] = d.dateTime;
+          timestamp.isAfter(latestDates[d.type]!)) {
+        latestDates[d.type] = timestamp;
       }
     }
     return {'earliest': earliestDates, 'latest': latestDates};
@@ -164,23 +156,7 @@ class _FitbitQuestionWidgetState() extends State<FitbitQuestionWidget> {
   }
 
   void _showSyncSuccessSnackbar(List<FitbitData> data) {
-    //calculate earliest and latest date for each data type
-
     final syncDates = _calculateSyncDates(data);
-    final earliestDates = syncDates['earliest']!;
-    final latestDates = syncDates['latest']!;
-
-    for (final d in data) {
-      if (!earliestDates.containsKey(d.type) ||
-          d.dateTime.isBefore(earliestDates[d.type]!)) {
-        earliestDates[d.type] = d.dateTime;
-      }
-      if (!latestDates.containsKey(d.type) ||
-          d.dateTime.isAfter(latestDates[d.type]!)) {
-        latestDates[d.type] = d.dateTime;
-      }
-    }
-
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         behavior: SnackBarBehavior.floating,
@@ -206,7 +182,7 @@ class _FitbitQuestionWidgetState() extends State<FitbitQuestionWidget> {
           label: AppLocalizations.of(context)!.fitbit_data_details_btn,
           textColor: Theme.of(context).colorScheme.onSecondary,
           onPressed: () {
-            _showSyncDetailsDialog(syncDates);
+            if (mounted) _showSyncDetailsDialog(syncDates);
           },
         ),
       ),

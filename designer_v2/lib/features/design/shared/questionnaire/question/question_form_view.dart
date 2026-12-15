@@ -25,7 +25,6 @@ import 'package:studyu_designer_v2/theme.dart';
 /// [SurveyQuestionType] as given by [formViewModel.questionType]
 class const SurveyQuestionFormView({
   required final QuestionFormViewModel formViewModel,
-  required final String studyId,
   final bool isHtmlStyleable = true,
   super.key,
 }) extends ConsumerStatefulWidget {
@@ -60,10 +59,8 @@ class _SurveyQuestionFormViewState()
           AudioRecordingQuestionFormView(formViewModel: formViewModel),
       SurveyQuestionType.freeText: (_) =>
           FreeTextQuestionFormView(formViewModel: formViewModel),
-      SurveyQuestionType.fitbit: (_) => FitbitQuestionFormView(
-        formViewModel: formViewModel,
-        studyId: widget.studyId,
-      ),
+      SurveyQuestionType.fitbit: (_) =>
+          FitbitQuestionFormView(formViewModel: formViewModel),
       SurveyQuestionType.pain: (_) =>
           PainQuestionFormView(formViewModel: formViewModel),
       SurveyQuestionType.date: (_) =>

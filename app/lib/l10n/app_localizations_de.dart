@@ -788,7 +788,7 @@ class AppLocalizationsDe extends AppLocalizations {
       'Deine Nachricht an das Studienteam wurde in deiner E-Mail-App vorbereitet. Prüfe und sende die E-Mail. Warte dann auf eine Antwort.\n\nWenn du aktuell an einer Studie teilnimmst, dokumentiere deine Ergebnisse außerhalb der App, bis das Problem behoben ist.';
 
   @override
-  String get sync_fitbit_data => 'Fitbit-Daten synchronisieren';
+  String get sync_fitbit_data => 'Fitbit über Google Health synchronisieren';
 
   @override
   String get fitbit_data_synced =>
@@ -796,12 +796,19 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get fitbit_data_not_synced =>
-      'Fitbit-Daten konnten nicht synchronisiert werden. Bitte stelle sicher, dass du deine Fitbit-Daten in der Fitbit-App synchronisiert hast.';
+      'Keine neuen Daten. Synchronisiere deinen Tracker mit Google Health und versuche es erneut.';
 
   @override
-  String error_syncing_fitbit_data(String error) {
-    return 'Fehler beim Synchronisieren der Fitbit-Daten: $error';
-  }
+  String get fitbit_configuration_error =>
+      'Diese App ist nicht für Google Health eingerichtet. Bitte kontaktiere das Studienteam.';
+
+  @override
+  String get fitbit_authorization_error =>
+      'Wähle das mit Fitbit verknüpfte Google-Konto und erlaube den Zugriff auf die angeforderten Daten.';
+
+  @override
+  String get error_syncing_fitbit_data =>
+      'Google Health ist nicht erreichbar. Bitte versuche es später erneut.';
 
   @override
   String get fitbit_data_synced_dialog_title => 'Fitbit-Daten synchronisiert';

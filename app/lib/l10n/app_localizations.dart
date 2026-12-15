@@ -1495,7 +1495,7 @@ abstract class AppLocalizations {
   /// No description provided for @sync_fitbit_data.
   ///
   /// In en, this message translates to:
-  /// **'Sync Fitbit Data'**
+  /// **'Sync Fitbit via Google Health'**
   String get sync_fitbit_data;
 
   /// No description provided for @fitbit_data_synced.
@@ -1507,14 +1507,26 @@ abstract class AppLocalizations {
   /// No description provided for @fitbit_data_not_synced.
   ///
   /// In en, this message translates to:
-  /// **'Fitbit data could not be synced. Please be sure that you have synced your Fitbit data with the Fitbit app.'**
+  /// **'No new data. Sync your tracker with Google Health and try again.'**
   String get fitbit_data_not_synced;
+
+  /// No description provided for @fitbit_configuration_error.
+  ///
+  /// In en, this message translates to:
+  /// **'This app is not configured for Google Health. Contact the study team.'**
+  String get fitbit_configuration_error;
+
+  /// No description provided for @fitbit_authorization_error.
+  ///
+  /// In en, this message translates to:
+  /// **'Select the Google account linked to Fitbit and allow access to the requested data.'**
+  String get fitbit_authorization_error;
 
   /// No description provided for @error_syncing_fitbit_data.
   ///
   /// In en, this message translates to:
-  /// **'Error syncing Fitbit data: {error}'**
-  String error_syncing_fitbit_data(String error);
+  /// **'Could not reach Google Health. Please try again later.'**
+  String get error_syncing_fitbit_data;
 
   /// No description provided for @fitbit_data_synced_dialog_title.
   ///

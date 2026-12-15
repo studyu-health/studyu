@@ -265,17 +265,12 @@
   "maximum": "Maximum",
   "support_email_sent": "E-Mail geöffnet",
   "support_email_sent_description": "Deine Nachricht an das Studienteam wurde in deiner E-Mail-App vorbereitet. Prüfe und sende die E-Mail. Warte dann auf eine Antwort.\n\nWenn du aktuell an einer Studie teilnimmst, dokumentiere deine Ergebnisse außerhalb der App, bis das Problem behoben ist.",
-  "sync_fitbit_data": "Fitbit-Daten synchronisieren",
+  "sync_fitbit_data": "Fitbit über Google Health synchronisieren",
   "fitbit_data_synced": "Fitbit-Daten wurden erfolgreich synchronisiert",
-  "fitbit_data_not_synced": "Fitbit-Daten konnten nicht synchronisiert werden. Bitte stelle sicher, dass du deine Fitbit-Daten in der Fitbit-App synchronisiert hast.",
-  "error_syncing_fitbit_data": "Fehler beim Synchronisieren der Fitbit-Daten: {error}",
-  "@error_syncing_fitbit_data": {
-    "placeholders": {
-      "error": {
-        "type": "String"
-      }
-    }
-  },
+  "fitbit_data_not_synced": "Keine neuen Daten. Synchronisiere deinen Tracker mit Google Health und versuche es erneut.",
+  "fitbit_configuration_error": "Diese App ist nicht für Google Health eingerichtet. Bitte kontaktiere das Studienteam.",
+  "fitbit_authorization_error": "Wähle das mit Fitbit verknüpfte Google-Konto und erlaube den Zugriff auf die angeforderten Daten.",
+  "error_syncing_fitbit_data": "Google Health ist nicht erreichbar. Bitte versuche es später erneut.",
   "fitbit_data_synced_dialog_title": "Fitbit-Daten synchronisiert",
   "fitbit_data_synced_info": "Daten wurden für die folgenden Datentypen synchronisiert:",
   "fitbit_data_earliest_date": "Frühestes Datum: {date}",

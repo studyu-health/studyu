@@ -1,37 +1,17 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:reactive_forms/reactive_forms.dart';
 import 'package:studyu_core/core.dart';
 import 'package:studyu_designer_v2/common_views/form_table_layout.dart';
-import 'package:studyu_designer_v2/features/design/fitbit/fitbit_credentials_form_controller.dart';
-import 'package:studyu_designer_v2/features/design/fitbit/fitbit_credentials_form_view.dart';
 import 'package:studyu_designer_v2/features/design/shared/questionnaire/question/question_form_controller.dart';
 import 'package:studyu_designer_v2/localization/app_translation.dart';
 import 'package:studyu_designer_v2/utils/string_extensions.dart';
 
 class const FitbitQuestionFormView({
   required final QuestionFormViewModel formViewModel,
-  required final String studyId,
   super.key,
-}) extends ConsumerStatefulWidget {
-  @override
-  ConsumerState<FitbitQuestionFormView> createState() =>
-      _FitbitQuestionFormViewState();
-}
-
-class _FitbitQuestionFormViewState()
-    extends ConsumerState<FitbitQuestionFormView> {
-  QuestionFormViewModel get formViewModel => widget.formViewModel;
-
+}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    final fitbitCredentialsFormViewModel = ref.watch(
-      fitbitCredentialsFormViewModelProvider(widget.studyId),
-    );
-    widget.formViewModel.attachFitbitCredentialsFormViewModel(
-      fitbitCredentialsFormViewModel,
-    );
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -49,8 +29,6 @@ class _FitbitQuestionFormViewState()
             ),
           ],
         ),
-        const SizedBox(height: 24),
-        FitbitCredentialsSection(formViewModel: fitbitCredentialsFormViewModel),
       ],
     );
   }

@@ -129,7 +129,6 @@ class StudyUApiClient({
   static final studyColumns = [
     '*',
     'repo(*)',
-    'study_fitbit_credentials!study_fitbit_credentials_studyId_fkey(*)',
     'study_participant_count',
     'study_ended_count',
     'active_subject_count',

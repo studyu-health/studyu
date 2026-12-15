@@ -750,19 +750,26 @@ class AppLocalizationsKo extends AppLocalizations {
       '연구팀에 보낼 메시지가 이메일 앱에 준비되었습니다. 내용을 확인하고 이메일을 보낸 뒤, 연구팀의 답변을 기다려 주세요.\n\n현재 연구에 참여 중이라면 문제가 해결될 때까지 앱 외부에서 결과를 계속 기록해 주세요.';
 
   @override
-  String get sync_fitbit_data => 'Fitbit 데이터 동기화';
+  String get sync_fitbit_data => 'Google Health로 Fitbit 동기화';
 
   @override
   String get fitbit_data_synced => 'Fitbit 데이터가 동기화되었습니다.';
 
   @override
   String get fitbit_data_not_synced =>
-      'Fitbit 데이터를 동기화할 수 없습니다. 먼저 Fitbit 앱에서 데이터 동기화를 완료했는지 확인해 주세요.';
+      '새 데이터가 없습니다. 트래커를 Google Health와 동기화한 후 다시 시도해 주세요.';
 
   @override
-  String error_syncing_fitbit_data(String error) {
-    return 'Fitbit 데이터 동기화 중 오류가 발생했습니다: $error';
-  }
+  String get fitbit_configuration_error =>
+      '이 앱에 Google Health가 설정되지 않았습니다. 연구팀에 문의해 주세요.';
+
+  @override
+  String get fitbit_authorization_error =>
+      'Fitbit에 연결된 Google 계정을 선택하고 요청한 데이터에 대한 접근을 허용해 주세요.';
+
+  @override
+  String get error_syncing_fitbit_data =>
+      'Google Health에 연결할 수 없습니다. 나중에 다시 시도해 주세요.';
 
   @override
   String get fitbit_data_synced_dialog_title => 'Fitbit 데이터 동기화 완료';
