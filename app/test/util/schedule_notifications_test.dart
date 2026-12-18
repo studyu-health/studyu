@@ -7,11 +7,16 @@ import 'package:studyu_core/core.dart';
 import 'package:timezone/data/latest_all.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
+// Every instant here is UTC, and the tests set the local timezone to UTC as
+// well. The phase arithmetic compares a reminder built from `tz.local` against
+// the study start date, so a test that mixed the two zones would pass or fail
+// depending on the machine it runs on.
+
 /// A Monday at noon. Every phase therefore starts at 12:00.
-final DateTime start = DateTime(2026, 1, 5, 12);
+final DateTime start = DateTime.utc(2026, 1, 5, 12);
 
 /// A day in the second phase, which starts on 12 January at 12:00.
-final DateTime secondPhaseDay = DateTime(2026, 1, 12, 13);
+final DateTime secondPhaseDay = DateTime.utc(2026, 1, 12, 13);
 
 StudySubject buildSubject({required bool blinded}) {
   final study = Study('study', 'owner')
@@ -44,7 +49,7 @@ void main() {
         reminderTitleFor(
           buildSubject(blinded: true),
           notificationFor(task, secondPhaseDay),
-          DateTime(2026, 1, 12, 8),
+          DateTime.utc(2026, 1, 12, 8),
           'New task',
         ),
         'New task',
@@ -57,7 +62,7 @@ void main() {
         reminderTitleFor(
           buildSubject(blinded: true),
           notificationFor(task, secondPhaseDay),
-          DateTime(2026, 1, 12, 14),
+          DateTime.utc(2026, 1, 12, 14),
           'New task',
         ),
         'Drink coffee',
@@ -70,7 +75,7 @@ void main() {
         reminderTitleFor(
           buildSubject(blinded: false),
           notificationFor(task, secondPhaseDay),
-          DateTime(2026, 1, 12, 8),
+          DateTime.utc(2026, 1, 12, 8),
           'New task',
         ),
         'Drink coffee',
@@ -83,7 +88,7 @@ void main() {
         reminderTitleFor(
           buildSubject(blinded: true),
           notificationFor(task, secondPhaseDay),
-          DateTime(2026, 1, 12, 8),
+          DateTime.utc(2026, 1, 12, 8),
           'New task',
         ),
         'Drink coffee',
@@ -97,7 +102,7 @@ void main() {
     setUp(() {
       TestWidgetsFlutterBinding.ensureInitialized();
       tzdata.initializeTimeZones();
-      tz.setLocalLocation(tz.getLocation('Europe/Berlin'));
+      tz.setLocalLocation(tz.getLocation('UTC'));
       debugDefaultTargetPlatformOverride = TargetPlatform.android;
       recorder = _RecordingNotifications();
       FlutterLocalNotificationsPlatform.instance = recorder;
