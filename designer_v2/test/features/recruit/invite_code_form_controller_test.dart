@@ -81,10 +81,24 @@ void main() {
       },
     );
 
+    test('generates and saves uppercase codes', () async {
+      final controller = InviteCodeFormViewModel(
+        study: study,
+        inviteCodeRepository: inviteCodeRepository,
+      )..regenerateCode();
+      expect(controller.codeControl.value, matches(r'^[A-F0-9]{8}-STUDY-ID$'));
+
+      controller.codeControl.value = '  Demo-ab12CD  ';
+      await validateCodeControl(controller);
+      expect(inviteCodeRepository.lookedUpCodes.last, 'DEMO-AB12CD');
+      await controller.save();
+      expect(inviteCodeRepository.savedInvites.single.code, 'DEMO-AB12CD');
+    });
+
     test('still rejects a different existing invite code', () async {
       final existingInvite = StudyInvite('existing-code', study.id);
       inviteCodeRepository = _FakeInviteCodeRepository(
-        usedCodes: {'another-code'},
+        usedCodes: {'ANOTHER-CODE'},
       );
 
       final controller = InviteCodeFormViewModel(
@@ -97,7 +111,7 @@ void main() {
       await validateCodeControl(controller);
 
       expect(controller.codeControl.hasError('inviteCodeAlreadyUsed'), isTrue);
-      expect(inviteCodeRepository.lookedUpCodes, contains('another-code'));
+      expect(inviteCodeRepository.lookedUpCodes, contains('ANOTHER-CODE'));
     });
 
     test('disables invite code editing for existing invites', () {

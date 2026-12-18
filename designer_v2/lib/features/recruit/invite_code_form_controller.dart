@@ -131,7 +131,7 @@ class InviteCodeFormViewModel({
   Future<Map<String, dynamic>?> _uniqueInviteCode(
     AbstractControl control,
   ) async {
-    final code = _normalizeCode(control.value as String?);
+    final code = StudyInvite.normalizeCode(control.value as String? ?? '');
     if (code.isEmpty || _matchesExistingInviteCode(code)) {
       return null;
     }
@@ -153,11 +153,7 @@ class InviteCodeFormViewModel({
     if (existingCode == null) {
       return false;
     }
-    return code == _normalizeCode(existingCode);
-  }
-
-  String _normalizeCode(String? code) {
-    return code?.trim().toLowerCase() ?? '';
+    return code == existingCode;
   }
 
   void regenerateCode() {
@@ -167,15 +163,14 @@ class InviteCodeFormViewModel({
   String _generateCode() {
     final studyComponent = study.id.substring(0, 8);
     final uniqueComponent = const Uuid().v4().substring(0, 8);
-    final code = "$uniqueComponent-$studyComponent";
-    return code;
+    return StudyInvite.normalizeCode('$uniqueComponent-$studyComponent');
   }
 
   @override
   StudyInvite buildFormData() {
     final code = formMode == FormMode.edit && formData != null
         ? formData!.code
-        : codeControl.value!.trim().toLowerCase();
+        : codeControl.value!;
     return StudyInvite(
       code,
       study.id,

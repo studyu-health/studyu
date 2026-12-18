@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:studyu_app/models/app_state.dart';
+import 'package:studyu_app/services/deep_link_service.dart';
 import 'package:studyu_app/services/pending_deep_link_service.dart';
 import 'package:studyu_core/core.dart';
 
@@ -29,6 +30,39 @@ void main() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, null);
   });
+
+  test(
+    'pending links retain the resolved code across authentication',
+    () async {
+      addTearDown(DeepLinkService.resetTestOverrides);
+      final study = Study('study-1', 'owner-1');
+      DeepLinkService.fetchInviteForDeepLink = (_) async => (
+        StudyInvite(
+          'DEMO-AB12CD',
+          study.id,
+          preselectedInterventionIds: ['b', 'a'],
+        ),
+        study,
+      );
+      final pending = await DeepLinkService.processDeepLink(
+        studyId: null,
+        inviteCode: ' DeMo-ab12Cd ',
+        isAuthenticated: false,
+      ) as DeepLinkNeedsAuth;
+      await PendingDeepLinkService.persist(inviteCode: pending.inviteCode);
+      final stored = await PendingDeepLinkService.readStorage();
+      expect(stored.inviteCode, 'DEMO-AB12CD');
+      final state = AppState();
+      PendingDeepLinkService.storeInState(
+        state: state,
+        study: pending.study,
+        inviteCode: stored.inviteCode,
+        preselectedInterventionIds: pending.preselectedInterventionIds,
+      );
+      expect(state.inviteCode, 'DEMO-AB12CD');
+      expect(state.preselectedInterventionIds, ['b', 'a']);
+    },
+  );
 
   test('clear removes a pending invite from memory and storage', () async {
     final state = AppState()
