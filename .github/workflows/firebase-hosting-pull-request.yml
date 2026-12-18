@@ -6,6 +6,7 @@ on:
   pull_request:
     paths:
       - '.github/workflows/firebase-hosting-pull-request.yml'
+      - '.github/workflows/init-workspace/action.yml'
       - 'app/**'
       - 'designer_v2/**'
       - 'core/**'
