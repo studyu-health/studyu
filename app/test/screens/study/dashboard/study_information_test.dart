@@ -343,4 +343,7 @@ class _TestAppLanguage() extends ChangeNotifier implements AppLanguage {
 
   @override
   Future<void> synchronizeWithServer() async {}
+
+  @override
+  void enterPreview(String? languageTag) {}
 }

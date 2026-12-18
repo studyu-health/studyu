@@ -1,5 +1,4 @@
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
 import 'package:studyu_app/app_router.dart';
 import 'package:studyu_app/models/app_state.dart';
 import 'package:studyu_app/util/fitbit_handler.dart';
@@ -7,10 +6,7 @@ import 'package:studyu_core/core.dart';
 import 'package:studyu_flutter_common/studyu_flutter_common.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-class Preview(
-  final Map<String, String>? queryParameters,
-  final AppLanguage appLanguage,
-) {
+class Preview(final Map<String, String>? queryParameters) {
   String? selectedRoute;
   String? extra;
 
@@ -37,15 +33,11 @@ class Preview(
     } catch (_) {
       selectedStudyObjectId = null;
     }
-
-    if (containsQuery('languageCode')) {
-      final locale = Locale(queryParameters!['languageCode']!);
-      appLanguage.changeLanguage(locale);
-    }
   }
 
   Future<bool> handleAuthorization(
     String session, {
+    required AppLanguage appLanguage,
     Future<void> Function(String)? recoverSession,
   }) async {
     if (!containsQuery('studyid') || session.isEmpty) return false;
@@ -67,6 +59,7 @@ class Preview(
     // todo are results visible for published studies inside preview?
     if (study == null) return false;
 
+    appLanguage.enterPreview(queryParameters?['languageCode']);
     return true;
   }
 

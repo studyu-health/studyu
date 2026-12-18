@@ -59,7 +59,6 @@ class StudyUUser({
 
 @JsonSerializable()
 class Preferences({
-  @JsonKey(name: 'lang') var String language = '',
   @JsonKey(name: 'date_format') var DateFormatPreference? dateFormat,
   @JsonKey(name: 'time_format') var TimeFormatPreference? timeFormat,
   @JsonKey(name: 'pinned_studies') var Set<String> pinnedStudies = const {},

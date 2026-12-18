@@ -20,7 +20,6 @@ Map<String, dynamic> _$StudyUUserToJson(StudyUUser instance) =>
     };
 
 Preferences _$PreferencesFromJson(Map<String, dynamic> json) => Preferences(
-  language: json['lang'] as String? ?? '',
   dateFormat: $enumDecodeNullable(
     _$DateFormatPreferenceEnumMap,
     json['date_format'],
@@ -39,7 +38,6 @@ Preferences _$PreferencesFromJson(Map<String, dynamic> json) => Preferences(
 
 Map<String, dynamic> _$PreferencesToJson(Preferences instance) =>
     <String, dynamic>{
-      'lang': instance.language,
       'date_format': ?_$DateFormatPreferenceEnumMap[instance.dateFormat],
       'time_format': ?_$TimeFormatPreferenceEnumMap[instance.timeFormat],
       'pinned_studies': instance.pinnedStudies.toList(),

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:studyu_core/core.dart';
-import 'package:studyu_flutter_common/src/utils/storage.dart';
+import 'package:studyu_flutter_common/src/utils/account_locale.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 Locale? resolveSupportedLocale(String? value, List<Locale> supportedLocales) {
@@ -23,45 +23,83 @@ Locale? resolveSupportedLocale(String? value, List<Locale> supportedLocales) {
   return null;
 }
 
-class AppLanguage(final List<Locale> supportedLocales) extends ChangeNotifier {
+class AppLanguage(
+  final List<Locale> supportedLocales, {
+  AccountLocaleService? accountLocale,
+}) extends ChangeNotifier {
   static const String keyLanguageCode = 'language_code';
+  static const _localLocale = LocalAccountLocale(keyLanguageCode);
   Locale? _appLocale;
+  AccountLocaleService? _accountLocaleService;
+  AccountLocaleService get _accountLocale => _accountLocaleService ??=
+      AccountLocaleService(Supabase.instance.client.auth);
+  int _revision = 0;
+  bool _disposed = false;
+  bool _isPreview = false;
 
   this : super() {
+    _accountLocaleService = accountLocale;
     fetchLocale();
   }
 
   Locale? get appLocal => _appLocale;
 
   Future<void> fetchLocale() async {
-    _appLocale = resolveSupportedLocale(
-      await SecureStorage.read(keyLanguageCode),
+    if (_isPreview) return;
+    final revision = ++_revision;
+    final locale = resolveSupportedLocale(
+      await _localLocale.read(),
       supportedLocales,
     );
+    if (!_isCurrent(revision)) return;
+    _appLocale = locale;
     notifyListeners();
   }
 
   Future<void> synchronizeWithServer() async {
-    await fetchLocale();
-    final userId = Supabase.instance.client.auth.currentUser?.id;
-    if (userId == null) return;
-
+    if (_isPreview) return;
+    final revision = ++_revision;
+    final userId = _accountLocale.auth.currentUser?.id;
     try {
-      final user = await SupabaseQuery.getById<StudyUUser>(userId);
-      final serverLocale = resolveSupportedLocale(
-        user.preferences.language,
+      final localLocale = resolveSupportedLocale(
+        await _localLocale.read(),
         supportedLocales,
       );
+      if (!_isCurrentAccount(revision, userId)) return;
+      _appLocale = localLocale;
+      notifyListeners();
+      if (userId == null) return;
+
+      final signedOutChoice = await _localLocale.claimSignedOutChoice(
+        userId,
+        () => _isCurrentAccount(revision, userId),
+      );
+      if (!_isCurrentAccount(revision, userId)) return;
+      final language = await _accountLocale.read();
+      if (!_isCurrentAccount(revision, userId)) return;
+      final serverLocale = resolveSupportedLocale(language, supportedLocales);
       if (serverLocale != null) {
-        await _setLocalLocale(serverLocale);
-        notifyListeners();
+        _appLocale = serverLocale;
+        await _localLocale.cache(serverLocale.toLanguageTag());
+        if (signedOutChoice != null) {
+          await _localLocale.completeSignedOutChoice(userId, signedOutChoice);
+        }
+        if (_isCurrentAccount(revision, userId)) notifyListeners();
         return;
       }
 
-      if (_appLocale != null) {
-        await StudyUUser.patchPreferences(userId, {
-          'lang': _appLocale!.toLanguageTag(),
-        });
+      final selectedLocale = resolveSupportedLocale(
+        signedOutChoice,
+        supportedLocales,
+      );
+      if (signedOutChoice != null && selectedLocale != null) {
+        _appLocale = selectedLocale;
+        await _localLocale.cache(selectedLocale.toLanguageTag());
+        if (!_isCurrentAccount(revision, userId)) return;
+        notifyListeners();
+        if (await _saveToServer(selectedLocale, userId, revision)) {
+          await _localLocale.completeSignedOutChoice(userId, signedOutChoice);
+        }
       }
     } catch (e, stackTrace) {
       StudyULogger.warning(
@@ -73,48 +111,67 @@ class AppLanguage(final List<Locale> supportedLocales) extends ChangeNotifier {
   }
 
   Future<void> changeLanguage(Locale? locale) async {
-    if (locale == null) {
-      if (_appLocale == null) return;
-      await _setLocalLocale(null);
+    final supportedLocale = locale == null
+        ? null
+        : resolveSupportedLocale(locale.toLanguageTag(), supportedLocales);
+    if (locale != null && supportedLocale == null) return;
+
+    // An explicit choice invalidates pending startup and server reads.
+    final revision = ++_revision;
+    _appLocale = supportedLocale;
+    if (_isPreview) {
       notifyListeners();
-      await _saveToServer(null);
       return;
     }
 
-    final supportedLocale = resolveSupportedLocale(
-      locale.toLanguageTag(),
-      supportedLocales,
+    final userId = _accountLocale.auth.currentUser?.id;
+    await _localLocale.choose(
+      supportedLocale?.toLanguageTag(),
+      accountId: userId,
     );
-    if (supportedLocale == null || _appLocale == supportedLocale) return;
-
-    await _setLocalLocale(supportedLocale);
+    if (!_isCurrentAccount(revision, userId)) return;
     notifyListeners();
-    await _saveToServer(supportedLocale);
+    await _saveToServer(supportedLocale, userId, revision);
   }
 
-  Future<void> _setLocalLocale(Locale? locale) async {
+  bool _isCurrent(int revision) => !_disposed && revision == _revision;
+
+  bool _isCurrentAccount(int revision, String? userId) =>
+      _isCurrent(revision) && _accountLocale.auth.currentUser?.id == userId;
+
+  /// A preview has its own display language, even when it uses a real session.
+  void enterPreview(String? languageTag) {
+    if (_disposed) return;
+    _isPreview = true;
+    _revision++;
+    final locale = resolveSupportedLocale(languageTag, supportedLocales);
+    if (locale == null || locale == _appLocale) return;
     _appLocale = locale;
-    if (locale == null) {
-      await SecureStorage.delete(keyLanguageCode);
-    } else {
-      await SecureStorage.write(keyLanguageCode, locale.toLanguageTag());
-    }
+    notifyListeners();
   }
 
-  Future<void> _saveToServer(Locale? locale) async {
-    final userId = Supabase.instance.client.auth.currentUser?.id;
-    if (userId == null) return;
-
+  Future<bool> _saveToServer(
+    Locale? locale,
+    String? userId,
+    int revision,
+  ) async {
+    if (userId == null || !_isCurrentAccount(revision, userId)) return false;
     try {
-      await StudyUUser.patchPreferences(userId, {
-        'lang': locale?.toLanguageTag(),
-      });
+      return await _accountLocale.save(locale?.toLanguageTag());
     } catch (e, stackTrace) {
       StudyULogger.warning(
         'Failed to save language to server',
         error: e,
         stackTrace: stackTrace,
       );
+      return false;
     }
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _revision++;
+    super.dispose();
   }
 }
