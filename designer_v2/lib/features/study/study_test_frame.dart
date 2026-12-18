@@ -109,7 +109,7 @@ class _PreviewFrameState() extends ConsumerState<PreviewFrame> {
       if (controller == null) return;
 
       final formJson = jsonEncode(
-        formViewModelCurrent.buildFormData().toJson(),
+        formViewModelCurrent.buildFormData().toJson()..remove('results'),
       );
       try {
         controller.updateData(formJson);
@@ -127,7 +127,8 @@ class _PreviewFrameState() extends ConsumerState<PreviewFrame> {
       ref
           .read(studyFormViewModelProvider(widget.studyId))
           .buildFormData()
-          .toJson(),
+          .toJson()
+        ..remove('results'),
     );
     final target = previewRouteTarget(widget);
     controller.generateUrl(

@@ -110,13 +110,15 @@ class _StudyOverviewScreen() extends State<StudyOverviewScreen> {
 
     final nav = BottomOnboardingNavigation(
       backButtonKey: const ValueKey('study_overview_back'),
-      onBack: () {
-        if (!returnToStudySelection) {
-          context.pop();
-          return;
-        }
-        unawaited(_returnToStudySelection(appState));
-      },
+      onBack: appState.isIsolatedPreview && !context.canPop()
+          ? null
+          : () {
+              if (!returnToStudySelection) {
+                context.pop();
+                return;
+              }
+              unawaited(_returnToStudySelection(appState));
+            },
       nextButtonKey: const ValueKey('study_overview_continue'),
       onNext: () => _continueOnboarding(context),
       progress: OnboardingProgress.forPage(appState, OnboardingStep.overview),

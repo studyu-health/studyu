@@ -41,7 +41,9 @@ Future<void> continueAfterEligibility(BuildContext context) async {
 
   appState.activeSubject = StudySubject.fromStudy(
     study,
-    Supabase.instance.client.auth.currentUser!.id,
+    appState.isIsolatedPreview
+        ? AppState.previewAccountId
+        : Supabase.instance.client.auth.currentUser!.id,
     selectedIds ??
         study.interventions.map((intervention) => intervention.id).toList(),
     appState.inviteCode,

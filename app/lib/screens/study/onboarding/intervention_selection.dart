@@ -95,7 +95,9 @@ class _InterventionSelectionScreenState()
     }
     appState.activeSubject = StudySubject.fromStudy(
       appState.selectedStudy!,
-      Supabase.instance.client.auth.currentUser!.id,
+      appState.isIsolatedPreview
+          ? AppState.previewAccountId
+          : Supabase.instance.client.auth.currentUser!.id,
       selectedInterventionIds,
       appState.inviteCode,
     );

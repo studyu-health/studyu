@@ -1,5 +1,6 @@
 import 'package:studyu_core/core.dart';
 import 'package:studyu_core/env.dart' as env;
+import 'package:studyu_designer_v2/domain/study.dart';
 import 'package:studyu_designer_v2/features/study/study_base_state.dart';
 import 'package:studyu_designer_v2/repositories/model_repository.dart';
 
@@ -9,10 +10,9 @@ class const StudyTestControllerState({
   required super.router,
   required super.currentUser,
   required super.studyWithMetadata,
-  final bool hasSession = false,
   final String languageCode = 'en',
 }) extends StudyControllerBaseState {
-  bool get canTest => hasSession;
+  bool get canTest => studyValue?.canPreview(currentUser) ?? false;
 
   String get appUrl {
     if (!canTest || studyValue == null) return '';
@@ -26,7 +26,6 @@ class const StudyTestControllerState({
   @override
   StudyTestControllerState copyWith({
     WrappedModel<Study>? studyWithMetadata,
-    bool? hasSession,
     String? languageCode,
   }) {
     return StudyTestControllerState(
@@ -35,7 +34,6 @@ class const StudyTestControllerState({
       router: router,
       currentUser: currentUser,
       studyWithMetadata: studyWithMetadata ?? super.studyWithMetadata,
-      hasSession: hasSession ?? this.hasSession,
       languageCode: languageCode ?? this.languageCode,
     );
   }
@@ -43,7 +41,7 @@ class const StudyTestControllerState({
   // - Equatable
 
   @override
-  List<Object?> get props => [...super.props, hasSession, languageCode];
+  List<Object?> get props => [...super.props, languageCode];
 }
 
 String buildPreviewAppUrl({

@@ -7,7 +7,6 @@ import 'package:studyu_core/env.dart' as env;
 import "package:universal_html/html.dart" as html;
 
 typedef PreviewNavigationHandler = Future<void> Function(String? route);
-typedef PreviewStudyHandler = void Function(Study study);
 
 /// Firebase hosting site that serves the Designer preview channels for PR
 /// previews (.firebaserc and .github/workflows/firebase-hosting-pull-request.yml).
@@ -79,31 +78,6 @@ class IFrameHelper() {
   bool _isExpectedMessage(html.MessageEvent event, String designerOrigin) =>
       event.origin == designerOrigin;
 
-  Future<String?> requestPreviewSession() async {
-    final parent = _messageTarget();
-    final designerOrigin = _designerOrigin();
-    if (parent == null || designerOrigin == null) return null;
-
-    final completer = Completer<String?>();
-    late final StreamSubscription<html.MessageEvent> subscription;
-    subscription = html.window.onMessage.listen((event) {
-      if (!_isExpectedMessage(event, designerOrigin)) return;
-      final session = parsePreviewSession(event.data);
-      if (session != null && !completer.isCompleted) {
-        completer.complete(session);
-      }
-    });
-
-    parent.postMessage(createPreviewSessionRequest(), designerOrigin);
-    try {
-      return await completer.future.timeout(const Duration(seconds: 5));
-    } on TimeoutException {
-      return null;
-    } finally {
-      await subscription.cancel();
-    }
-  }
-
   Future<Study?> requestPreviewStudy() async {
     final parent = _messageTarget();
     final designerOrigin = _designerOrigin();
@@ -150,8 +124,8 @@ class IFrameHelper() {
 
   void listen(
     AppState state, {
+    required String studyId,
     PreviewNavigationHandler? onNavigate,
-    PreviewStudyHandler? onStudy,
   }) {
     final parent = _messageTarget();
     final designerOrigin = _designerOrigin();
@@ -168,8 +142,8 @@ class IFrameHelper() {
           final decodedStudy = jsonDecode(serializedStudy);
           if (decodedStudy is! Map<String, dynamic>) return;
           final study = Study.fromJson(decodedStudy);
+          if (study.id != studyId) return;
           state.updateStudy(study);
-          onStudy?.call(study);
           final completer = _previewStudyCompleter;
           if (completer != null && !completer.isCompleted) {
             completer.complete(study);

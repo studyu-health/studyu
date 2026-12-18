@@ -59,7 +59,7 @@ final class StudyTestControllerProvider
 }
 
 String _$studyTestControllerHash() =>
-    r'9a0cf27813e58fff60d1652f2ee4044c40763736';
+    r'9199b1d531372105caecc3f6e16da9a0a6928250';
 
 final class StudyTestControllerFamily extends $Family
     with
@@ -180,7 +180,7 @@ final class StudyTestPlatformControllerProvider
 }
 
 String _$studyTestPlatformControllerHash() =>
-    r'1c9fb9e71895b8be7542eafd6185641c2b31766e';
+    r'1b5fe1fa9c8400c2cbb7aff82c47d837ae65f3bd';
 
 /// Provide a controller parametrized by [StudyID]
 

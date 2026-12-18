@@ -139,7 +139,7 @@ class AppLanguage(
   bool _isCurrentAccount(int revision, String? userId) =>
       _isCurrent(revision) && _accountLocale.auth.currentUser?.id == userId;
 
-  /// A preview has its own display language, even when it uses a real session.
+  /// Sets the display language for the current preview.
   void enterPreview(String? languageTag) {
     if (_disposed) return;
     _isPreview = true;

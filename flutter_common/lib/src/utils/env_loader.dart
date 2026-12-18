@@ -38,7 +38,7 @@ String? getEnv(String name, {bool optional = false}) {
   return null;
 }
 
-Future<void> loadEnv() async {
+Future<void> loadEnv({bool persistAuthSession = true}) async {
   await dotenv.load(fileName: envFilePath());
   final supabaseUrls = loadSupabaseUrls();
 
@@ -71,7 +71,13 @@ Future<void> loadEnv() async {
   await Supabase.initialize(
     url: workingSupabaseUrl,
     publishableKey: supabaseAnonKey,
-    authOptions: FlutterAuthClientOptions(localStorage: SupabaseStorage()),
+    authOptions: FlutterAuthClientOptions(
+      localStorage: persistAuthSession
+          ? SupabaseStorage()
+          : const EmptyLocalStorage(),
+      autoRefreshToken: persistAuthSession,
+      detectSessionInUri: persistAuthSession,
+    ),
     debug: true,
   );
 

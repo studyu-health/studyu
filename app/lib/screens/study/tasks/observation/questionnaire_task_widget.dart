@@ -3,7 +3,6 @@ import 'package:go_router/go_router.dart';
 import 'package:studyu_app/screens/study/tasks/task_screen.dart';
 import 'package:studyu_app/util/debug_mode.dart';
 import 'package:studyu_app/util/misc.dart';
-import 'package:studyu_app/util/study_subject_extension.dart';
 import 'package:studyu_app/util/temporary_storage_handler.dart';
 import 'package:studyu_app/widgets/questionnaire/questionnaire_widget.dart';
 import 'package:studyu_core/core.dart';
@@ -29,24 +28,12 @@ class _QuestionnaireTaskWidgetState() extends State<QuestionnaireTaskWidget> {
     T response,
     BuildContext context,
   ) async {
-    await handleTaskCompletion(context, (StudySubject? subject) async {
-      try {
-        await subject!.addResult<T>(
-          taskId: widget.task.id,
-          periodId: widget.completionPeriod.id,
-          result: response,
-        );
-      } catch (e) {
-        print('Saving results to cache due to error: $e');
-        await subject!.addResult<T>(
-          taskId: widget.task.id,
-          periodId: widget.completionPeriod.id,
-          result: response,
-          offline: true,
-        );
-        rethrow;
-      }
-    });
+    await handleTaskCompletion(
+      context,
+      taskId: widget.task.id,
+      periodId: widget.completionPeriod.id,
+      result: response,
+    );
     if (!context.mounted) return;
     context.pop(true);
   }

@@ -67,6 +67,7 @@ class _JourneyOverviewScreen() extends State<JourneyOverviewScreen> {
       final consentGiven = await context.push<bool>('/${RouteNames.consent}');
       if (!context.mounted) return;
       final appState = context.read<AppState>();
+      if (appState.isIsolatedPreview) return;
       appState.activeSubject = null;
       appState.onboardingPhase = null;
       if (consentGiven == false) {

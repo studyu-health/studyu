@@ -29,6 +29,9 @@ class AppState() with ChangeNotifier {
   List<String>? preselectedInterventionIds;
   StudyNotifications? studyNotifications;
   bool isPreview = false;
+  bool isIsolatedPreview = false;
+
+  static const previewAccountId = '00000000-0000-0000-0000-000000000000';
 
   /// Transient phase of the normal (non-preview) enrollment flow.
   ///
@@ -117,7 +120,8 @@ class AppState() with ChangeNotifier {
   /// We always track the participant's progress except when the study is
   /// being viewed in test/preview mode while already launched (to avoid
   /// mixing results from test users with actual participants)
-  bool get trackParticipantProgress => !(isPreview && selectedStudy!.isRunning);
+  bool get trackParticipantProgress =>
+      !isIsolatedPreview && !(isPreview && (selectedStudy?.isRunning ?? false));
 
   void init(BuildContext context) {
     scheduleNotifications(context);
@@ -131,8 +135,6 @@ class AppState() with ChangeNotifier {
   }
 
   void updateStudy(Study study) {
-    // todo baseline
-    study.schedule.includeBaseline = false;
     selectedStudy = study;
     if (activeSubject?.study.id == study.id) {
       activeSubject!.study = study;

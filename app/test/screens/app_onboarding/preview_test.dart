@@ -1,50 +1,17 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
+import 'package:studyu_app/app_router.dart';
 import 'package:studyu_app/l10n/app_localizations.dart';
 import 'package:studyu_app/models/app_state.dart';
 import 'package:studyu_app/screens/app_onboarding/preview.dart';
+import 'package:studyu_app/screens/study/tasks/task_screen.dart';
 import 'package:studyu_core/core.dart';
 import 'package:studyu_flutter_common/studyu_flutter_common.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 void main() {
-  testWidgets(
-    'live study remains authoritative while preview authorization completes',
-    (tester) async {
-      final state = AppState();
-      final preview = Preview({'studyid': 'study-id'});
-      final appLanguage = AppLanguage(const [Locale('en')]);
-      addTearDown(appLanguage.dispose);
-      final initialStudy = Study('study-id', 'owner-id')..title = 'A';
-      final liveStudy = Study('study-id', 'owner-id')..title = 'B';
-      final authorization = Completer<void>();
-
-      state.updateStudy(initialStudy);
-      preview.study = initialStudy;
-      final authorizationResult = preview.handleAuthorization(
-        'session',
-        appLanguage: appLanguage,
-        recoverSession: (_) => authorization.future,
-      );
-      await tester.pump();
-
-      state.updateStudy(liveStudy);
-      preview.study = liveStudy;
-      authorization.complete();
-
-      expect(await authorizationResult, isTrue);
-      state.selectedStudy = preview.study;
-      expect(preview.study, same(liveStudy));
-      expect(state.selectedStudy, same(liveStudy));
-    },
-  );
-
-  testWidgets('only an authorized preview changes its display language', (
-    tester,
-  ) async {
+  testWidgets('preview language stays in memory', (tester) async {
     const channel = MethodChannel(
       'plugins.it_nomads.com/flutter_secure_storage',
     );
@@ -57,82 +24,69 @@ void main() {
       return null;
     });
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
-    final auth = _AuthClient();
-    final appLanguage = AppLanguage(
-      AppLocalizations.supportedLocales,
-      accountLocale: AccountLocaleService(auth),
-    );
-    addTearDown(appLanguage.dispose);
 
+    final language = AppLanguage(AppLocalizations.supportedLocales);
+    addTearDown(language.dispose);
+    language.enterPreview('de');
+    await tester.pump();
+    expect(language.appLocal?.languageCode, 'de');
+
+    await language.synchronizeWithServer();
+    await language.changeLanguage(const Locale('ko'));
+    expect(language.appLocal?.languageCode, 'ko');
+    expect(storageWrites, isEmpty);
+  });
+
+  testWidgets('preview answers live only on the current simulated subject', (
+    tester,
+  ) async {
+    final study = Study('study-id', 'owner-id')
+      ..interventions = [Intervention('A', 'A'), Intervention('B', 'B')]
+      ..schedule = (StudySchedule()..includeBaseline = false);
+    final preview = Preview({'studyid': study.id});
+    final subject = preview.createSubject(study, started: true);
+    final state = AppState()
+      ..isPreview = true
+      ..isIsolatedPreview = true
+      ..selectedStudy = study
+      ..activeSubject = subject;
+    late BuildContext context;
     await tester.pumpWidget(
-      ListenableBuilder(
-        listenable: appLanguage,
-        builder: (context, child) => MaterialApp(
-          locale: appLanguage.appLocal,
-          supportedLocales: AppLocalizations.supportedLocales,
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          home: Builder(
-            builder: (context) =>
-                Text(Localizations.localeOf(context).languageCode),
-          ),
+      ChangeNotifierProvider.value(
+        value: state,
+        child: Builder(
+          builder: (childContext) {
+            context = childContext;
+            return const SizedBox.shrink();
+          },
         ),
       ),
     );
-    await tester.pumpAndSettle();
-    final preview = Preview({'studyid': 'study-id', 'languageCode': 'de'})
-      ..study = Study('study-id', 'owner-id');
 
-    expect(
-      await preview.handleAuthorization(
-        'session',
-        appLanguage: appLanguage,
-        recoverSession: (_) async => throw StateError('invalid session'),
-      ),
-      isFalse,
+    await handleTaskCompletion(
+      context,
+      taskId: 'task',
+      periodId: 'period',
+      result: true,
     );
-    await tester.pumpAndSettle();
-    expect(find.text('en'), findsOneWidget);
+    expect(subject.userId, AppState.previewAccountId);
+    expect(subject.progress.single.result.result, true);
 
-    expect(
-      await preview.handleAuthorization(
-        'session',
-        appLanguage: appLanguage,
-        recoverSession: (_) async {},
-      ),
-      isTrue,
-    );
-    await tester.pumpAndSettle();
-    expect(find.text('de'), findsOneWidget);
-
-    await appLanguage.changeLanguage(const Locale('ko'));
-    await tester.pumpAndSettle();
-    expect(find.text('ko'), findsOneWidget);
-    expect(storageWrites, isEmpty);
-    expect(auth.updates, isEmpty);
+    final restarted = preview.createSubject(study, started: false);
+    expect(restarted.id, isNot(subject.id));
+    expect(restarted.startedAt, isNull);
+    expect(restarted.progress, isEmpty);
   });
-}
 
-class _AuthClient() implements GoTrueClient {
-  final updates = <UserAttributes>[];
-
-  @override
-  User get currentUser => const User(
-    id: 'preview-user',
-    appMetadata: {},
-    userMetadata: {'locale': 'en'},
-    aud: 'authenticated',
-    createdAt: '',
+  test(
+    'reloading a preview route restarts its preview with the chosen language',
+    () {
+      expect(
+        initialRouteFromPlatformRoute(
+          '/dashboard?studyid=study-id&languageCode=de',
+        ),
+        '/preview?studyid=study-id&languageCode=de',
+      );
+    },
   );
-
-  @override
-  Future<UserResponse> updateUser(
-    UserAttributes attributes, {
-    String? emailRedirectTo,
-  }) async {
-    updates.add(attributes);
-    return UserResponse.fromJson(currentUser.toJson());
-  }
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
