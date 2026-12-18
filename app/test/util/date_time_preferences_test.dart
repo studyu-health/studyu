@@ -77,12 +77,13 @@ void main() {
       dateFormat: DateFormatPreference.us,
       timeFormat: TimeFormatPreference.h12,
     );
-    final savedUsers = <StudyUUser>[];
+    final patches = <Map<String, dynamic>>[];
     final preferences = _preferences(
       loadUser: (_) async => user,
-      saveUser: (user) async {
-        savedUsers.add(user);
-        return user;
+      patchPreferences: (userId, patch) async {
+        expect(userId, 'user-id');
+        patches.add(patch);
+        return StudyUUser(id: userId, preferences: Preferences.fromJson(patch));
       },
     );
     addTearDown(preferences.dispose);
@@ -103,7 +104,10 @@ void main() {
     expect(preferences.timeFormat, TimeFormatPreference.h24);
     expect(storage.containsKey('date_format_user-id'), isFalse);
     expect(storage['time_format_user-id'], 'h24');
-    expect(savedUsers, hasLength(2));
+    expect(patches, [
+      {'date_format': null},
+      {'time_format': 'h24'},
+    ]);
     expect(notifications, 2);
 
     await tester.pumpWidget(
@@ -154,15 +158,16 @@ void main() {
       'date_format_dirty_user-id': 'true',
       'time_format_dirty_user-id': 'true',
     });
-    final savedUsers = <StudyUUser>[];
+    final patches = <Map<String, dynamic>>[];
     final preferences = _preferences(
       loadUser: (_) async => _user(
         dateFormat: DateFormatPreference.us,
         timeFormat: TimeFormatPreference.h12,
       ),
-      saveUser: (user) async {
-        savedUsers.add(user);
-        return user;
+      patchPreferences: (userId, patch) async {
+        expect(userId, 'user-id');
+        patches.add(patch);
+        return StudyUUser(id: userId, preferences: Preferences.fromJson(patch));
       },
     );
     addTearDown(preferences.dispose);
@@ -171,13 +176,37 @@ void main() {
 
     expect(preferences.dateFormat, DateFormatPreference.german);
     expect(preferences.timeFormat, TimeFormatPreference.h24);
-    expect(
-      savedUsers.single.preferences.dateFormat,
-      DateFormatPreference.german,
-    );
-    expect(savedUsers.single.preferences.timeFormat, TimeFormatPreference.h24);
+    expect(patches, [
+      {'date_format': 'german', 'time_format': 'h24'},
+    ]);
     expect(storage.containsKey('date_format_dirty_user-id'), isFalse);
     expect(storage.containsKey('time_format_dirty_user-id'), isFalse);
+  });
+
+  test('offline synchronization writes only dirty preferences', () async {
+    storage.addAll({
+      'date_format_user-id': 'german',
+      'date_format_dirty_user-id': 'true',
+    });
+    final patches = <Map<String, dynamic>>[];
+    final preferences = _preferences(
+      loadUser: (_) async => _user(timeFormat: TimeFormatPreference.h12),
+      patchPreferences: (id, patch) async {
+        patches.add(patch);
+        return _user(
+          dateFormat: DateFormatPreference.german,
+          timeFormat: TimeFormatPreference.h12,
+        );
+      },
+    );
+    addTearDown(preferences.dispose);
+
+    await preferences.initialLoad;
+
+    expect(patches, [
+      {'date_format': 'german'},
+    ]);
+    expect(preferences.timeFormat, TimeFormatPreference.h12);
   });
 
   test('uses cached preferences when loading the user fails', () async {
@@ -224,7 +253,7 @@ void main() {
   test('caches changes as dirty when the user is offline', () async {
     final preferences = _preferences(
       loadUser: (_) async => _user(),
-      saveUser: (_) async => throw const SocketException('offline'),
+      patchPreferences: (_, _) async => throw const SocketException('offline'),
     );
     addTearDown(preferences.dispose);
     await preferences.initialLoad;
@@ -240,7 +269,7 @@ void main() {
     final user = _user(dateFormat: DateFormatPreference.us);
     final preferences = _preferences(
       loadUser: (_) async => user,
-      saveUser: (_) async => throw StateError('save failed'),
+      patchPreferences: (_, _) async => throw StateError('save failed'),
     );
     addTearDown(preferences.dispose);
     await preferences.initialLoad;
@@ -258,7 +287,7 @@ void main() {
     final user = _user(timeFormat: TimeFormatPreference.h12);
     final preferences = _preferences(
       loadUser: (_) async => user,
-      saveUser: (_) async => throw StateError('save failed'),
+      patchPreferences: (_, _) async => throw StateError('save failed'),
     );
     addTearDown(preferences.dispose);
     await preferences.initialLoad;
@@ -299,13 +328,16 @@ void main() {
 DateTimePreferences _preferences({
   Stream<String?>? userIds,
   required Future<StudyUUser> Function(String) loadUser,
-  Future<StudyUUser> Function(StudyUUser)? saveUser,
+  Future<StudyUUser> Function(String, Map<String, dynamic>)? patchPreferences,
 }) {
   return DateTimePreferences(
     userIds: () => userIds ?? const Stream.empty(),
     currentUserId: () => 'user-id',
     loadUser: loadUser,
-    saveUser: saveUser ?? (user) async => user,
+    patchPreferences:
+        patchPreferences ??
+        (id, patch) async =>
+            StudyUUser(id: id, preferences: Preferences.fromJson(patch)),
   );
 }
 
@@ -315,7 +347,6 @@ StudyUUser _user({
 }) {
   return StudyUUser(
     id: 'user-id',
-    email: 'user@example.com',
     preferences: Preferences(dateFormat: dateFormat, timeFormat: timeFormat),
   );
 }

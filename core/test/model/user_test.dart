@@ -2,6 +2,28 @@ import 'package:studyu_core/core.dart';
 import 'package:test/test.dart';
 
 void main() {
+  test('profiles use the Auth UUID and do not duplicate the email', () {
+    final user = StudyUUser.fromJson({
+      'id': 'account-id',
+      'email': 'legacy@example.com',
+      'preferences': <String, dynamic>{},
+    });
+
+    expect(user.id, 'account-id');
+    expect(user.toJson(), isNot(contains('email')));
+    expect(user.primaryKeys, {'id': 'account-id'});
+  });
+
+  test('profiles load without an email or legacy preferences', () {
+    final user = StudyUUser.fromJson({'id': 'account-id', 'preferences': null});
+
+    expect(user.preferences.dateFormat, isNull);
+    expect(user.preferences.timeFormat, isNull);
+    expect(user.preferences.pinnedStudies, isEmpty);
+    expect(user.preferences.studyFiltering, isEmpty);
+    expect(StudyUUser.fromJson({'id': 'account-id'}).id, 'account-id');
+  });
+
   test('serializes date and time preferences', () {
     final preferences = Preferences(
       language: 'de',

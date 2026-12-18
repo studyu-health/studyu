@@ -31,7 +31,8 @@ class DateTimePreferences({
   @visibleForTesting Stream<String?> Function()? userIds,
   @visibleForTesting String? Function()? currentUserId,
   @visibleForTesting Future<StudyUUser> Function(String)? loadUser,
-  @visibleForTesting Future<StudyUUser> Function(StudyUUser)? saveUser,
+  @visibleForTesting
+  Future<StudyUUser> Function(String, Map<String, dynamic>)? patchPreferences,
 }) extends ChangeNotifier {
   this {
     final auth = userIds == null || currentUserId == null
@@ -55,8 +56,8 @@ class DateTimePreferences({
   String? _userId;
   final Future<StudyUUser> Function(String) _loadUserById =
       loadUser ?? SupabaseQuery.getById<StudyUUser>;
-  final Future<StudyUUser> Function(StudyUUser) _saveUser =
-      saveUser ?? ((user) => user.save(onlyUpdate: true));
+  final Future<StudyUUser> Function(String, Map<String, dynamic>)
+  _patchPreferences = patchPreferences ?? StudyUUser.patchPreferences;
   StreamSubscription<String?>? _authSubscription;
   int _loadGeneration = 0;
   int _dateFormatOperation = 0;
@@ -156,7 +157,10 @@ class DateTimePreferences({
             timeOperation == _timeFormatOperation && localTimeFormatIsDirty;
         if (synchronizeDate || synchronizeTime) {
           try {
-            final synchronizedUser = await _saveUser(user);
+            final synchronizedUser = await _patchPreferences(userId, {
+              if (synchronizeDate) 'date_format': dateFormat?.name,
+              if (synchronizeTime) 'time_format': timeFormat?.name,
+            });
             if (!_isCurrent(generation, userId)) return;
             if (dateOperation == _dateFormatOperation &&
                 timeOperation == _timeFormatOperation) {
@@ -330,7 +334,10 @@ class DateTimePreferences({
 
       StudyUUser savedUser;
       try {
-        savedUser = await _saveUser(user);
+        savedUser = await _patchPreferences(userId, {
+          keyPrefix == _dateFormatKeyPrefix ? 'date_format' : 'time_format':
+              value,
+        });
       } on SocketException {
         await _cacheDirtyPreference(
           cacheKey,

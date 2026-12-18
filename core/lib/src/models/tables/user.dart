@@ -1,6 +1,7 @@
 import 'package:json_annotation/json_annotation.dart';
 
 import 'package:studyu_core/core.dart';
+import 'package:studyu_core/src/env/env.dart' as env;
 
 part 'user.g.dart';
 
@@ -25,9 +26,8 @@ enum TimeFormatPreference(final String pattern) {
 @JsonSerializable()
 class StudyUUser({
   @JsonKey(name: 'id') required var String id,
-  @JsonKey(name: 'email') required var String email,
   Preferences? preferences,
-}) extends SupabaseObjectFunctions<StudyUUser> {
+}) implements SupabaseObject {
   static const String tableName = 'user';
 
   @override
@@ -40,6 +40,21 @@ class StudyUUser({
 
   @override
   Map<String, dynamic> toJson() => _$StudyUUserToJson(this);
+
+  /// Updates only the supplied preference keys. JSON null removes a key.
+  /// The server checks the account ID before it changes the profile.
+  static Future<StudyUUser> patchPreferences(
+    String userId,
+    Map<String, dynamic> patch,
+  ) async {
+    final json = await env.client
+        .rpc(
+          'patch_user_preferences',
+          params: {'expected_user_id': userId, 'preferences_patch': patch},
+        )
+        .single();
+    return StudyUUser.fromJson(json);
+  }
 }
 
 @JsonSerializable()
@@ -51,7 +66,6 @@ class Preferences({
   @JsonKey(name: 'study_filtering')
   var Map<String, dynamic> studyFiltering = const {},
 }) {
-  // todo store preferred user language in database
   factory fromJson(Map<String, dynamic> json) => _$PreferencesFromJson(json);
 
   Map<String, dynamic> toJson() {

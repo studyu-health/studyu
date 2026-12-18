@@ -71,7 +71,6 @@ class _Harness({
     when(user.email).thenReturn('me@x.test');
     studyUUser = StudyUUser(
       id: 'me',
-      email: 'me@x.test',
       preferences: Preferences(pinnedStudies: pinnedIds),
     );
 
@@ -1098,11 +1097,7 @@ void main() {
       final authRepo = MockAuthRepository();
       final userRepo = MockUserRepository();
       final user = MockUser();
-      final studyUUser = StudyUUser(
-        id: 'me',
-        email: 'me@x.test',
-        preferences: Preferences(),
-      );
+      final studyUUser = StudyUUser(id: 'me', preferences: Preferences());
       when(user.id).thenReturn('me');
       when(user.email).thenReturn('me@x.test');
       when(authRepo.currentUser).thenReturn(user);
@@ -1209,7 +1204,6 @@ void main() {
       when(h.userRepo.user).thenAnswer((_) => currentUser);
       final updatedUser = StudyUUser(
         id: 'me',
-        email: 'me@x.test',
         preferences: Preferences(pinnedStudies: {'b'}),
       );
       when(h.userRepo.updatePreferences(any, any)).thenAnswer((_) async {
@@ -1254,7 +1248,6 @@ void main() {
       when(h.userRepo.user).thenAnswer((_) => currentUser);
       final updatedUser = StudyUUser(
         id: 'me',
-        email: 'me@x.test',
         preferences: Preferences(pinnedStudies: {'missing'}),
       );
       when(h.userRepo.updatePreferences(any, any)).thenAnswer((_) async {
@@ -1311,11 +1304,7 @@ void main() {
 
       var currentUser = h.studyUUser;
       when(h.userRepo.user).thenAnswer((_) => currentUser);
-      final updatedUser = StudyUUser(
-        id: 'me',
-        email: 'me@x.test',
-        preferences: Preferences(),
-      );
+      final updatedUser = StudyUUser(id: 'me', preferences: Preferences());
       when(h.userRepo.updatePreferences(any, any)).thenAnswer((_) async {
         currentUser = updatedUser;
         return updatedUser;
@@ -1695,11 +1684,7 @@ void main() {
           type: StudyActionType.delete,
           label: 'delete',
           onExecute: () {
-            currentUser = StudyUUser(
-              id: 'me',
-              email: 'me@x.test',
-              preferences: Preferences(),
-            );
+            currentUser = StudyUUser(id: 'me', preferences: Preferences());
           },
         ),
       ]);

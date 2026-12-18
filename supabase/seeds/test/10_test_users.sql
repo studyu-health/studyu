@@ -69,10 +69,9 @@ ON CONFLICT (provider, provider_id) DO UPDATE SET
   identity_data = EXCLUDED.identity_data,
   updated_at = EXCLUDED.updated_at;
 
-INSERT INTO public."user" (id, email, preferences)
-VALUES ('11111111-1111-4111-8111-111111111111', 'test-owner@studyu.health', NULL)
+INSERT INTO public."user" (id, preferences)
+VALUES ('11111111-1111-4111-8111-111111111111', '{}'::jsonb)
 ON CONFLICT (id) DO UPDATE SET
-  email = EXCLUDED.email,
   preferences = EXCLUDED.preferences;
 
 COMMIT;

@@ -283,12 +283,12 @@ SELECT tests.rls_enabled('public');
 
 SELECT is(count(*)::int, 3, 'Check if users were created and can be accessed')
 FROM public.user
-WHERE email IN ('test_creator_1@studyu.health', 'test_creator_2@studyu.health', 'test_consumer@studyu.health');
+WHERE id IN (tests.get_supabase_uid('test_creator_1'), tests.get_supabase_uid('test_creator_2'), tests.get_supabase_uid('test_consumer'));
 
 -- ANONYMOUS TESTS
 
 SELECT tests.clear_authentication();
-SELECT is(count(*)::int, 0, 'Check if users cannot be accessed anonymously') FROM public.user;
+SELECT throws_ok('SELECT * FROM public."user"', '42501', 'permission denied for table user', 'Anonymous callers cannot read profiles');
 SELECT is(count(*)::int, 4, 'Check if anonymous users can access public running studies')
 FROM public.study;
 SELECT is(count(*)::int, 0, 'Check if anonymous users cannot access draft or private invite-only studies')
@@ -302,12 +302,12 @@ WHERE status = 'draft'::public.study_status
 -- CREATOR 1 TESTS
 
 SELECT tests.authenticate_as('test_creator_1');
-SELECT is(email, 'test_creator_1@studyu.health', 'Check if a user can only retrieve his user') FROM public.user;
+SELECT is(id, tests.get_supabase_uid('test_creator_1'), 'A user can retrieve only their own profile') FROM public.user;
 
 -- CREATOR 2 TESTS
 
 SELECT tests.authenticate_as('test_creator_2');
-SELECT is(email, 'test_creator_2@studyu.health', 'Check if a user can only retrieve his user') FROM public.user;
+SELECT is(id, tests.get_supabase_uid('test_creator_2'), 'A user can retrieve only their own profile') FROM public.user;
 
 -- Owner-only authorization: public read access must not confer editing.
 SELECT ok(
