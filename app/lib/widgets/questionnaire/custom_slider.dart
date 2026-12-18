@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:studyu_app/l10n/app_localizations.dart';
 import 'package:studyu_app/theme.dart';
 import 'package:studyu_core/core.dart';
 
@@ -194,6 +195,24 @@ class const CustomSlider({
             ),
           ),
         ),
+        if (value == null)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(
+              switch (Theme.of(context).platform) {
+                TargetPlatform.android ||
+                TargetPlatform.iOS ||
+                TargetPlatform.fuchsia => AppLocalizations.of(
+                  context,
+                )!.slider_tap_to_answer,
+                _ => AppLocalizations.of(context)!.slider_click_to_answer,
+              },
+              style: textTheme.bodySmall?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+              textAlign: TextAlign.center,
+            ),
+          ),
       ],
     );
   }

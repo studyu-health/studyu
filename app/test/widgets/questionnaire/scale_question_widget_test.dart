@@ -1,13 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:studyu_app/l10n/app_localizations.dart';
 import 'package:studyu_app/widgets/questionnaire/custom_slider.dart';
 import 'package:studyu_app/widgets/questionnaire/questions/annotated_scale_question_widget.dart';
 import 'package:studyu_app/widgets/questionnaire/questions/scale_question_widget.dart';
 import 'package:studyu_core/core.dart';
 
 void main() {
-  Widget host(Widget child) => MaterialApp(home: Scaffold(body: child));
+  Widget host(Widget child) => MaterialApp(
+    supportedLocales: AppLocalizations.supportedLocales,
+    localizationsDelegates: AppLocalizations.localizationsDelegates,
+    locale: const Locale('en'),
+    home: Scaffold(body: child),
+  );
+  final hint = find.text('Tap the scale to answer');
 
   ScaleQuestion scale() => ScaleQuestion.withId()
     ..minimum = 1
@@ -96,6 +103,7 @@ void main() {
       ),
     );
     expect(tester.widget<Slider>(find.byType(Slider)).value, 8);
+    expect(hint, findsNothing);
     expect(
       SliderTheme.of(tester.element(find.byType(Slider))).thumbShape,
       isA<RoundSliderThumbShape>(),
@@ -143,9 +151,41 @@ void main() {
     );
     final label = find.text('Medium');
     expect(tester.widget<Text>(label).style!.fontWeight, FontWeight.normal);
+    expect(hint, findsOneWidget);
     await tester.tap(label);
     await tester.pumpAndSettle();
     expect(response, 2);
+    expect(hint, findsNothing);
     expect(tester.widget<Text>(label).style!.fontWeight, FontWeight.bold);
   });
+
+  testWidgets('unanswered scale shows a hint until the first answer', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      host(ScaleQuestionWidget(question: scale(), onDone: (_) {})),
+    );
+    expect(hint, findsOneWidget);
+    await tester.tap(find.byType(Slider));
+    await tester.pumpAndSettle();
+    expect(hint, findsNothing);
+  });
+
+  for (final platform in [TargetPlatform.macOS, TargetPlatform.windows]) {
+    testWidgets('desktop hint asks for a click ($platform)', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData(platform: platform),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          locale: const Locale('en'),
+          home: Scaffold(
+            body: ScaleQuestionWidget(question: scale(), onDone: (_) {}),
+          ),
+        ),
+      );
+      expect(find.text('Click the scale to answer'), findsOneWidget);
+      expect(hint, findsNothing);
+    });
+  }
 }
