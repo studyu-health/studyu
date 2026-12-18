@@ -74,7 +74,6 @@ class MockupStudies() {
     //...schedule
     //..reportSpecification
     //..results
-    //..collaboratorEmails
     //..registryPublished
 
     return study;

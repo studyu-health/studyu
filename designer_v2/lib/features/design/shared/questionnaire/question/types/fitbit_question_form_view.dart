@@ -6,6 +6,7 @@ import 'package:studyu_designer_v2/common_views/form_table_layout.dart';
 import 'package:studyu_designer_v2/features/design/fitbit/fitbit_credentials_form_controller.dart';
 import 'package:studyu_designer_v2/features/design/fitbit/fitbit_credentials_form_view.dart';
 import 'package:studyu_designer_v2/features/design/shared/questionnaire/question/question_form_controller.dart';
+import 'package:studyu_designer_v2/features/study/study_controller.dart';
 import 'package:studyu_designer_v2/localization/app_translation.dart';
 import 'package:studyu_designer_v2/utils/string_extensions.dart';
 
@@ -25,12 +26,13 @@ class _FitbitQuestionFormViewState()
 
   @override
   Widget build(BuildContext context) {
-    final fitbitCredentialsFormViewModel = ref.watch(
-      fitbitCredentialsFormViewModelProvider(widget.studyId),
-    );
-    widget.formViewModel.attachFitbitCredentialsFormViewModel(
-      fitbitCredentialsFormViewModel,
-    );
+    final study = ref.watch(studyControllerProvider(widget.studyId));
+    final credentials = study.isSettingsEnabled
+        ? ref.watch(fitbitCredentialsFormViewModelProvider(widget.studyId))
+        : null;
+    if (credentials != null) {
+      formViewModel.attachFitbitCredentialsFormViewModel(credentials);
+    }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -49,8 +51,10 @@ class _FitbitQuestionFormViewState()
             ),
           ],
         ),
-        const SizedBox(height: 24),
-        FitbitCredentialsSection(formViewModel: fitbitCredentialsFormViewModel),
+        if (credentials != null) ...[
+          const SizedBox(height: 24),
+          FitbitCredentialsSection(formViewModel: credentials),
+        ],
       ],
     );
   }

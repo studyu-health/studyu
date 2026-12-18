@@ -29,7 +29,7 @@ extension StudiesFilterByUser on StudiesFilter {
         return FilterGroup(
           children: [
             FilterCondition(
-              property: StudyProperty.editor,
+              property: StudyProperty.shared,
               operator: FilterOperator.equals,
               value: true,
             ),
@@ -66,7 +66,7 @@ extension StudiesFilterByUser on StudiesFilter {
       case StudiesFilter.owned:
         return studies.where((s) => s.isOwner(user));
       case StudiesFilter.shared:
-        return studies.where((s) => s.isEditor(user));
+        return studies.where((study) => study.membership != null);
       case StudiesFilter.public:
         // show studies published to registry irrespective of their status
         return studies.where(
