@@ -64,6 +64,24 @@ void main() {
     );
   }
 
+  testWidgets('unanswered scale paints only inactive track colors', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      host(ScaleQuestionWidget(question: scale(), onDone: (_) {})),
+    );
+    final slider = find.byType(Slider);
+    final colors = Theme.of(tester.element(slider)).colorScheme;
+    expect(slider, paints..rrect(color: colors.surfaceContainerHighest));
+    expect(slider, isNot(paints..rrect(color: colors.primary)));
+    final inactiveTickColor = colors.onSurfaceVariant.withValues(alpha: 0.38);
+    final tickMarks = paints;
+    for (var index = 0; index < 10; index++) {
+      tickMarks.circle(color: inactiveTickColor);
+    }
+    expect(slider, tickMarks);
+  });
+
   testWidgets('restores a saved scale answer without submitting it', (
     tester,
   ) async {

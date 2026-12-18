@@ -43,6 +43,11 @@ class const CustomSlider({
 
     final textTheme = Theme.of(context).textTheme;
     final labelTextStyle = textTheme.bodyLarge;
+    final inactiveTickMarkColor = isColored
+        ? activeColor
+        : value == null
+        ? Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.38)
+        : null;
 
     // Only use annotations if they are present and non-empty
     final bool hasAnnotations = steps!.annotations.isNotEmpty;
@@ -139,8 +144,12 @@ class const CustomSlider({
               trackHeight: allocatedHeight * 0.0125 < 9
                   ? 9
                   : allocatedHeight * 0.0125,
-              inactiveTickMarkColor: isColored ? activeColor : null,
-              activeTrackColor: activeColor,
+              // Flutter can paint the minimum tick as active at the fallback position.
+              activeTickMarkColor: value == null ? inactiveTickMarkColor : null,
+              inactiveTickMarkColor: inactiveTickMarkColor,
+              activeTrackColor: value == null
+                  ? Colors.transparent
+                  : activeColor,
               inactiveTrackColor: inactiveColor,
               overlayColor: value == null
                   ? Colors.transparent
