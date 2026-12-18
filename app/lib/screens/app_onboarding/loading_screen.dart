@@ -46,6 +46,17 @@ String initialRouteForMissingSubjectRoute({
 }
 
 @visibleForTesting
+void finishMissingSubjectStartup({
+  required bool isPreview,
+  required String route,
+  required void Function({required String status}) postPreviewStatus,
+  required void Function(String) go,
+}) {
+  if (isPreview) postPreviewStatus(status: 'loaded');
+  go(route);
+}
+
+@visibleForTesting
 String activeStudyDeepLinkRoute(bool? openSettings) =>
     '/${openSettings == true ? RouteNames.appSettings : RouteNames.dashboard}';
 
@@ -477,10 +488,12 @@ class _LoadingScreenState() extends State<LoadingScreen> {
     );
 
     if (!mounted) return;
-    if (state.isPreview) {
-      _iFrameHelper.postPreviewStatus(status: 'loaded');
-    }
-    context.go(route);
+    finishMissingSubjectStartup(
+      isPreview: state.isPreview,
+      route: route,
+      postPreviewStatus: _iFrameHelper.postPreviewStatus,
+      go: context.go,
+    );
   }
 
   Future<StudySubject?> _fetchRemoteSubject(String selectedStudyObjectId) {
