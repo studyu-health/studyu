@@ -55,6 +55,7 @@
   "task_cannot_be_completed": "The task cannot be completed",
   "task_outside_period": "The task cannot be completed outside of the intervention period",
   "study_notification_body": "A new task awaits your attention",
+  "study_notification_blinded_title": "New task",
   "intervention_phase_duration": "Intervention phase duration",
   "days": "days",
   "study_length": "Study length",

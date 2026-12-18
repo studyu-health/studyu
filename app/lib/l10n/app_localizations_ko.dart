@@ -196,6 +196,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get study_notification_body => '새 과제를 확인해 주세요.';
 
   @override
+  String get study_notification_blinded_title => '새 과제';
+
+  @override
   String get intervention_phase_duration => '중재 기간';
 
   @override

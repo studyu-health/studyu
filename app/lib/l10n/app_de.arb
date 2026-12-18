@@ -55,6 +55,7 @@
   "task_cannot_be_completed": "Die Aufgabe kann nicht bearbeitet werden",
   "task_outside_period": "Die Aufgabe kann nicht außerhalb der Interventionsphase bearbeitet werden",
   "study_notification_body": "Eine neue Aufgabe benötigt deine Aufmerksamkeit",
+  "study_notification_blinded_title": "Neue Aufgabe",
   "intervention_phase_duration": "Länge der Interventionphasen",
   "days": "Tage",
   "study_length": "Studienlänge",

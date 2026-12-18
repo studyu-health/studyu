@@ -205,6 +205,9 @@ class AppLocalizationsDe extends AppLocalizations {
       'Eine neue Aufgabe benötigt deine Aufmerksamkeit';
 
   @override
+  String get study_notification_blinded_title => 'Neue Aufgabe';
+
+  @override
   String get intervention_phase_duration => 'Länge der Interventionphasen';
 
   @override

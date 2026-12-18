@@ -8,13 +8,41 @@ import 'package:studyu_app/util/notifications.dart';
 import 'package:studyu_core/core.dart';
 import 'package:timezone/timezone.dart' as tz;
 
+/// The title to use for [studyNotification] when it is due at [reminderTime].
+///
+/// A phase starts at the time of day the participant started the study, but a
+/// reminder is due at its own time of day. The first reminder of a phase can
+/// therefore arrive hours before the dashboard reveals that phase. In a
+/// blinded study the task title would then name the next intervention too
+/// early, so the reminder falls back to [blindedTitle].
+///
+/// The rule matches the dashboard: hide the title while the dashboard still
+/// hides the phase it belongs to. Observations keep their title, because every
+/// phase shares them.
+String? reminderTitleFor(
+  StudySubject subject,
+  StudyNotification studyNotification,
+  DateTime reminderTime,
+  String blindedTitle,
+) {
+  final task = studyNotification.taskInstance.task;
+  if (!subject.study.schedule.blindInterventions || task is! InterventionTask) {
+    return task.title;
+  }
+  final revealedPhase = subject.getInterventionIndexForDate(reminderTime);
+  final taskPhase = subject.getInterventionIndexForDate(studyNotification.date);
+  return revealedPhase < taskPhase ? blindedTitle : task.title;
+}
+
 Future<int> scheduleReminderForDate(
   FlutterLocalNotificationsPlugin flutterLocalNotificationsPlugin,
   int id,
   String body,
   StudyNotification studyNotification,
-  NotificationDetails notificationDetails,
-) async {
+  NotificationDetails notificationDetails, {
+  required StudySubject subject,
+  required String blindedTitle,
+}) async {
   var currentId = id;
   final task = studyNotification.taskInstance.task;
   final date = studyNotification.date;
@@ -50,9 +78,16 @@ Future<int> scheduleReminderForDate(
       continue;
     }
 
+    final title = reminderTitleFor(
+      subject,
+      studyNotification,
+      reminderTime,
+      blindedTitle,
+    );
+
     flutterLocalNotificationsPlugin.zonedSchedule(
       id: currentId,
-      title: task.title,
+      title: title,
       body: body,
       scheduledDate: reminderTime,
       notificationDetails: notificationDetails,
@@ -74,7 +109,7 @@ Future<int> scheduleReminderForDate(
       }*/
     // DEBUG: List scheduled notifications
     final String debugStr =
-        'Scheduled #$currentId: $reminderTime, ${task.title}, ${studyNotification.taskInstance.id}';
+        'Scheduled #$currentId: $reminderTime, $title, ${studyNotification.taskInstance.id}';
     StudyNotifications.scheduledNotificationsDebug =
         '${StudyNotifications.scheduledNotificationsDebug}\n\n$debugStr';
     if (StudyNotifications.debug) {
@@ -109,6 +144,8 @@ Future<void> scheduleNotifications(BuildContext context) async {
   final appState = context.read<AppState>();
   final subject = appState.activeSubject!;
   final body = AppLocalizations.of(context)!.study_notification_body;
+  final blindedTitle = AppLocalizations.of(context)!
+      .study_notification_blinded_title;
   context.read<AppState>().studyNotifications ??=
       await StudyNotifications.create(subject, context);
   final notificationsPlugin =
@@ -132,6 +169,8 @@ Future<void> scheduleNotifications(BuildContext context) async {
       body,
       notification,
       notificationDetails,
+      subject: subject,
+      blindedTitle: blindedTitle,
     );
     id = currentId;
   }

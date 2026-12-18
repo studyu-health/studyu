@@ -203,6 +203,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get study_notification_body => 'A new task awaits your attention';
 
   @override
+  String get study_notification_blinded_title => 'New task';
+
+  @override
   String get intervention_phase_duration => 'Intervention phase duration';
 
   @override

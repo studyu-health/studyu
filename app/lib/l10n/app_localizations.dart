@@ -430,6 +430,12 @@ abstract class AppLocalizations {
   /// **'A new task awaits your attention'**
   String get study_notification_body;
 
+  /// No description provided for @study_notification_blinded_title.
+  ///
+  /// In en, this message translates to:
+  /// **'New task'**
+  String get study_notification_blinded_title;
+
   /// No description provided for @intervention_phase_duration.
   ///
   /// In en, this message translates to:
