@@ -142,9 +142,13 @@ class const CustomSlider({
               inactiveTickMarkColor: isColored ? activeColor : null,
               activeTrackColor: activeColor,
               inactiveTrackColor: inactiveColor,
-              overlayColor: activeColor?.withValues(alpha: 0.1),
+              overlayColor: value == null
+                  ? Colors.transparent
+                  : activeColor?.withValues(alpha: 0.1),
               thumbColor: thumbColor,
-              thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 15.0),
+              thumbShape: value == null
+                  ? SliderComponentShape.noThumb
+                  : const RoundSliderThumbShape(enabledThumbRadius: 15.0),
               trackShape: CustomTrackShape(),
               showValueIndicator: ShowValueIndicator.never,
               valueIndicatorTextStyle: const TextStyle(fontSize: 12),
@@ -165,13 +169,17 @@ class const CustomSlider({
                 else
                   const SizedBox.shrink(),
                 Slider(
-                  value: value!,
+                  // Flutter needs a position even before the first answer.
+                  value: value ?? minValue!,
                   min: minValue!,
                   max: maxValue!,
                   divisions: divisions,
                   onChanged: onChanged,
                   onChangeEnd: onChangeEnd,
-                  label: value!.toStringAsFixed(labelValuePrecision),
+                  label: value?.toStringAsFixed(labelValuePrecision),
+                  semanticFormatterCallback: (position) => value == null
+                      ? ''
+                      : position.toStringAsFixed(labelValuePrecision),
                 ),
               ],
             ),
