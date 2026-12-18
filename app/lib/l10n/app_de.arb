@@ -102,6 +102,7 @@
   "study_team_email_unavailable": "Für diese Studie ist keine Kontakt-E-Mail hinterlegt.",
   "copy_all_information": "Alle kopieren",
   "all_information_copied": "Alle Informationen wurden in die Zwischenablage kopiert.",
+  "copy_failed": "Kopieren fehlgeschlagen. Markiere den Text, um ihn manuell zu kopieren.",
   "participant_information_email_subject": "[StudyU] Teilnahmeinformationen",
   "participant_information_email_intro": "Hallo,\n\nich kontaktiere dich wegen meiner Studienteilnahme. Das sind meine StudyU-Angaben:",
   "email_app_unavailable": "Es ist keine E-Mail-App verfügbar.",

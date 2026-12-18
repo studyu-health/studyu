@@ -352,6 +352,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get all_information_copied => '모든 정보가 클립보드에 복사되었습니다.';
 
   @override
+  String get copy_failed => '복사하지 못했습니다. 텍스트를 선택해 직접 복사해 주세요.';
+
+  @override
   String get participant_information_email_subject => '[StudyU] 참여자 정보';
 
   @override

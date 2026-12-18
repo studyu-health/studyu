@@ -11,12 +11,14 @@ const androidStorageChannel = MethodChannel(
   'health.studyu.app/secure_storage_diagnostics',
 );
 
+const english = Locale('en');
+
 Future<void> showCard(WidgetTester tester) async {
   await tester.pumpWidget(
     const MaterialApp(
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
-      locale: Locale('en'),
+      locale: english,
       home: Scaffold(body: SecureStorageDebugCard()),
     ),
   );
@@ -122,7 +124,7 @@ recovery_phrase_pending_[redacted]''');
 
       expect(find.textContaining('user_password: PRESENT'), findsOneWidget);
       expect(
-        find.text('Could not copy. Select the text to copy it manually.'),
+        find.text(lookupAppLocalizations(english).copy_failed),
         findsOneWidget,
       );
     },

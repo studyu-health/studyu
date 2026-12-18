@@ -70,7 +70,7 @@ class const DebugInformationCard({
       await Clipboard.setData(ClipboardData(text: report));
       message = l10n.all_information_copied;
     } on PlatformException {
-      message = 'Could not copy. Select the text to copy it manually.';
+      message = l10n.copy_failed;
     }
     if (!context.mounted) return;
     ScaffoldMessenger.of(context)

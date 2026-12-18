@@ -370,6 +370,10 @@ class AppLocalizationsDe extends AppLocalizations {
       'Alle Informationen wurden in die Zwischenablage kopiert.';
 
   @override
+  String get copy_failed =>
+      'Kopieren fehlgeschlagen. Markiere den Text, um ihn manuell zu kopieren.';
+
+  @override
   String get participant_information_email_subject =>
       '[StudyU] Teilnahmeinformationen';
 

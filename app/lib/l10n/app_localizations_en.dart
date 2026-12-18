@@ -364,6 +364,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get all_information_copied => 'All information copied to clipboard.';
 
   @override
+  String get copy_failed =>
+      'Could not copy. Select the text to copy it manually.';
+
+  @override
   String get participant_information_email_subject =>
       '[StudyU] Participant information';
 
