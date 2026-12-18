@@ -1734,4 +1734,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get time_format_24_hour => '24-hour (14:30)';
+
+  @override
+  String get slider_click_to_answer => 'Click the scale to answer';
+
+  @override
+  String get slider_tap_to_answer => 'Tap the scale to answer';
 }
