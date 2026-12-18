@@ -284,7 +284,7 @@ INSERT INTO public.study (
 --
 
 -- plan tests in advance, this ensures the proper number of tests have been run.
-SELECT plan(35);
+SELECT plan(37);
 
 -- UNRESTRICTED TESTS
 
@@ -423,6 +423,21 @@ SELECT is((SELECT invite_code FROM public.study_subject WHERE user_id = auth.uid
 UPDATE public.study_subject SET invite_code = 'demo-ab12cd' WHERE user_id = auth.uid();
 SELECT is((SELECT invite_code FROM public.study_subject WHERE user_id = auth.uid()),
           'DEMO-AB12CD', 'A cached lowercase code still matches the invite');
+
+SET LOCAL ROLE service_role;
+WITH updated AS (
+  UPDATE public.study_subject SET invite_code = ' demo-ab12cd '
+  WHERE user_id = auth.uid()
+  RETURNING invite_code
+)
+SELECT is((SELECT invite_code FROM updated),
+          'DEMO-AB12CD', 'The trigger normalizes invite codes for service_role');
+RESET ROLE;
+
+SELECT ok(
+  NOT has_function_privilege('anon', 'public.normalize_invite_code(text)', 'EXECUTE'),
+  'Anonymous callers cannot execute the normalization helper'
+);
 
 -- DELETE CASCADE TESTS
 
