@@ -229,6 +229,7 @@ class _StudyScheduleFormViewState() extends State<StudyScheduleFormView> {
               label: tr.blind_interventions,
               labelHelpText: tr.blind_interventions_tooltip,
               input: ReactiveSwitchListTile(
+                key: ObjectKey(widget.formViewModel.blindInterventionsControl),
                 formControl: widget.formViewModel.blindInterventionsControl,
                 controlAffinity: ListTileControlAffinity.leading,
                 contentPadding: EdgeInsets.zero,
