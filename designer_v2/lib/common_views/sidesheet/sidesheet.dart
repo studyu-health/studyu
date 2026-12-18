@@ -157,10 +157,12 @@ class _SidesheetState() extends State<Sidesheet> {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  SelectableText(
-                    widget.titleText,
-                    style: theme.textTheme.headlineSmall!.copyWith(
-                      fontWeight: FontWeight.normal,
+                  Flexible(
+                    child: SelectableText(
+                      widget.titleText,
+                      style: theme.textTheme.headlineSmall!.copyWith(
+                        fontWeight: FontWeight.normal,
+                      ),
                     ),
                   ),
                   if (widget.actionButtons != null)

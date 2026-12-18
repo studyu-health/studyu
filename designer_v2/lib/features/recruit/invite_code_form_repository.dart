@@ -7,6 +7,7 @@ abstract class InviteCodeFormRepository() {
   Future<WrappedModel<StudyInvite>?> save(
     StudyInvite invite, {
     bool runOptimistically = true,
+    bool editExisting = false,
   });
 
   Future<void> delete(String inviteCode, {bool runOptimistically = true});

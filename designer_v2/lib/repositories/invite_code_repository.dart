@@ -103,7 +103,10 @@ class InviteCodeRepository({
     bool ascending = true,
   }) async {
     final fetchToken = ++_pageFetchToken;
-    final invites = await apiClient.fetchStudyInvitesPage(
+    final fetchPage = study.membership == null
+        ? apiClient.fetchStudyInvitesPage
+        : apiClient.fetchDelegatedStudyInvitesPage;
+    final invites = await fetchPage(
       studyId,
       offset: offset,
       limit: limit,
@@ -133,7 +136,21 @@ class InviteCodeRepository({
 
   @override
   Future<int> count({String? query}) {
-    return apiClient.countStudyInvites(studyId, query: query);
+    return study.membership == null
+        ? apiClient.countStudyInvites(studyId, query: query)
+        : apiClient.countDelegatedStudyInvites(studyId, query: query);
+  }
+
+  @override
+  Future<WrappedModel<StudyInvite>?> save(
+    StudyInvite model, {
+    bool runOptimistically = true,
+    bool editExisting = false,
+  }) {
+    return super.save(
+      editExisting && study.membership != null ? _InviteEdit(model) : model,
+      runOptimistically: runOptimistically,
+    );
   }
 
   @override
@@ -168,7 +185,7 @@ class InviteCodeRepository({
       ),
     ];
 
-    if (study.isOwner(authRepository.currentUser)) {
+    if (study.canManageInvites(authRepository.currentUser)) {
       actions.add(
         ModelAction(
           type: ModelActionType.delete,
@@ -288,6 +305,16 @@ class InviteCodeRepository({
   }
 }
 
+class _InviteEdit(StudyInvite invite) extends StudyInvite {
+  this
+    : super(
+        invite.code,
+        invite.studyId,
+        preselectedInterventionIds: invite.preselectedInterventionIds,
+        participantCount: invite.participantCount,
+      );
+}
+
 class InviteCodeRepositoryDelegate({
   required final Study study,
   required final StudyUApi apiClient,
@@ -309,6 +336,12 @@ class InviteCodeRepositoryDelegate({
 
   @override
   Future<StudyInvite> save(StudyInvite model) {
+    if (studyRepository.get(study.id)?.model.membership != null) {
+      return apiClient.saveDelegatedStudyInvite(
+        model,
+        editExisting: model is _InviteEdit,
+      );
+    }
     final prevInvites = [...?study.invites];
     final saveOperation = OptimisticUpdate(
       applyOptimistic: () {},

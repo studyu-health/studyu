@@ -180,6 +180,7 @@ class InviteCodeFormViewModel({
       code,
       study.id,
       preselectedInterventionIds: preconfiguredSchedule,
+      participantCount: formData?.participantCount ?? 0,
     );
   }
 
@@ -187,10 +188,12 @@ class InviteCodeFormViewModel({
   void setControlsFrom(StudyInvite data) {
     codeControl.value = data.code;
     isPreconfiguredScheduleControl.value = data.hasPreconfiguredSchedule;
-    if (data.hasPreconfiguredSchedule) {
-      interventionAControl.value = data.preselectedInterventionIds![0];
-      interventionBControl.value = data.preselectedInterventionIds![1];
-    }
+    final interventions = data.preselectedInterventionIds;
+    interventionAControl.value = interventions?.firstOrNull;
+    interventionBControl.value =
+        interventions != null && interventions.length > 1
+        ? interventions[1]
+        : null;
     syncCodeControlEnabledState();
   }
 
@@ -200,6 +203,7 @@ class InviteCodeFormViewModel({
     final saveOperation = inviteCodeRepository.save(
       nextInvite,
       runOptimistically: false,
+      editExisting: formMode == FormMode.edit,
     );
 
     return saveOperation.then((wrapped) {

@@ -10,6 +10,7 @@ import 'package:studyu_designer_v2/localization/app_translation.dart';
 
 class const ParticipantDetailsView({
   required final StudyMonitorItem monitorItem,
+  final bool showInviteCodes = true,
   required final Study study,
   super.key,
 }) extends StatelessWidget {
@@ -18,7 +19,10 @@ class const ParticipantDetailsView({
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        ParticipantInfo(monitorItem: monitorItem),
+        ParticipantInfo(
+          monitorItem: monitorItem,
+          showInviteCodes: showInviteCodes,
+        ),
         const SizedBox(height: 8.0),
         const Divider(),
         const SizedBox(height: 8.0),

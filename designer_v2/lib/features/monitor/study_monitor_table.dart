@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:studyu_core/core.dart';
 import 'package:studyu_designer_v2/common_views/standard_table.dart';
 import 'package:studyu_designer_v2/common_views/text_paragraph.dart';
 import 'package:studyu_designer_v2/domain/study_monitoring.dart';
@@ -10,19 +11,22 @@ import 'package:studyu_designer_v2/theme.dart';
 import 'package:studyu_designer_v2/utils/extensions.dart';
 
 class const StudyMonitorTable({
-  required final WidgetRef ref,
+  final bool showInviteCodes = true,
+  final bool sortable = true,
   required final List<StudyMonitorItem> studyMonitorItems,
   required final OnSelectHandler<StudyMonitorItem> onSelectItem,
   super.key,
 }) extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final locale = ref.watch(localeProvider).toLanguageTag();
+    final preferences = ref.watch(userStateProvider).value?.preferences;
     return StandardTable<StudyMonitorItem>(
       items: studyMonitorItems,
       sortColumnPredicates: [
         (a, b) => a.participantId.compareTo(b.participantId),
-        (a, b) =>
-            a.inviteCode != null ? a.inviteCode!.compareTo(b.inviteCode!) : 0,
+        if (showInviteCodes)
+          (a, b) => (a.inviteCode ?? '').compareTo(b.inviteCode ?? ''),
         (a, b) => b.startedAt.compareTo(a.startedAt),
         (a, b) => b.lastActivityAt.compareTo(a.lastActivityAt),
         (a, b) => a.currentDayOfStudy.compareTo(b.currentDayOfStudy),
@@ -31,23 +35,24 @@ class const StudyMonitorTable({
       ],
       columns: [
         StandardTableColumn(
-          sortable: true,
+          sortable: sortable,
           label: tr.monitoring_table_column_participant_id,
           columnWidth: const MaxColumnWidth(
             FixedColumnWidth(150),
             FlexColumnWidth(1.6),
           ),
         ),
-        StandardTableColumn(
-          sortable: true,
-          label: tr.monitoring_table_column_invite_code,
-          columnWidth: const MaxColumnWidth(
-            FixedColumnWidth(200),
-            FlexColumnWidth(1.6),
+        if (showInviteCodes)
+          StandardTableColumn(
+            sortable: sortable,
+            label: tr.monitoring_table_column_invite_code,
+            columnWidth: const MaxColumnWidth(
+              FixedColumnWidth(200),
+              FlexColumnWidth(1.6),
+            ),
           ),
-        ),
         StandardTableColumn(
-          sortable: true,
+          sortable: sortable,
           label: tr.monitoring_table_column_enrolled,
           columnWidth: const MaxColumnWidth(
             FixedColumnWidth(150),
@@ -55,7 +60,7 @@ class const StudyMonitorTable({
           ),
         ),
         StandardTableColumn(
-          sortable: true,
+          sortable: sortable,
           label: tr.monitoring_table_column_last_activity,
           columnWidth: const MaxColumnWidth(
             FixedColumnWidth(150),
@@ -63,7 +68,7 @@ class const StudyMonitorTable({
           ),
         ),
         StandardTableColumn(
-          sortable: true,
+          sortable: sortable,
           label: tr.monitoring_table_column_day_in_study,
           tooltip: tr.monitoring_table_days_in_study_header_tooltip,
           columnWidth: const MaxColumnWidth(
@@ -72,7 +77,7 @@ class const StudyMonitorTable({
           ),
         ),
         StandardTableColumn(
-          sortable: true,
+          sortable: sortable,
           label: tr.monitoring_table_column_completed_intervention_tasks,
           tooltip: tr.monitoring_table_completed_interventions_header_tooltip,
           columnWidth: const MaxColumnWidth(
@@ -81,7 +86,7 @@ class const StudyMonitorTable({
           ),
         ),
         StandardTableColumn(
-          sortable: true,
+          sortable: sortable,
           label: tr.monitoring_table_column_completed_surveys,
           tooltip: tr.monitoring_table_completed_surveys_header_tooltip,
           columnWidth: const MaxColumnWidth(
@@ -90,7 +95,8 @@ class const StudyMonitorTable({
           ),
         ),
       ],
-      buildCellsAt: _buildRow,
+      buildCellsAt: (context, item, rowIdx, states) =>
+          _buildRow(context, item, locale, preferences),
       rowSpacing: 5.0,
       minRowHeight: 30.0,
       headerMaxLines: 3,
@@ -102,24 +108,20 @@ class const StudyMonitorTable({
   List<Widget> _buildRow(
     BuildContext context,
     StudyMonitorItem item,
-    int rowIdx,
-    Set<WidgetState> states,
+    String locale,
+    Preferences? preferences,
   ) {
-    final locale = ref.watch(localeProvider).toLanguageTag();
-    final preferences = ref.watch(userStateProvider).value?.preferences;
     final theme = Theme.of(context);
     return [
       Tooltip(
         message: item.participantId,
         child: Text(item.participantId.split("-").first),
       ),
-      if (item.inviteCode != null)
-        Text(item.inviteCode!)
-      else
-        TextParagraph(
-          text: item.inviteCode ?? 'N/A',
-          style: ThemeConfig.bodyTextMuted(theme),
-        ),
+      if (showInviteCodes)
+        if (item.inviteCode case final code?)
+          Text(code)
+        else
+          TextParagraph(text: 'N/A', style: ThemeConfig.bodyTextMuted(theme)),
       Tooltip(
         message: item.startedAt.toLocalizedString(
           locale: locale,

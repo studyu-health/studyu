@@ -109,9 +109,12 @@ class const ParticipantSquares({
           ? baselineAdjustmentEnd
           : totalCompletedDays;
 
-      monitorItem.studySubject.study = study;
-      final intervention = monitorItem.studySubject
-          .getInterventionsInOrder()[i + (includeBaseline ? 1 : 0)];
+      final phaseIndex = i + (includeBaseline ? 1 : 0);
+      if (phaseIndex >= monitorItem.interventionOrder.length) break;
+      final intervention = study.interventions.firstWhereOrNull(
+        (item) => item.id == monitorItem.interventionOrder[phaseIndex],
+      );
+      if (intervention == null) continue;
 
       phases.add(
         StudyPhase(
