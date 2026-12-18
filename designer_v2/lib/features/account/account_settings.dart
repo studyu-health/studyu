@@ -13,9 +13,11 @@ import 'package:studyu_designer_v2/common_views/utils.dart';
 import 'package:studyu_designer_v2/features/account/study_import.dart';
 import 'package:studyu_designer_v2/features/auth/auth_form_controller.dart';
 import 'package:studyu_designer_v2/features/auth/auth_form_fields.dart';
+import 'package:studyu_designer_v2/features/email/change_email_dialog.dart';
 import 'package:studyu_designer_v2/localization/app_translation.dart';
 import 'package:studyu_designer_v2/localization/language_picker.dart';
 import 'package:studyu_designer_v2/repositories/auth_repository.dart';
+import 'package:studyu_designer_v2/repositories/designer_email_repository.dart';
 import 'package:studyu_designer_v2/repositories/user_repository.dart';
 import 'package:studyu_designer_v2/services/notification_service.dart';
 import 'package:studyu_designer_v2/services/notifications.dart';
@@ -139,6 +141,7 @@ class _AccountSettingsDialogState()
     final controller = ref.watch(authFormControllerProvider(formKey).notifier);
     final userState = ref.watch(userStateProvider);
     final accountId = ref.watch(authRepositoryProvider).currentUser?.id;
+    final emailAccount = ref.watch(designerEmailAccountProvider);
 
     return PointerInterceptor(
       child: SelectionArea(
@@ -170,6 +173,20 @@ class _AccountSettingsDialogState()
                                 SnackBar(content: Text(tr.account_uuid_copied)),
                               );
                             },
+                          ),
+                        ],
+                      ),
+                    ),
+                  if (emailAccount != null)
+                    FormTableRow(
+                      label: tr.designer_email_address,
+                      input: Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Text(emailAccount.email),
+                          TextButton(
+                            onPressed: () => showChangeEmailDialog(context),
+                            child: Text(tr.designer_email_change),
                           ),
                         ],
                       ),

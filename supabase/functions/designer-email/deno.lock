@@ -1,0 +1,16 @@
+{
+  "version": "5",
+  "specifiers": {
+    "npm:nodemailer@10.6.4": "10.6.4"
+  },
+  "npm": {
+    "nodemailer@10.6.4": {
+      "integrity": "sha512-uyC6SAynzDI8ANWhtOHb0crABGYgcCGXDLaavYYIH/NqL8upzRfAL/SW8LXPPx93JVFAqKMV6TFTPTc1HfRvxQ=="
+    }
+  },
+  "workspace": {
+    "dependencies": [
+      "npm:nodemailer@10.6.4"
+    ]
+  }
+}

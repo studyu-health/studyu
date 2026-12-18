@@ -4,8 +4,10 @@ import 'package:go_router/go_router.dart';
 import 'package:studyu_designer_v2/assets.dart';
 import 'package:studyu_designer_v2/common_views/icons.dart';
 import 'package:studyu_designer_v2/features/account/account_settings.dart';
+import 'package:studyu_designer_v2/features/email/email_status.dart';
 import 'package:studyu_designer_v2/localization/app_translation.dart';
 import 'package:studyu_designer_v2/repositories/auth_repository.dart';
+import 'package:studyu_designer_v2/repositories/designer_email_repository.dart';
 import 'package:studyu_designer_v2/routing/router.dart';
 import 'package:studyu_designer_v2/routing/router_intent.dart';
 import 'package:studyu_designer_v2/routing/router_utils.dart';
@@ -299,8 +301,17 @@ class _AppDrawerState() extends ConsumerState<AppDrawer> {
     final entryIdx = allEntries.indexOf(entry);
     final isSelected = entryIdx == _selectedIdx;
 
+    final inviteCount =
+        entry is GoRouterDrawerEntry &&
+            entry.intent == RoutingIntents.studiesShared
+        ? ref.watch(currentDesignerInboxProvider)?.value?.invitations.length ??
+              0
+        : 0;
+
     return ListTile(
-      trailing: (entry.helpText != null)
+      trailing: inviteCount > 0
+          ? InvitationBadge(count: inviteCount)
+          : (entry.helpText != null)
           ? IntrinsicWidth(
               child: Row(
                 children: [

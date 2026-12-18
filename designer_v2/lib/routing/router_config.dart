@@ -34,6 +34,7 @@ import 'package:studyu_designer_v2/features/design/measurements/survey/survey_pr
 import 'package:studyu_designer_v2/features/design/reports/reports_form_view.dart';
 import 'package:studyu_designer_v2/features/design/study_form_providers.dart';
 import 'package:studyu_designer_v2/features/design/study_form_scaffold.dart';
+import 'package:studyu_designer_v2/features/email/email_link_page.dart';
 import 'package:studyu_designer_v2/features/monitor/study_monitor_page.dart';
 import 'package:studyu_designer_v2/features/recruit/study_recruit_page.dart';
 import 'package:studyu_designer_v2/features/study/settings/study_access_dialog.dart';
@@ -106,6 +107,20 @@ class RouterConf() {
   ];
 
   static final List<GoRoute> privateRoutes = [
+    GoRoute(
+      path: '/email/:action',
+      name: designerEmailRouteName,
+      builder: (context, state) {
+        final action = DesignerEmailLink.values
+            .asNameMap()[state.pathParameters['action']];
+        if (action == null) return const ErrorPage(error: FormatException());
+        return DesignerEmailLinkPage(
+          key: ValueKey(state.uri),
+          kind: action,
+          token: state.uri.queryParameters['token'],
+        );
+      },
+    ),
     GoRoute(
       path: "/",
       name: rootRouteName,

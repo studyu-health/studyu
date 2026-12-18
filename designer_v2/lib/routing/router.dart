@@ -58,8 +58,11 @@ GoRouter router(Ref ref) {
     // Carry original location through the redirect flow so that we can
     // redirect the user to where they came from after initialization
     final String? from;
-    if (state.uri.queryParameters.containsKey('from')) {
-      from = state.uri.queryParameters['from'];
+    if (state.topRoute?.name == designerEmailRouteName) {
+      from = state.uri.toString();
+    } else if (isOnPublicPage &&
+        state.uri.queryParameters.containsKey('from')) {
+      from = authReturnLocation(state.uri.queryParameters['from']);
     } else {
       if (state.matchedLocation.isNotEmpty &&
           !(isOnDefaultPage | isOnSplashPage)) {
@@ -100,7 +103,7 @@ GoRouter router(Ref ref) {
         if (!isOnSplashPage && isOnPublicPage) {
           return null;
           // ... else send user to their origin location
-        } else if (from != state.matchedLocation) {
+        } else if (from != state.uri.toString()) {
           return from;
         }
       }
@@ -108,7 +111,7 @@ GoRouter router(Ref ref) {
       return isOnLoginPage ? null : namedLocForwarded(loginRouteName);
     } else {
       // If the user is authenticated, forward to where they were going initially...
-      if (from != null && from != state.matchedLocation) {
+      if (from != null && from != state.uri.toString()) {
         return from;
       }
       // ...or send them to the default location if they just authenticated and weren't going anywhere
@@ -195,4 +198,20 @@ GoRouter router(Ref ref) {
   );
   RouterConf.router = router;
   return router;
+}
+
+String? authReturnLocation(String? location) {
+  if (location == null ||
+      !location.startsWith('/') ||
+      location.contains('\\')) {
+    return null;
+  }
+  final uri = Uri.tryParse(location);
+  if (uri == null ||
+      uri.hasAuthority ||
+      uri.hasScheme ||
+      uri.path.startsWith('//')) {
+    return null;
+  }
+  return uri.toString();
 }

@@ -3001,9 +3001,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Could not save access. Check the account and try again.';
 
   @override
-  String get study_access_grant => 'Grant access';
-
-  @override
   String get study_access_revoke => 'Revoke access';
 
   @override
@@ -3016,13 +3013,115 @@ class AppLocalizationsEn extends AppLocalizations {
   String get account_uuid_copied => 'Account UUID copied.';
 
   @override
-  String get study_access_invalid_account =>
-      'Enter an email address or account UUID.';
+  String get designer_invitation_requested => 'Invitation requested';
 
   @override
-  String get study_access_email_or_uuid => 'Email address or account UUID';
+  String get designer_invitation_pending => 'Pending invitation';
 
   @override
-  String get study_access_email_not_found =>
-      'No account uses this email address.';
+  String get designer_invitations => 'Invitations';
+
+  @override
+  String designer_invitation_count(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count pending invitations',
+      one: '1 pending invitation',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get designer_invitation_review => 'Study invitation';
+
+  @override
+  String get designer_invitation_accept => 'Accept';
+
+  @override
+  String get designer_invitation_decline => 'Decline';
+
+  @override
+  String get designer_invitation_open => 'Open study';
+
+  @override
+  String get designer_invitation_send => 'Send invitation';
+
+  @override
+  String get designer_invitation_cancel => 'Cancel invitation';
+
+  @override
+  String get designer_invitation_expired => 'Invitation expired';
+
+  @override
+  String get designer_invitation_delivery_failed =>
+      'Delivery failed. You can resend this invitation.';
+
+  @override
+  String get designer_invitations_load_failed => 'Could not load invitations.';
+
+  @override
+  String get designer_email_verify => 'Verify your email';
+
+  @override
+  String get designer_email_resend => 'Resend';
+
+  @override
+  String get designer_email_change => 'Change email';
+
+  @override
+  String get designer_email_change_confirm => 'Confirm new email';
+
+  @override
+  String get designer_email_address => 'Email address';
+
+  @override
+  String get designer_email_new => 'New email address';
+
+  @override
+  String get designer_email_invalid => 'Enter a valid email address.';
+
+  @override
+  String get designer_email_send_link => 'Send confirmation link';
+
+  @override
+  String get designer_email_change_help =>
+      'Enter your current password. We will send the confirmation link to your new address.';
+
+  @override
+  String get designer_email_change_sent =>
+      'Check your new inbox for the confirmation link.';
+
+  @override
+  String get designer_email_verification_sent =>
+      'Check your inbox for the verification link.';
+
+  @override
+  String get designer_email_verified => 'Email address verified.';
+
+  @override
+  String get designer_email_changed => 'Email address changed.';
+
+  @override
+  String get designer_email_link_unavailable =>
+      'This link is unavailable. Check that you signed in with the intended address and that the link is current.';
+
+  @override
+  String get designer_email_incorrect_password =>
+      'The current password is incorrect.';
+
+  @override
+  String get designer_email_rate_limit => 'Too many requests. Try again later.';
+
+  @override
+  String get designer_email_delivery_failed =>
+      'Email delivery failed. Try again later.';
+
+  @override
+  String get designer_email_change_failed =>
+      'Could not change your email address. Check the link or request a new one.';
+
+  @override
+  String get designer_email_invalid_request =>
+      'Check the details and try again.';
 }

@@ -3028,9 +3028,6 @@ class AppLocalizationsDe extends AppLocalizations {
       'Der Zugriff konnte nicht gespeichert werden. Prüfen Sie das Konto und versuchen Sie es erneut.';
 
   @override
-  String get study_access_grant => 'Zugriff gewähren';
-
-  @override
   String get study_access_revoke => 'Zugriff entziehen';
 
   @override
@@ -3043,13 +3040,118 @@ class AppLocalizationsDe extends AppLocalizations {
   String get account_uuid_copied => 'Konto-UUID kopiert.';
 
   @override
-  String get study_access_invalid_account =>
-      'Geben Sie eine E-Mail-Adresse oder Konto-UUID ein.';
+  String get designer_invitation_requested => 'Einladung angefordert';
 
   @override
-  String get study_access_email_or_uuid => 'E-Mail-Adresse oder Konto-UUID';
+  String get designer_invitation_pending => 'Offene Einladung';
 
   @override
-  String get study_access_email_not_found =>
-      'Zu dieser E-Mail-Adresse gibt es kein Konto.';
+  String get designer_invitations => 'Einladungen';
+
+  @override
+  String designer_invitation_count(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count offene Einladungen',
+      one: '1 offene Einladung',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get designer_invitation_review => 'Studieneinladung';
+
+  @override
+  String get designer_invitation_accept => 'Annehmen';
+
+  @override
+  String get designer_invitation_decline => 'Ablehnen';
+
+  @override
+  String get designer_invitation_open => 'Studie öffnen';
+
+  @override
+  String get designer_invitation_send => 'Einladung senden';
+
+  @override
+  String get designer_invitation_cancel => 'Einladung zurückziehen';
+
+  @override
+  String get designer_invitation_expired => 'Einladung abgelaufen';
+
+  @override
+  String get designer_invitation_delivery_failed =>
+      'Zustellung fehlgeschlagen. Sie können die Einladung erneut senden.';
+
+  @override
+  String get designer_invitations_load_failed =>
+      'Einladungen konnten nicht geladen werden.';
+
+  @override
+  String get designer_email_verify => 'E-Mail-Adresse bestätigen';
+
+  @override
+  String get designer_email_resend => 'Erneut senden';
+
+  @override
+  String get designer_email_change => 'E-Mail-Adresse ändern';
+
+  @override
+  String get designer_email_change_confirm => 'Neue E-Mail-Adresse bestätigen';
+
+  @override
+  String get designer_email_address => 'E-Mail-Adresse';
+
+  @override
+  String get designer_email_new => 'Neue E-Mail-Adresse';
+
+  @override
+  String get designer_email_invalid =>
+      'Geben Sie eine gültige E-Mail-Adresse ein.';
+
+  @override
+  String get designer_email_send_link => 'Bestätigungslink senden';
+
+  @override
+  String get designer_email_change_help =>
+      'Geben Sie Ihr aktuelles Passwort ein. Wir senden den Bestätigungslink an Ihre neue Adresse.';
+
+  @override
+  String get designer_email_change_sent =>
+      'Der Bestätigungslink wurde an Ihre neue Adresse gesendet.';
+
+  @override
+  String get designer_email_verification_sent =>
+      'Prüfen Sie Ihren Posteingang auf den Bestätigungslink.';
+
+  @override
+  String get designer_email_verified => 'E-Mail-Adresse bestätigt.';
+
+  @override
+  String get designer_email_changed => 'E-Mail-Adresse geändert.';
+
+  @override
+  String get designer_email_link_unavailable =>
+      'Dieser Link ist nicht verfügbar. Prüfen Sie Ihre Anmeldeadresse und verwenden Sie den aktuellen Link.';
+
+  @override
+  String get designer_email_incorrect_password =>
+      'Das aktuelle Passwort ist falsch.';
+
+  @override
+  String get designer_email_rate_limit =>
+      'Zu viele Anfragen. Versuchen Sie es später erneut.';
+
+  @override
+  String get designer_email_delivery_failed =>
+      'Die E-Mail konnte nicht zugestellt werden. Versuchen Sie es später erneut.';
+
+  @override
+  String get designer_email_change_failed =>
+      'Die E-Mail-Adresse konnte nicht geändert werden. Prüfen Sie den Link oder fordern Sie einen neuen an.';
+
+  @override
+  String get designer_email_invalid_request =>
+      'Prüfen Sie Ihre Angaben und versuchen Sie es erneut.';
 }

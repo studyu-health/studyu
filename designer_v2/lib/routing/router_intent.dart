@@ -122,6 +122,15 @@ class RoutingIntents() {
   static final studyNew = studyEdit(Config.newStudyId);
   static final login = RoutingIntent(route: RouterConf.route(loginRouteName));
   static final signup = RoutingIntent(route: RouterConf.route(signupRouteName));
+  static RoutingIntent authPage(
+    BuildContext context,
+    RoutingIntent destination,
+  ) => RoutingIntent(
+    route: destination.route,
+    queryParams: {
+      'from': ?GoRouterState.of(context).uri.queryParameters['from'],
+    },
+  );
   static final passwordForgot = RoutingIntent(
     route: RouterConf.route(forgotPasswordRouteName),
   );

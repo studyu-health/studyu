@@ -14,8 +14,11 @@ import 'package:studyu_designer_v2/features/dashboard/studies_filter.dart';
 import 'package:studyu_designer_v2/features/dashboard/studies_filter/filter_builder.dart';
 import 'package:studyu_designer_v2/features/dashboard/studies_filter/filter_types.dart';
 import 'package:studyu_designer_v2/features/dashboard/studies_table.dart';
+import 'package:studyu_designer_v2/features/email/study_invitations.dart';
+import 'package:studyu_designer_v2/features/email/verify_email_banner.dart';
 import 'package:studyu_designer_v2/localization/app_localizations.dart';
 import 'package:studyu_designer_v2/localization/app_translation.dart';
+import 'package:studyu_designer_v2/repositories/designer_email_repository.dart';
 import 'package:studyu_designer_v2/repositories/user_repository.dart';
 import 'package:studyu_designer_v2/utils/comparator_utils.dart';
 import 'package:studyu_designer_v2/utils/performance.dart';
@@ -542,13 +545,46 @@ class _DashboardScreenState() extends ConsumerState<DashboardScreen> {
       orElse: () => false,
     );
 
+    final inboxState = ref.watch(currentDesignerInboxProvider);
+    final inbox = inboxState?.value;
+    final showVerification = inbox != null && inbox.eligible && !inbox.verified;
+    final showInvitations =
+        widget.filter == StudiesFilter.shared &&
+        (inbox?.invitations.isNotEmpty ?? false);
+    final showInboxError =
+        widget.filter == StudiesFilter.shared &&
+        (inboxState?.hasError ?? false);
+    final showOverlay =
+        showEmptyStudies &&
+        !showVerification &&
+        !showInvitations &&
+        !showInboxError;
+
     return DashboardScaffold(
       scaffoldKey: _scaffoldKey,
       endDrawer: const Drawer(width: 400, child: FilterBuilder()),
-      overlay: showEmptyStudies ? emptyWidget : null,
+      overlay: showOverlay ? emptyWidget : null,
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
+          if (showVerification) const VerifyEmailBanner(),
+          if (showInvitations)
+            StudyInvitations(invitations: inbox!.invitations),
+          if (showInboxError)
+            ListTile(
+              title: Text(tr.designer_invitations_load_failed),
+              trailing: IconButton(
+                tooltip: MaterialLocalizations.of(context)
+                    .refreshIndicatorSemanticLabel,
+                icon: const Icon(Icons.refresh),
+                onPressed: () {
+                  final account = ref.read(designerEmailAccountProvider);
+                  if (account != null) {
+                    ref.invalidate(designerInboxProvider(account));
+                  }
+                },
+              ),
+            ),
           Table(
             columnWidths: const {
               0: IntrinsicColumnWidth(),
@@ -661,7 +697,7 @@ class _DashboardScreenState() extends ConsumerState<DashboardScreen> {
                 onLoadMore: controller.loadMore,
                 onSelect: controller.onSelectStudy,
                 getActions: controller.availableActions,
-                emptyWidget: showEmptyStudies
+                emptyWidget: showOverlay || showInvitations
                     ? const SizedBox.shrink()
                     : emptyWidget,
               ),

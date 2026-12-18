@@ -85,7 +85,11 @@ class AuthRepository({
           //router.dispatch(RoutingIntents.passwordRecovery);
           allowPasswordReset = true;
         case AuthChangeEvent.tokenRefreshed:
-          print("authRepo tokenRefreshed");
+          final refreshedUser = authClient.currentUser;
+          if (currentUser?.id != refreshedUser?.id ||
+              currentUser?.email != refreshedUser?.email) {
+            _authStateStreamController.add(refreshedUser);
+          }
         // ignore: deprecated_member_use
         case AuthChangeEvent.userDeleted:
           print("authRepo userDeleted");
