@@ -52,6 +52,33 @@ void main() {
     expect(tester.widget<Switch>(find.byType(Switch)).onChanged, isNull);
   });
 
+  testWidgets('blinding updates the latest form after adding an intervention', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1200, 1600);
+    addTearDown(tester.view.reset);
+
+    Future<void> showSchedule(_StudyScheduleTestControls controls) =>
+        tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: StudyScheduleFormView(formViewModel: controls),
+            ),
+          ),
+        );
+
+    final first = _StudyScheduleTestControls();
+    final second = _StudyScheduleTestControls();
+    await showSchedule(first);
+    await showSchedule(second);
+    await tester.tap(find.text(tr.blind_interventions_label));
+    await tester.pumpAndSettle();
+
+    expect(second.blindInterventionsControl.value, isTrue);
+    expect(first.blindInterventionsControl.value, isFalse);
+  });
+
   testWidgets('number of cycles uses a dropdown from 1 to 9', (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(1200, 1600);
