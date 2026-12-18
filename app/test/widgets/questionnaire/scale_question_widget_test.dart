@@ -188,4 +188,27 @@ void main() {
       expect(hint, findsNothing);
     });
   }
+
+  testWidgets('keyboard focus shows a ring on an unanswered scale', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      host(ScaleQuestionWidget(question: scale(), onDone: (_) {})),
+    );
+    final slider = find.byType(Slider);
+    final focusColor = Theme.of(tester.element(slider)).colorScheme.primary
+        .withValues(alpha: 0.12);
+    expect(slider, isNot(paints..circle(color: focusColor)));
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+    expect(slider, paints..circle(color: focusColor));
+    expect(
+      tester.widget<CustomSlider>(find.byType(CustomSlider)).value,
+      isNull,
+    );
+    expect(
+      SliderTheme.of(tester.element(slider)).thumbShape,
+      SliderComponentShape.noThumb,
+    );
+  });
 }

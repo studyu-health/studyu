@@ -153,7 +153,12 @@ class const CustomSlider({
                   : activeColor,
               inactiveTrackColor: inactiveColor,
               overlayColor: value == null
-                  ? Colors.transparent
+                  ? WidgetStateColor.resolveWith(
+                      (states) => states.contains(WidgetState.focused)
+                          ? Theme.of(context).colorScheme.primary
+                                .withValues(alpha: 0.12)
+                          : Colors.transparent,
+                    )
                   : activeColor?.withValues(alpha: 0.1),
               thumbColor: thumbColor,
               thumbShape: value == null
