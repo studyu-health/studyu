@@ -89,7 +89,9 @@ class StudyRepository({
     final id = base.id;
     if (_launching.contains(id)) throw StateError('Launch in progress');
     final previous = _pending[id];
-    final next = (previous ?? Future.value(base)).then((confirmed) async {
+    // Form view models can outlive the commit they were built from.
+    final latest = get(id)?.model ?? base;
+    final next = (previous ?? Future.value(latest)).then((confirmed) async {
       final draft = apply(confirmed.exactDuplicate());
       final result = await save(draft, runOptimistically: false);
       return result!.model;

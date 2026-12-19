@@ -79,7 +79,6 @@ class const StudyDesignRobot(final PatrolTester $) {
     await $.pumpAndSettle();
     await $.tester.tap(iconFinder);
     await $.pumpAndSettle();
-    await validateChangesSaved();
   }
 
   Future<void> waitForPublishButtonEnabled() async {

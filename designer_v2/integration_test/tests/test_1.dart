@@ -63,10 +63,10 @@ class Test1.go(PatrolTester $) extends StudyBaseTest {
     if (studyIcon == null) {
       throw StateError('The configured study test icon is unavailable.');
     }
-    await _step(
-      'draft study: select study icon',
-      () => studyDesignRobot.selectStudyIcon(studyIcon),
-    );
+    await _step('draft study: select study icon', () async {
+      await studyDesignRobot.selectStudyIcon(studyIcon);
+      await studyDesignRobot.validateChangesSaved();
+    });
     await _step(
       'draft study: navigate participation screen',
       studyDesignRobot.navigateToParticipationScreen,

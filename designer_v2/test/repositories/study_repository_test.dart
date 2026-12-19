@@ -249,6 +249,26 @@ void main() {
       },
     );
 
+    test('a later edit from a stale snapshot uses the last commit', () async {
+      study
+        ..status = StudyStatus.draft
+        ..serverVersion = 'v0';
+      final stale = study.exactDuplicate();
+      final sent = <Study>[];
+      var version = 0;
+      when(apiClient.saveStudy(any)).thenAnswer((call) async {
+        final copy = call.positionalArguments.single as Study;
+        sent.add(copy);
+        return copy.exactDuplicate()..serverVersion = 'v${++version}';
+      });
+      await repository.saveEdit(stale, (s) => s..title = 'One');
+      await repository.saveEdit(stale, (s) => s..description = 'Two');
+      expect(sent.map((s) => s.serverVersion), ['v0', 'v1']);
+      expect(sent.last.title, 'One');
+      expect(sent.last.description, 'Two');
+      expect(repository.get(study.id)!.model.serverVersion, 'v2');
+    });
+
     test('a rejected edit cancels dependent edits and blocks launch', () async {
       study
         ..status = StudyStatus.draft
