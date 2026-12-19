@@ -5,7 +5,6 @@ import 'package:studyu_core/core.dart';
 import 'package:studyu_designer_v2/domain/study.dart';
 import 'package:studyu_designer_v2/features/study/study_base_controller.dart';
 import 'package:studyu_designer_v2/features/study/study_controller_state.dart';
-import 'package:studyu_designer_v2/repositories/api_client.dart';
 import 'package:studyu_designer_v2/repositories/auth_repository.dart';
 import 'package:studyu_designer_v2/repositories/model_repository_events.dart';
 import 'package:studyu_designer_v2/repositories/study_repository.dart';
@@ -57,14 +56,8 @@ class StudyController() extends _$StudyController {
   }
 
   Future<void> publishStudy({bool toRegistry = false}) async {
-    final study = state.studyValueRequired;
-    study.registryPublished = toRegistry;
-
-    // Remove all invites if study is open
-    if (study.participation == Participation.open) {
-      await ref.read(apiClientProvider).deleteStudyInvites(study.id);
-    }
-
+    final study = state.studyValueRequired.exactDuplicate()
+      ..registryPublished = toRegistry;
     await state.studyRepository.launch(study);
   }
 

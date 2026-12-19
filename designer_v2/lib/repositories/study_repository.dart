@@ -82,26 +82,13 @@ class StudyRepository({
   }
 
   @override
-  Future<void> launch(Study study) {
+  Future<void> launch(Study study) async {
     final wrappedModel = get(study.id);
     if (wrappedModel == null) {
       throw ModelNotFoundException();
     }
 
-    final publishedCopy = study.asNewlyPublished();
-
-    final publishOperation = OptimisticUpdate(
-      applyOptimistic: () => {}, // nothing to do here
-      apply: () => save(publishedCopy, runOptimistically: false),
-      rollback: () {}, // nothing to do here
-      onUpdate: () => emitUpdate(),
-      onError: (e, stackTrace) {
-        emitError(modelStreamControllers[study.id], e, stackTrace);
-      },
-    );
-
-    deleteParticipants(study);
-    return publishOperation.execute();
+    await saveUsing(study.asNewlyPublished(), apiClient.launchStudy);
   }
 
   /// This method fetches the full study object, duplicates it and saves it as a draft.
@@ -124,7 +111,7 @@ class StudyRepository({
     }
 
     final closedStudy = study.exactDuplicate()..status = StudyStatus.closed;
-    await save(closedStudy, runOptimistically: false);
+    await saveUsing(closedStudy, apiClient.closeStudy);
   }
 
   @override

@@ -29,6 +29,8 @@ String? reminderTitleFor(
   if (!subject.study.schedule.blindInterventions || task is! InterventionTask) {
     return task.title;
   }
+  final start = subject.startedAt;
+  if (start == null || reminderTime.isBefore(start)) return blindedTitle;
   final revealedPhase = subject.getInterventionIndexForDate(reminderTime);
   final taskPhase = subject.getInterventionIndexForDate(studyNotification.date);
   return revealedPhase < taskPhase ? blindedTitle : task.title;
@@ -85,7 +87,7 @@ Future<int> scheduleReminderForDate(
       blindedTitle,
     );
 
-    flutterLocalNotificationsPlugin.zonedSchedule(
+    await flutterLocalNotificationsPlugin.zonedSchedule(
       id: currentId,
       title: title,
       body: body,
@@ -130,7 +132,10 @@ const notificationDetails = NotificationDetails(
   ),
 );
 
-Future<void> scheduleNotifications(BuildContext context) async {
+Future<void> scheduleNotifications(
+  BuildContext context, {
+  DateTime? now,
+}) async {
   /*if (StudyNotifications.debug) {
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
@@ -150,14 +155,15 @@ Future<void> scheduleNotifications(BuildContext context) async {
       await StudyNotifications.create(subject, context);
   final notificationsPlugin =
       appState.studyNotifications!.flutterLocalNotificationsPlugin;
-  notificationsPlugin.cancelAll();
+  await notificationsPlugin.cancelAll();
 
   StudyNotifications.scheduledNotificationsDebug =
       "Timestamp: ${DateTime.now()}\nSubject ID: ${subject.id}\n";
   final List<StudyNotification> studyNotificationList = [];
 
+  final anchor = now ?? DateTime.now();
   for (int index = 0; index <= 7; index++) {
-    final date = DateTime.now().add(Duration(days: index));
+    final date = anchor.add(Duration(days: index));
     final tasks = subject.scheduleFor(date);
     studyNotificationList.addAll(_buildNotificationList(subject, date, tasks));
   }

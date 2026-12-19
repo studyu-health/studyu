@@ -1,6 +1,10 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
+import 'package:studyu_app/l10n/app_localizations.dart';
+import 'package:studyu_app/models/app_state.dart';
 import 'package:studyu_app/util/notifications.dart';
 import 'package:studyu_app/util/schedule_notifications.dart';
 import 'package:studyu_core/core.dart';
@@ -43,6 +47,19 @@ StudyNotification notificationFor(Task task, DateTime date) =>
 
 void main() {
   group('reminderTitleFor', () {
+    test('hides the first intervention before the study starts', () {
+      final task = buildTask(CheckmarkTask.withId(), [8]);
+      expect(
+        reminderTitleFor(
+          buildSubject(blinded: true),
+          notificationFor(task, start),
+          start.subtract(const Duration(minutes: 1)),
+          'New task',
+        ),
+        'New task',
+      );
+    });
+
     test('hides an intervention title before its phase starts', () {
       final task = buildTask(CheckmarkTask.withId(), [8]);
       expect(
@@ -102,19 +119,49 @@ void main() {
     setUp(() {
       TestWidgetsFlutterBinding.ensureInitialized();
       tzdata.initializeTimeZones();
+      final oldLocation = tz.local;
+      final oldTarget = debugDefaultTargetPlatformOverride;
       tz.setLocalLocation(tz.getLocation('UTC'));
-      debugDefaultTargetPlatformOverride = TargetPlatform.android;
       recorder = _RecordingNotifications();
       FlutterLocalNotificationsPlatform.instance = recorder;
       final previous = StudyNotifications.scheduledNotificationsDebug;
       StudyNotifications.scheduledNotificationsDebug = null;
       addTearDown(() {
         StudyNotifications.scheduledNotificationsDebug = previous;
-        debugDefaultTargetPlatformOverride = null;
+        tz.setLocalLocation(oldLocation);
+        debugDefaultTargetPlatformOverride = oldTarget;
       });
     });
 
+    testWidgets('schedules the active subject with a German fallback', (
+      tester,
+    ) async {
+      final subject = buildSubject(blinded: true);
+      final task = CheckmarkTask.withId();
+      buildTask(task, [8, 14]);
+      subject.study.interventions.last.tasks.add(task);
+      final state = AppState()
+        ..activeSubject = subject
+        ..studyNotifications = _Notifications();
+      const key = ValueKey('scheduler');
+      await tester.pumpWidget(
+        ChangeNotifierProvider<AppState>.value(
+          value: state,
+          child: const MaterialApp(
+            locale: Locale('de'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: SizedBox(key: key),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await scheduleNotifications(tester.element(find.byKey(key)), now: start);
+      expect(recorder.titles, ['Neue Aufgabe', 'Drink coffee']);
+    }, skip: kIsWeb);
+
     test('only names the intervention from the phase start onwards', () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
       final task = buildTask(CheckmarkTask.withId(), [8, 14]);
       final nextId = await scheduleReminderForDate(
         FlutterLocalNotificationsPlugin(),
@@ -132,6 +179,7 @@ void main() {
     });
 
     test('names the intervention in both reminders without blinding', () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
       final task = buildTask(CheckmarkTask.withId(), [8, 14]);
       await scheduleReminderForDate(
         FlutterLocalNotificationsPlugin(),
@@ -147,8 +195,17 @@ void main() {
   });
 }
 
+class _Notifications() extends Fake implements StudyNotifications {
+  @override
+  FlutterLocalNotificationsPlugin get flutterLocalNotificationsPlugin =>
+      FlutterLocalNotificationsPlugin();
+}
+
 class _RecordingNotifications() extends AndroidFlutterLocalNotificationsPlugin {
   final List<String?> titles = [];
+
+  @override
+  Future<void> cancelAll() async => titles.clear();
 
   @override
   Future<void> zonedSchedule({

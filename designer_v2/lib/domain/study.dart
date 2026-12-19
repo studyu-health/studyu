@@ -191,6 +191,7 @@ extension StudyDuplicateX on Study {
     participantsProgress = from.participantsProgress;
     if (createdAt) {
       this.createdAt = from.createdAt;
+      serverVersion = from.serverVersion;
     }
     return this;
   }

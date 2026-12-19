@@ -15,6 +15,8 @@ part 'api_client.g.dart';
 
 abstract class StudyUApi() {
   Future<Study> saveStudy(Study study);
+  Future<Study> closeStudy(Study study);
+  Future<Study> launchStudy(Study study);
 
   Future<Study> fetchStudy(
     StudyID studyId, {
@@ -151,6 +153,7 @@ class StudyUApiClient({
     'active_subject_count',
     'contact',
     'created_at',
+    'updated_at',
   ];
 
   static final studyWithParticipantActivityColumns = [
@@ -381,9 +384,60 @@ class StudyUApiClient({
   @override
   Future<Study> saveStudy(Study study) async {
     await _testDelay();
-    // Chain a fetch request to make sure we return a complete and updated study
-    final request = study.save().then((study) => fetchStudy(study.id));
-    return await _awaitGuarded<Study>(request);
+    return await _awaitGuarded(_saveDefinitionOrSettings(study));
+  }
+
+  Future<Study> _saveDefinitionOrSettings(Study study) async {
+    final table = supabaseClient.from(Study.tableName);
+    final version = study.serverVersion;
+    if (study.isDraft && version == null) {
+      // A new draft must never overwrite another writer's row.
+      await table.insert(study.toJson()).select('id').single();
+    } else {
+      if (version == null) throw StateError('Missing study version');
+      final values = study.isDraft
+          ? study.toJson()
+          : {
+              'registry_published': study.registryPublished,
+              'result_sharing': study.resultSharing.name,
+            };
+      await table
+          .update(values)
+          .eq('id', study.id)
+          .eq('status', study.status.name)
+          .eq('updated_at', version)
+          .select('id')
+          .single();
+    }
+    return await fetchStudy(study.id);
+  }
+
+  @override
+  Future<Study> closeStudy(Study study) {
+    final request = supabaseClient
+        .from(Study.tableName)
+        .update({'status': StudyStatus.closed.name})
+        .eq('id', study.id)
+        .eq('status', StudyStatus.running.name)
+        .select('id')
+        .single()
+        .then((_) => fetchStudy(study.id));
+    return _awaitGuarded(request);
+  }
+
+  @override
+  Future<Study> launchStudy(Study study) {
+    final request = supabaseClient
+        .rpc<void>(
+          'launch_study',
+          params: {
+            'study_key': study.id,
+            'expected_updated_at': study.serverVersion,
+            'to_registry': study.registryPublished,
+          },
+        )
+        .then((_) => fetchStudy(study.id));
+    return _awaitGuarded(request);
   }
 
   @override
