@@ -417,6 +417,28 @@ void main() {
     expect(router.namedLocation(RouteNames.restoreAccount), '/restoreAccount');
   });
 
+  test('standalone startup navigates without sending a preview status', () {
+    final events = <String>[];
+    finishMissingSubjectStartup(
+      isPreview: false,
+      route: '/${RouteNames.onboarding}',
+      postPreviewStatus: ({required status}) => events.add(status),
+      go: events.add,
+    );
+    expect(events, ['/${RouteNames.onboarding}']);
+  });
+
+  test('preview startup sends loaded before navigating to study terms', () {
+    final events = <String>[];
+    finishMissingSubjectStartup(
+      isPreview: true,
+      route: '/${RouteNames.terms}',
+      postPreviewStatus: ({required status}) => events.add(status),
+      go: events.add,
+    );
+    expect(events, ['loaded', '/${RouteNames.terms}']);
+  });
+
   test('opens welcome screen when tour is completed without preview', () {
     expect(
       initialRouteForMissingSubjectRoute(
