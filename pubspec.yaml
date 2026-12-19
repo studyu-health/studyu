@@ -173,6 +173,26 @@ melos:
         scope: studyu_designer_v2
       description: Runs StudyU Designer with local environment
 
+    local:a11y:app:
+      run: |
+        dart run melos exec -c 1 -- \
+          "flutter run -d web-server --web-port 8080 \
+           --dart-define=STUDYU_ENV=.env.local \
+           --dart-define=STUDYU_SEMANTICS=true"
+      packageFilters:
+        scope: studyu_app
+      description: Serves StudyU App on the web with local environment and semantics on
+
+    local:a11y:designer_v2:
+      run: |
+        dart run melos exec -c 1 -- \
+          "flutter run -d web-server --web-port 8081 \
+           --dart-define=STUDYU_ENV=.env.local \
+           --dart-define=STUDYU_SEMANTICS=true"
+      packageFilters:
+        scope: studyu_designer_v2
+      description: Serves StudyU Designer on the web with local environment and semantics on
+
     build:android:
       run: |
         dart run melos exec -c 2 --fail-fast -- \
