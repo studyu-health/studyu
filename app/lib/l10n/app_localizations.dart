@@ -730,6 +730,12 @@ abstract class AppLocalizations {
   /// **'Could not copy. Select the text to copy it manually.'**
   String get copy_failed;
 
+  /// No description provided for @secure_storage_read_failed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not read secure storage.'**
+  String get secure_storage_read_failed;
+
   /// No description provided for @participant_information_email_subject.
   ///
   /// In en, this message translates to:

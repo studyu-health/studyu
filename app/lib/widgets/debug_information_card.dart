@@ -7,12 +7,20 @@ class const DebugInformationCard({
   super.key,
   required final String? information,
   final bool canCopy = false,
-}) extends StatelessWidget {
+}) extends StatefulWidget {
+  @override
+  State<DebugInformationCard> createState() => _DebugInformationCardState();
+}
+
+class _DebugInformationCardState() extends State<DebugInformationCard> {
+  String? _copyResult;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final l10n = AppLocalizations.of(context)!;
-    final report = information;
+    final report = widget.information;
+    final canCopy = widget.canCopy;
     const textStyle = TextStyle(fontFamily: 'monospace', fontSize: 12);
 
     return Card(
@@ -34,9 +42,7 @@ class const DebugInformationCard({
                 if (canCopy)
                   Flexible(
                     child: TextButton(
-                      onPressed: report == null
-                          ? null
-                          : () => _copyAll(context, report),
+                      onPressed: report == null ? null : () => _copyAll(report),
                       child: Text(l10n.copy_all_information),
                     ),
                   ),
@@ -57,13 +63,17 @@ class const DebugInformationCard({
                     ? SelectableText(report, style: textStyle)
                     : Text(report, style: textStyle),
               ),
+            if (_copyResult case final result?) ...[
+              const SizedBox(height: 8),
+              Semantics(liveRegion: true, child: Text(result)),
+            ],
           ],
         ),
       ),
     );
   }
 
-  Future<void> _copyAll(BuildContext context, String report) async {
+  Future<void> _copyAll(String report) async {
     final l10n = AppLocalizations.of(context)!;
     String message;
     try {
@@ -72,8 +82,7 @@ class const DebugInformationCard({
     } on PlatformException {
       message = l10n.copy_failed;
     }
-    if (!context.mounted) return;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(message)));
+    if (!mounted) return;
+    setState(() => _copyResult = message);
   }
 }

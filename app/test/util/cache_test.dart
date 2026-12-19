@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:studyu_app/util/cache.dart';
@@ -48,5 +50,49 @@ void main() {
     expect(info, contains('Could not read cached data'));
     expect(info, isNot(contains('private failure')));
     expect(info, isNot(contains('PlatformException')));
+  });
+
+  test('reports the preview subject in preview mode', () async {
+    final values = {
+      'selected_study_object_id': 'live-subject',
+      'preview_selected_study_object_id': 'preview-subject',
+    };
+    messenger.setMockMethodCallHandler(storageChannel, (call) async {
+      final key = (call.arguments as Map)['key'] as String?;
+      return switch (call.method) {
+        'containsKey' => values.containsKey(key),
+        'read' => values[key],
+        _ => null,
+      };
+    });
+    final liveKey = selectedSubjectIdKey;
+    previewSubjectIdKey();
+    addTearDown(() => selectedSubjectIdKey = liveKey);
+
+    final info = await Cache.getCachedUserData();
+
+    expect(info, contains('Selected Subject ID: preview-subject'));
+    expect(info, isNot(contains('live-subject')));
+  });
+
+  test('does not log the contents of an invalid cached subject', () async {
+    messenger.setMockMethodCallHandler(storageChannel, (call) async {
+      return switch (call.method) {
+        'containsKey' => true,
+        'read' => '{"id":"sentinel-subject-data"}',
+        _ => null,
+      };
+    });
+    final logs = <String>[];
+
+    await runZoned(
+      () => expectLater(Cache.loadSubject(), throwsException),
+      zoneSpecification: ZoneSpecification(
+        print: (_, _, _, line) => logs.add(line),
+      ),
+    );
+
+    expect(logs.join('\n'), contains('Failed to parse cached subject'));
+    expect(logs.join('\n'), isNot(contains('sentinel-subject-data')));
   });
 }

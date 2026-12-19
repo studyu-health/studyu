@@ -26,10 +26,8 @@ class Cache() {
           jsonDecode(cachedSubjectStr!) as Map<String, dynamic>;
       try {
         return StudySubject.fromJson(cachedSubject);
-      } catch (e) {
-        StudyULogger.warning(
-          "Failed to parse cached subject: $cachedSubjectStr",
-        );
+      } catch (_) {
+        StudyULogger.warning("Failed to parse cached subject");
         if (backupSubject != null) {
           // Only take progress from cached subject and rest from backup,
           // as the cached subject might be outdated or corrupted
@@ -184,9 +182,9 @@ class Cache() {
 
     try {
       // Check selected subject ID
-      if (await SecureStorage.containsKey('selected_study_object_id')) {
+      if (await SecureStorage.containsKey(selectedSubjectIdKey)) {
         final selectedSubjectId = await SecureStorage.read(
-          'selected_study_object_id',
+          selectedSubjectIdKey,
         );
         debugInfo.writeln('Selected Subject ID: $selectedSubjectId');
       } else {

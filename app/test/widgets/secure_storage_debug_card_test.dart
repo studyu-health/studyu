@@ -13,13 +13,13 @@ const androidStorageChannel = MethodChannel(
 
 const english = Locale('en');
 
-Future<void> showCard(WidgetTester tester) async {
+Future<void> showCard(WidgetTester tester, {Locale locale = english}) async {
   await tester.pumpWidget(
-    const MaterialApp(
+    MaterialApp(
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
-      locale: english,
-      home: Scaffold(body: SecureStorageDebugCard()),
+      locale: locale,
+      home: const Scaffold(body: SecureStorageDebugCard()),
     ),
   );
   await tester.pumpAndSettle();
@@ -40,15 +40,21 @@ void main() {
       final messenger = tester.binding.defaultBinaryMessenger;
       final storageCalls = <String>[];
       String? clipboard;
+      const values = {
+        'user_email': 'participant@example.org',
+        'cache_subject': 'private progress data',
+        'SUPABASE_PERSIST_SESSION_KEY': 'private refresh token',
+        'date_format_dirty_user-1': 'true',
+        'recovery_phrase_pending_subject-1': 'true',
+        'unknown-participant@example.org': 'private value',
+      };
       messenger.setMockMethodCallHandler(storageChannel, (call) async {
         storageCalls.add(call.method);
-        return {
-          'user_email': 'participant@example.org',
-          'cache_subject': 'private progress data',
-          'SUPABASE_PERSIST_SESSION_KEY': 'private refresh token',
-          'date_format_dirty_user-1': 'true',
-          'recovery_phrase_pending_subject-1': 'true',
-          'unknown-participant@example.org': 'private value',
+        return switch (call.method) {
+          'containsKey' => values.containsKey(
+            (call.arguments as Map)['key'] as String,
+          ),
+          _ => values,
         };
       });
       messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
@@ -77,7 +83,7 @@ recovery_phrase_pending_[redacted]''');
       await tester.pumpAndSettle();
 
       expect(clipboard, report);
-      expect(storageCalls, ['readAll']);
+      expect(storageCalls, [...List.filled(5, 'containsKey'), 'readAll']);
       expect(find.text('All information copied to clipboard.'), findsOneWidget);
     },
     variant: const TargetPlatformVariant({TargetPlatform.iOS}),
@@ -130,4 +136,43 @@ recovery_phrase_pending_[redacted]''');
     },
     variant: const TargetPlatformVariant({TargetPlatform.android}),
   );
+
+  testWidgets('lists the account keys when other values cannot be read', (
+    tester,
+  ) async {
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(storageChannel, (call) async {
+      final key = (call.arguments as Map)['key'] as String?;
+      return switch (call.method) {
+        'containsKey' => key == 'user_email' || key == 'cache_subject',
+        'readAll' => throw PlatformException(code: 'decrypt_failed'),
+        _ => null,
+      };
+    });
+    await showCard(tester);
+
+    final report = tester
+        .widget<SelectableText>(find.byType(SelectableText))
+        .data;
+    expect(report, '''
+Secure storage (could not list other entries)
+SUPABASE_PERSIST_SESSION_KEY: MISSING
+user_email: PRESENT
+user_password: MISSING
+selected_study_object_id: MISSING
+cache_subject: PRESENT''');
+  }, variant: const TargetPlatformVariant({TargetPlatform.iOS}));
+
+  testWidgets('localizes the read failure message', (tester) async {
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      androidStorageChannel,
+      (_) => throw PlatformException(code: 'read_failed'),
+    );
+    await showCard(tester, locale: const Locale('de'));
+
+    expect(
+      find.text('Der sichere Speicher konnte nicht gelesen werden.'),
+      findsOneWidget,
+    );
+  }, variant: const TargetPlatformVariant({TargetPlatform.android}));
 }

@@ -374,6 +374,10 @@ class AppLocalizationsDe extends AppLocalizations {
       'Kopieren fehlgeschlagen. Markiere den Text, um ihn manuell zu kopieren.';
 
   @override
+  String get secure_storage_read_failed =>
+      'Der sichere Speicher konnte nicht gelesen werden.';
+
+  @override
   String get participant_information_email_subject =>
       '[StudyU] Teilnahmeinformationen';
 

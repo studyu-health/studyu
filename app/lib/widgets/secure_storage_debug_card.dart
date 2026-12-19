@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:studyu_app/l10n/app_localizations.dart';
 import 'package:studyu_app/widgets/debug_information_card.dart';
 import 'package:studyu_core/core.dart' show StudyUAnalytics;
 import 'package:studyu_flutter_common/studyu_flutter_common.dart';
@@ -34,7 +35,8 @@ class _SecureStorageDebugCardState() extends State<SecureStorageDebugCard> {
             : [
                 if (widget.cachedInformation case final information?)
                   information.trimRight(),
-                snapshot.data ?? 'Could not read secure storage.',
+                snapshot.data ??
+                    AppLocalizations.of(context)!.secure_storage_read_failed,
               ].join('\n\n'),
         canCopy: true,
       ),
@@ -42,13 +44,6 @@ class _SecureStorageDebugCardState() extends State<SecureStorageDebugCard> {
   }
 
   Future<String> _loadReport() async {
-    final keys = await storageLock.synchronized(() async {
-      if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
-        final keys = await _androidStorage.invokeListMethod<String>('readKeys');
-        return keys!.toSet();
-      }
-      return (await SecureStorage.storage.readAll()).keys.toSet();
-    });
     final accountKeys = {
       supabasePersistSessionKey,
       userEmailKey,
@@ -56,13 +51,38 @@ class _SecureStorageDebugCardState() extends State<SecureStorageDebugCard> {
       selectedSubjectIdKey,
       cacheSubjectKey,
     };
-    final otherKeys = keys.difference(accountKeys).map(_keyLabel).toList()
-      ..sort();
+    final Set<String> presentKeys;
+    Set<String>? keys;
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+      keys = (await _androidStorage.invokeListMethod<String>('readKeys'))!
+          .toSet();
+      presentKeys = keys.intersection(accountKeys);
+    } else {
+      // containsKey() does not decrypt, so an unreadable value elsewhere
+      // cannot hide the account keys.
+      presentKeys = {
+        for (final key in accountKeys)
+          if (await SecureStorage.containsKey(key)) key,
+      };
+      try {
+        final values = await storageLock.synchronized(
+          SecureStorage.storage.readAll,
+        );
+        keys = {...values.keys, ...presentKeys};
+      } catch (_) {
+        keys = null;
+      }
+    }
+    final otherKeys = keys?.difference(accountKeys).map(_keyLabel).toList()
+      ?..sort();
     return [
-      'Secure storage (${keys.length} entries)',
+      if (keys == null)
+        'Secure storage (could not list other entries)'
+      else
+        'Secure storage (${keys.length} entries)',
       for (final key in accountKeys)
-        '$key: ${keys.contains(key) ? 'PRESENT' : 'MISSING'}',
-      ...otherKeys,
+        '$key: ${presentKeys.contains(key) ? 'PRESENT' : 'MISSING'}',
+      ...?otherKeys,
     ].join('\n');
   }
 

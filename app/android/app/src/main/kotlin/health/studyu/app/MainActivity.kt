@@ -1,8 +1,5 @@
 package health.studyu.app
 
-import com.it_nomads.fluttersecurestorage.FlutterSecureStorage
-import com.it_nomads.fluttersecurestorage.FlutterSecureStorageConfig
-import com.it_nomads.fluttersecurestorage.SecurePreferencesCallback
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -25,27 +22,16 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    // Reads only the key names from the file of flutter_secure_storage's
+    // default AndroidOptions. The plugin's initialize() can write cipher
+    // markers and keysets, and readAll() fails on one unreadable value.
     private fun readSecureStorageKeys(result: MethodChannel.Result) {
-        // The plugin caches its settings. Use a separate instance and leave
-        // migration and reset to the regular storage path.
-        val storage = FlutterSecureStorage(applicationContext)
-        val config = FlutterSecureStorageConfig(
-            mapOf("resetOnError" to "false", "migrateOnAlgorithmChange" to "false")
-        )
+        val prefix = "VGhpcyBpcyB0aGUgcHJlZml4IGZvciBhIHNlY3VyZSBzdG9yYWdlCg_"
         try {
-            storage.initialize(config, object : SecurePreferencesCallback<Void> {
-                override fun onSuccess(unused: Void?) {
-                    try {
-                        result.success(storage.readAll().keys.toList())
-                    } catch (_: Exception) {
-                        result.error("read_failed", null, null)
-                    }
-                }
-
-                override fun onError(error: Exception) {
-                    result.error("read_failed", null, null)
-                }
-            })
+            val keys = getSharedPreferences("FlutterSecureStorage", MODE_PRIVATE).all.keys
+                .filter { it.startsWith(prefix) }
+                .map { it.removePrefix(prefix) }
+            result.success(keys)
         } catch (_: Exception) {
             result.error("read_failed", null, null)
         }
