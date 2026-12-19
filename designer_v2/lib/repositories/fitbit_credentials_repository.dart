@@ -33,7 +33,7 @@ class FitbitCredentialsRepository({
   this
     : super(
         FitbitCredentialsRepositoryDelegate(
-          study: studyRepository.get(studyId)!.model,
+          studyId: studyId,
           apiClient: apiClient,
           studyRepository: studyRepository,
         ),
@@ -101,10 +101,13 @@ class FitbitCredentialsRepository({
 }
 
 class FitbitCredentialsRepositoryDelegate({
-  required final Study study,
+  required final StudyID studyId,
   required final StudyUApi apiClient,
   required final IStudyRepository studyRepository,
 }) extends IModelRepositoryDelegate<StudyFitbitCredentials> {
+  // Autosaves replace the cached study, so never keep an earlier instance.
+  Study get study => studyRepository.get(studyId)!.model;
+
   @override
   Future<StudyFitbitCredentials> fetch(ModelID modelId) {
     // Read directly from the study instead of fetching from the network

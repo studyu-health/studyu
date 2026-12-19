@@ -15,6 +15,7 @@ import 'package:studyu_designer_v2/localization/app_localizations_en.dart';
 import 'package:studyu_designer_v2/localization/app_translation.dart';
 import 'package:studyu_designer_v2/repositories/api_client.dart';
 import 'package:studyu_designer_v2/repositories/auth_repository.dart';
+import 'package:studyu_designer_v2/repositories/fitbit_credentials_repository.dart';
 import 'package:studyu_designer_v2/repositories/study_repository.dart';
 import 'package:studyu_designer_v2/routing/router.dart';
 import 'package:studyu_designer_v2/routing/router_intent.dart';
@@ -269,19 +270,112 @@ void main() {
       expect(repository.get(study.id)!.model.serverVersion, 'v2');
     });
 
-    test('a rejected edit cancels dependent edits and blocks launch', () async {
+    test(
+      'a rejected edit blocks launch and its changes are sent again',
+      () async {
+        study
+          ..status = StudyStatus.draft
+          ..serverVersion = 'v0';
+        final sent = <Study>[];
+        when(apiClient.saveStudy(any)).thenAnswer((call) async {
+          final copy = call.positionalArguments.single as Study;
+          sent.add(copy);
+          if (sent.length == 1) throw StateError('offline');
+          return copy.exactDuplicate()..serverVersion = 'v1';
+        });
+        final a = repository.saveEdit(study, (s) => s..title = 'One');
+        final b = repository.saveEdit(study, (s) => s..description = 'Two');
+        await expectLater(a, throwsStateError);
+        expect(repository.canLaunchDraft(study), isFalse);
+        await b;
+        expect(sent, hasLength(2));
+        expect(sent.last.serverVersion, 'v0');
+        expect(sent.last.title, 'One');
+        expect(sent.last.description, 'Two');
+      },
+    );
+
+    test('a refetch discards a draft that the server rejected', () async {
       study
         ..status = StudyStatus.draft
         ..serverVersion = 'v0';
-      when(apiClient.saveStudy(any)).thenThrow(StateError('conflict'));
-      final a = repository.saveEdit(study, (s) => s..title = 'One');
-      final b = repository.saveEdit(study, (s) => s..title = 'Two');
-      await Future.wait([
-        expectLater(a, throwsStateError),
-        expectLater(b, throwsStateError),
-      ]);
-      verify(apiClient.saveStudy(any)).called(1);
-      expect(repository.canLaunchDraft(study), isFalse);
+      final sent = <Study>[];
+      when(apiClient.saveStudy(any)).thenAnswer((call) async {
+        final copy = call.positionalArguments.single as Study;
+        sent.add(copy);
+        if (sent.length == 1) throw StateError('conflict');
+        return copy.exactDuplicate()..serverVersion = 'v3';
+      });
+      when(
+        apiClient.fetchStudy(
+          any,
+          withParticipantActivity: anyNamed('withParticipantActivity'),
+          withInvites: anyNamed('withInvites'),
+        ),
+      ).thenAnswer(
+        (_) async => study.exactDuplicate()
+          ..title = 'Server'
+          ..serverVersion = 'v2',
+      );
+      await expectLater(
+        repository.saveEdit(study, (s) => s..title = 'Lost'),
+        throwsStateError,
+      );
+      await repository.fetch(study.id);
+      await repository.saveEdit(study, (s) => s..description = 'New');
+      expect(sent.last.serverVersion, 'v2');
+      expect(sent.last.title, 'Server');
+      expect(sent.last.description, 'New');
+    });
+
+    test('a dashboard row does not replace the base of an edit', () async {
+      final full = study.exactDuplicate()
+        ..status = StudyStatus.draft
+        ..interventions = [Intervention('i1', 'Walk')]
+        ..serverVersion = 'v1';
+      when(
+        apiClient.fetchStudy(
+          any,
+          withParticipantActivity: anyNamed('withParticipantActivity'),
+          withInvites: anyNamed('withInvites'),
+        ),
+      ).thenAnswer((_) async => full.exactDuplicate());
+      final sent = <Study>[];
+      when(apiClient.saveStudy(any)).thenAnswer((call) async {
+        final copy = call.positionalArguments.single as Study;
+        sent.add(copy);
+        return copy.exactDuplicate()..serverVersion = 'v2';
+      });
+      await repository.fetch(study.id);
+      final dashboardRow = Study(study.id, 'me')
+        ..status = StudyStatus.draft
+        ..serverVersion = 'v1';
+      repository.upsertAllLocally([dashboardRow]);
+      await repository.saveEdit(full, (s) => s..title = 'Edited');
+      expect(sent.single.interventions.single.id, 'i1');
+      expect(sent.single.title, 'Edited');
+    });
+
+    test('Fitbit credentials update the current cached study', () async {
+      final delegate = FitbitCredentialsRepositoryDelegate(
+        studyId: study.id,
+        apiClient: apiClient,
+        studyRepository: repository,
+      );
+      final saved = study.exactDuplicate()..serverVersion = 'v2';
+      repository.upsertLocally(saved);
+      when(apiClient.saveStudyFitbitCredentials(any)).thenAnswer(
+        (call) async =>
+            call.positionalArguments.single as StudyFitbitCredentials,
+      );
+      final credentials = StudyFitbitCredentials(
+        study.id,
+        FitbitAuthCredentials(clientId: 'id', clientSecret: 'secret'),
+      );
+      await delegate.save(credentials);
+      final cached = repository.get(study.id)!.model;
+      expect(cached.serverVersion, 'v2');
+      expect(cached.fitbitCredentials, same(credentials));
     });
 
     test('waits for persistence before updating the cached study', () async {

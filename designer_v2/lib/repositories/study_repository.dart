@@ -81,20 +81,55 @@ class StudyRepository({
     return deleteParticipantsOperation.execute();
   }
 
-  final _pending = <String, Future<Study>>{};
+  final _pending = <String, Future<void>>{};
   final _launching = <String>{};
+  // Dashboard rows only have some columns, so edits never start from the cache.
+  final _committed = <String, Study>{};
+  final _unsaved = <String, Study>{};
+
+  void _commit(Study study) {
+    final known = DateTime.tryParse(_committed[study.id]?.serverVersion ?? '');
+    final version = DateTime.tryParse(study.serverVersion ?? '');
+    if (known != null && version != null && version.isBefore(known)) return;
+    _committed[study.id] = study;
+  }
+
+  @override
+  Future<WrappedModel<Study>> fetch(ModelID modelId) async {
+    final fetched = await super.fetch(modelId);
+    _commit(fetched.model);
+    _unsaved.remove(modelId);
+    return fetched;
+  }
+
+  @override
+  Future<WrappedModel<Study>?> saveUsing(
+    Study model,
+    Future<Study> Function(Study) persist, {
+    bool runOptimistically = false,
+  }) async {
+    final saved = await super.saveUsing(
+      model,
+      persist,
+      runOptimistically: runOptimistically,
+    );
+    // An optimistic save returns before the server has confirmed the row.
+    if (saved != null && !runOptimistically) _commit(saved.model);
+    return saved;
+  }
 
   @override
   Future<void> saveEdit(Study base, Study Function(Study) apply) async {
     final id = base.id;
     if (_launching.contains(id)) throw StateError('Launch in progress');
-    final previous = _pending[id];
-    // Form view models can outlive the commit they were built from.
-    final latest = get(id)?.model ?? base;
-    final next = (previous ?? Future.value(latest)).then((confirmed) async {
-      final draft = apply(confirmed.exactDuplicate());
-      final result = await save(draft, runOptimistically: false);
-      return result!.model;
+    final previous = _pending[id] ?? Future<void>.value();
+    // A failed draft stays the base, so the next edit sends its changes again.
+    final next = previous.catchError((Object _) {}).then((_) async {
+      final start = _unsaved[id] ?? _committed[id] ?? base;
+      final draft = apply(start.exactDuplicate());
+      _unsaved[id] = draft;
+      await save(draft, runOptimistically: false);
+      _unsaved.remove(id);
     });
     _pending[id] = next;
     try {
