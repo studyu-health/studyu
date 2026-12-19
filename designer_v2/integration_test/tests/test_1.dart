@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:patrol_finders/src/custom_finders/patrol_tester.dart';
 import 'package:studyu_core/src/env/env.dart' as env;
 import 'package:studyu_designer_v2/common_views/icon_picker.dart';
+import 'package:studyu_designer_v2/localization/app_translation.dart';
 
 import '../mockup/mockup_studies.dart';
 import '../test_log.dart';
@@ -86,6 +87,15 @@ class Test1.go(PatrolTester $) extends StudyBaseTest {
         (interventionList) => [interventionList.last],
       ),
     );
+    await _step('draft study: blind both interventions', () async {
+      await $.tester.ensureVisible(find.text(tr.blind_interventions_label));
+      await $(tr.blind_interventions_label).tap();
+      await studyDesignRobot.validateChangesSaved();
+      controller.mockStudy.schedule.blindInterventions = true;
+      for (final intervention in controller.mockStudy.interventions) {
+        expect(find.text(intervention.name!), findsOneWidget);
+      }
+    });
     await _step(
       'draft study: navigate measurements screen',
       studyDesignRobot.navigateToMeasurementsScreen,

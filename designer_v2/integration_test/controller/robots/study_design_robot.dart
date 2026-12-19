@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:patrol_finders/patrol_finders.dart';
 import 'package:studyu_designer_v2/common_views/icon_picker.dart';
 import 'package:studyu_designer_v2/common_views/primary_button.dart';
+import 'package:studyu_designer_v2/common_views/sync_indicator.dart';
+import 'package:studyu_designer_v2/constants.dart';
 import 'package:studyu_designer_v2/localization/app_translation.dart';
 
 class const StudyDesignRobot(final PatrolTester $) {
@@ -11,7 +14,20 @@ class const StudyDesignRobot(final PatrolTester $) {
   }
 
   Future<void> validateChangesSaved() async {
-    await $(Icons.check_circle_rounded).waitUntilVisible();
+    // The check mark can still refer to the previous save during debounce.
+    await $.tester.pump(
+      const Duration(milliseconds: Config.formAutosaveDebounce),
+    );
+    await $.tester.pumpAndSettle();
+    await $(SyncIndicator)
+        .which<SyncIndicator>(
+          (indicator) =>
+              !indicator.state.isLoading &&
+              !indicator.state.hasError &&
+              !indicator.isDirty &&
+              indicator.lastSynced != null,
+        )
+        .waitUntilVisible();
   }
 
   Future<void> validateStudyPublished() async {
@@ -43,6 +59,8 @@ class const StudyDesignRobot(final PatrolTester $) {
   }
 
   Future<void> selectStudyIcon(IconOption iconOption) async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    await $.pumpAndSettle();
     final picker = $(const ValueKey('study_title_icon_picker'));
     await picker.waitUntilExists();
     await $.tester.ensureVisible(picker);
@@ -58,8 +76,10 @@ class const StudyDesignRobot(final PatrolTester $) {
       of: find.byType(IconPickerGallery),
       matching: find.byIcon(iconOption.icon!),
     );
+    await $.pumpAndSettle();
     await $.tester.tap(iconFinder);
     await $.pumpAndSettle();
+    await validateChangesSaved();
   }
 
   Future<void> waitForPublishButtonEnabled() async {

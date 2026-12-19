@@ -1757,4 +1757,26 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get time_format_24_hour => '24-Stunden (14:30)';
+
+  @override
+  String journey_blind_summary(num days, num phases) {
+    String _temp0 = intl.Intl.pluralLogic(
+      phases,
+      locale: localeName,
+      other: '$phases Phasen',
+      one: '1 Phase',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: '$days Tage',
+      one: '1 Tag',
+    );
+    return '$_temp0 · $_temp1 pro Phase. Du siehst die jeweilige Intervention zu Beginn der Phase.';
+  }
+
+  @override
+  String journey_phase_number(Object number) {
+    return 'Phase $number';
+  }
 }

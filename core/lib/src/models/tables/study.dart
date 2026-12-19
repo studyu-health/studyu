@@ -110,6 +110,10 @@ class Study extends SupabaseObjectFunctions<Study>
   @JsonKey(includeToJson: false, includeFromJson: false)
   DateTime? createdAt;
 
+  // Preserve PostgreSQL microseconds on the web. Never export the version.
+  @JsonKey(includeToJson: false, includeFromJson: false)
+  String? serverVersion;
+
   new(this.id, this.userId);
 
   new withId(this.userId) : id = const Uuid().v4();
@@ -213,6 +217,7 @@ class Study extends SupabaseObjectFunctions<Study>
       study.missedDays = List<int>.from(json['study_missed_days'] as List);
     }
 
+    study.serverVersion = json['updated_at'] as String?;
     final String? createdAt = json['created_at'] as String?;
     if (createdAt != null && createdAt.isNotEmpty) {
       study.createdAt = DateTime.parse(createdAt);

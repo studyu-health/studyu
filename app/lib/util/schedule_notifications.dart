@@ -13,8 +13,10 @@ Future<int> scheduleReminderForDate(
   int id,
   String body,
   StudyNotification studyNotification,
-  NotificationDetails notificationDetails,
-) async {
+  NotificationDetails notificationDetails, {
+  required StudySubject subject,
+  required DateTime now,
+}) async {
   var currentId = id;
   final task = studyNotification.taskInstance.task;
   final date = studyNotification.date;
@@ -28,16 +30,10 @@ Future<int> scheduleReminderForDate(
       reminder.hour,
       reminder.minute,
     );
-    if (date.isSameDate(DateTime.now()) &&
-        !StudyUTimeOfDay(
-          hour: date.hour,
-          minute: date.minute,
-        ).earlierThan(reminder, exact: true)) {
-      /* final String debugStr = 'Skipped #$currentId: $reminderTime, ${task.title}, ${studyNotification.taskInstance.id}';
-      // StudyNotifications.scheduledNotificationsDebug += '\n\n$debugStr';
-      if (StudyNotifications.debug) {
-        print(debugStr);
-      } */
+    if (!reminderTime.isAfter(now) ||
+        reminderTime.isBefore(subject.startedAt!) ||
+        subject.getInterventionIndexForDate(reminderTime) !=
+            subject.getInterventionIndexForDate(date)) {
       continue;
     }
 
@@ -50,9 +46,10 @@ Future<int> scheduleReminderForDate(
       continue;
     }
 
-    flutterLocalNotificationsPlugin.zonedSchedule(
+    final title = task.title;
+    await flutterLocalNotificationsPlugin.zonedSchedule(
       id: currentId,
-      title: task.title,
+      title: title,
       body: body,
       scheduledDate: reminderTime,
       notificationDetails: notificationDetails,
@@ -74,7 +71,7 @@ Future<int> scheduleReminderForDate(
       }*/
     // DEBUG: List scheduled notifications
     final String debugStr =
-        'Scheduled #$currentId: $reminderTime, ${task.title}, ${studyNotification.taskInstance.id}';
+        'Scheduled #$currentId: $reminderTime, $title, ${studyNotification.taskInstance.id}';
     StudyNotifications.scheduledNotificationsDebug =
         '${StudyNotifications.scheduledNotificationsDebug}\n\n$debugStr';
     if (StudyNotifications.debug) {
@@ -95,7 +92,10 @@ const notificationDetails = NotificationDetails(
   ),
 );
 
-Future<void> scheduleNotifications(BuildContext context) async {
+Future<void> scheduleNotifications(
+  BuildContext context, {
+  DateTime? now,
+}) async {
   /*if (StudyNotifications.debug) {
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
@@ -108,21 +108,41 @@ Future<void> scheduleNotifications(BuildContext context) async {
   if (kIsWeb) return;
   final appState = context.read<AppState>();
   final subject = appState.activeSubject!;
+  final start = subject.startedAt;
+  if (start == null) return;
   final body = AppLocalizations.of(context)!.study_notification_body;
   context.read<AppState>().studyNotifications ??=
       await StudyNotifications.create(subject, context);
   final notificationsPlugin =
       appState.studyNotifications!.flutterLocalNotificationsPlugin;
-  notificationsPlugin.cancelAll();
+  await notificationsPlugin.cancelAll();
 
   StudyNotifications.scheduledNotificationsDebug =
       "Timestamp: ${DateTime.now()}\nSubject ID: ${subject.id}\n";
   final List<StudyNotification> studyNotificationList = [];
 
+  final anchor = tz.TZDateTime.from(now ?? DateTime.now(), tz.local);
   for (int index = 0; index <= 7; index++) {
-    final date = DateTime.now().add(Duration(days: index));
-    final tasks = subject.scheduleFor(date);
-    studyNotificationList.addAll(_buildNotificationList(subject, date, tasks));
+    final day = tz.TZDateTime(
+      tz.local,
+      anchor.year,
+      anchor.month,
+      anchor.day + index,
+    );
+    final tomorrow = tz.TZDateTime(tz.local, day.year, day.month, day.day + 1);
+    // A phase can change within a local day. Each reminder belongs to
+    // the phase active at delivery, regardless of the blinding setting.
+    var cursor = day.isBefore(start)
+        ? tz.TZDateTime.from(start, tz.local)
+        : day;
+    while (cursor.isBefore(tomorrow)) {
+      final tasks = subject.scheduleFor(cursor);
+      studyNotificationList.addAll(
+        _buildNotificationList(subject, cursor, tasks),
+      );
+      final phase = subject.getInterventionIndexForDate(cursor);
+      cursor = tz.TZDateTime.from(subject.startOfPhase(phase + 1), tz.local);
+    }
   }
   var id = 0;
   for (final StudyNotification notification in studyNotificationList) {
@@ -132,6 +152,8 @@ Future<void> scheduleNotifications(BuildContext context) async {
       body,
       notification,
       notificationDetails,
+      subject: subject,
+      now: anchor,
     );
     id = currentId;
   }

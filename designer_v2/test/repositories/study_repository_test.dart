@@ -164,13 +164,13 @@ void main() {
     );
   });
 
-  group('StudyRepository.close', () {
-    late MockStudyUApiClient apiClient;
+  group('StudyRepository status changes', () {
+    late _CommandApi apiClient;
     late StudyRepository repository;
     late Study study;
 
     setUp(() {
-      apiClient = MockStudyUApiClient();
+      apiClient = _CommandApi();
       final container = ProviderContainer(
         overrides: [
           apiClientProvider.overrideWithValue(apiClient),
@@ -191,13 +191,86 @@ void main() {
       repository.upsertLocally(study).markAsFetched();
     });
 
+    test(
+      'launch waits for the server and preserves the draft on conflict',
+      () async {
+        study
+          ..status = StudyStatus.draft
+          ..serverVersion = '2026-12-18T12:00:00.123456Z';
+        final response = Completer<Study>();
+        apiClient.launch = (copy) {
+          expect(copy.serverVersion, study.serverVersion);
+          return response.future;
+        };
+        final launch = repository.launch(study);
+        await Future<void>.delayed(Duration.zero);
+        expect(repository.get(study.id)!.model.isDraft, isTrue);
+        final failure = expectLater(launch, throwsA(isA<StateError>()));
+        response.completeError(StateError('conflict'));
+        await failure;
+        verifyNever(apiClient.deleteParticipants(any, any));
+        verifyNever(apiClient.saveStudy(any));
+        expect(repository.get(study.id)!.model.isDraft, isTrue);
+      },
+    );
+
+    test(
+      'autosaves use the preceding commit and block stale launches',
+      () async {
+        study
+          ..status = StudyStatus.draft
+          ..serverVersion = 'v0';
+        final first = Completer<Study>();
+        final sent = <Study>[];
+        when(apiClient.saveStudy(any)).thenAnswer((call) async {
+          final copy = call.positionalArguments.single as Study;
+          sent.add(copy);
+          if (sent.length == 1) return await first.future;
+          return copy.exactDuplicate()..serverVersion = 'v2';
+        });
+        final a = repository.saveEdit(
+          study,
+          (s) => s..schedule.blindInterventions = true,
+        );
+        final b = repository.saveEdit(study, (s) => s..title = 'Second edit');
+        await expectLater(repository.launch(study), throwsStateError);
+        await Future<void>.delayed(Duration.zero);
+        expect(sent, hasLength(1));
+        first.complete(sent.first.exactDuplicate()..serverVersion = 'v1');
+        await Future.wait([a, b]);
+        expect(sent.last.serverVersion, 'v1');
+        expect(sent.last.schedule.blindInterventions, isTrue);
+        expect(sent.last.title, 'Second edit');
+        expect(repository.canLaunchDraft(study), isFalse);
+        expect(
+          repository.canLaunchDraft(repository.get(study.id)!.model),
+          isTrue,
+        );
+      },
+    );
+
+    test('a rejected edit cancels dependent edits and blocks launch', () async {
+      study
+        ..status = StudyStatus.draft
+        ..serverVersion = 'v0';
+      when(apiClient.saveStudy(any)).thenThrow(StateError('conflict'));
+      final a = repository.saveEdit(study, (s) => s..title = 'One');
+      final b = repository.saveEdit(study, (s) => s..title = 'Two');
+      await Future.wait([
+        expectLater(a, throwsStateError),
+        expectLater(b, throwsStateError),
+      ]);
+      verify(apiClient.saveStudy(any)).called(1);
+      expect(repository.canLaunchDraft(study), isFalse);
+    });
+
     test('waits for persistence before updating the cached study', () async {
       final persistence = Completer<Study>();
       late Study persistedStudy;
-      when(apiClient.saveStudy(any)).thenAnswer((invocation) {
-        persistedStudy = invocation.positionalArguments.single as Study;
+      apiClient.close = (copy) {
+        persistedStudy = copy;
         return persistence.future;
-      });
+      };
 
       final closing = repository.close(study);
       await Future<void>.delayed(Duration.zero);
@@ -213,7 +286,7 @@ void main() {
     });
 
     test('failed persistence leaves the cached study unchanged', () async {
-      when(apiClient.saveStudy(any)).thenThrow(StateError('save failed'));
+      apiClient.close = (_) => throw StateError('save failed');
 
       await expectLater(repository.close(study), throwsA(isA<StateError>()));
 
@@ -221,4 +294,15 @@ void main() {
       expect(repository.get(study.id)!.model.status, StudyStatus.running);
     });
   });
+}
+
+class _CommandApi() extends MockStudyUApiClient {
+  late Future<Study> Function(Study) launch;
+  late Future<Study> Function(Study) close;
+
+  @override
+  Future<Study> launchStudy(Study? study) => launch(study!);
+
+  @override
+  Future<Study> closeStudy(Study? study) => close(study!);
 }

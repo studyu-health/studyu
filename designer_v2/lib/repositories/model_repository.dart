@@ -183,7 +183,14 @@ abstract class ModelRepository<T>(
   }
 
   @override
-  Future<WrappedModel<T>?> save(T model, {bool runOptimistically = true}) {
+  Future<WrappedModel<T>?> save(T model, {bool runOptimistically = true}) =>
+      saveUsing(model, delegate.save, runOptimistically: runOptimistically);
+
+  Future<WrappedModel<T>?> saveUsing(
+    T model,
+    Future<T> Function(T) persist, {
+    bool runOptimistically = false,
+  }) {
     final modelId = getKey(model);
     final prevModel = get(modelId)?.model;
 
@@ -194,7 +201,7 @@ abstract class ModelRepository<T>(
       },
       apply: () async {
         emitModelEvent(IsSaving(modelId, model));
-        final savedModel = await delegate.save(model);
+        final savedModel = await persist(model);
         final wrappedModel = upsertLocally(savedModel);
         wrappedModel.markAsSaved();
         emitModelEvent(IsSaved(modelId, model));

@@ -1,25 +1,67 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_material_design_icons/flutter_material_design_icons.dart';
+import 'package:studyu_app/l10n/app_localizations.dart';
 import 'package:studyu_app/util/intervention.dart';
 import 'package:studyu_app/widgets/intervention_card.dart';
 import 'package:studyu_core/core.dart';
 
-class const ProgressRow({super.key, final StudySubject? subject})
-    extends StatefulWidget {
+class const ProgressRow({
+  super.key,
+  final StudySubject? subject,
+  final DateTime Function() now = DateTime.now,
+}) extends StatefulWidget {
   @override
   State<ProgressRow> createState() => _ProgressRowState();
 }
 
 class _ProgressRowState() extends State<ProgressRow> {
+  Timer? _phaseTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    _schedulePhaseRefresh();
+  }
+
+  @override
+  void didUpdateWidget(ProgressRow oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _schedulePhaseRefresh();
+  }
+
+  void _schedulePhaseRefresh() {
+    _phaseTimer?.cancel();
+    final subject = widget.subject!;
+    final schedule = subject.study.schedule;
+    if (!schedule.blindInterventions) return;
+    final now = widget.now();
+    final next = subject.getInterventionIndexForDate(now) + 1;
+    if (next >= schedule.numberOfPhases) return;
+    final delay = subject.startOfPhase(next).difference(now);
+    // Browser timers cannot represent delays longer than about 24.8 days.
+    const maxDelay = Duration(days: 24);
+    _phaseTimer = Timer(delay > maxDelay ? maxDelay : delay, () {
+      setState(() {});
+      _schedulePhaseRefresh();
+    });
+  }
+
+  @override
+  void dispose() {
+    _phaseTimer?.cancel();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
-    final currentPhase = widget.subject!.getInterventionIndexForDate(
-      DateTime.now(),
-    );
+    final now = widget.now();
+    final currentPhase = widget.subject!.getInterventionIndexForDate(now);
+    final schedule = widget.subject!.study.schedule;
 
     return Padding(
       padding: const EdgeInsets.all(8),
@@ -45,18 +87,23 @@ class _ProgressRowState() extends State<ProgressRow> {
                 widget.subject!.getInterventionsInOrder().asMap().entries.map((
                   entry,
                 ) {
+                  final isFuture = currentPhase < entry.key;
+                  final hidden = schedule.blindInterventions && isFuture;
                   return InterventionSegment(
                     intervention: entry.value,
+                    hiddenLabel: hidden
+                        ? AppLocalizations.of(context)!
+                              .journey_phase_number(entry.key + 1)
+                        : null,
                     isCurrent: currentPhase == entry.key,
-                    isFuture: currentPhase < entry.key,
-                    phaseDuration: widget.subject!.study.schedule.phaseDuration,
-                    percentCompleted: widget.subject!.percentCompletedForPhase(
-                      entry.key,
-                    ),
-                    percentMissed: widget.subject!.percentMissedForPhase(
-                      entry.key,
-                      DateTime.now(),
-                    ),
+                    isFuture: isFuture,
+                    phaseDuration: schedule.phaseDuration,
+                    percentCompleted: hidden
+                        ? 0
+                        : widget.subject!.percentCompletedForPhase(entry.key),
+                    percentMissed: hidden
+                        ? 0
+                        : widget.subject!.percentMissedForPhase(entry.key, now),
                   );
                 }),
               ),
@@ -72,6 +119,7 @@ class _ProgressRowState() extends State<ProgressRow> {
 
 class const InterventionSegment({
   required final Intervention intervention,
+  required final String? hiddenLabel,
   required final double percentCompleted,
   required final double percentMissed,
   required final bool isCurrent,
@@ -149,21 +197,29 @@ class const InterventionSegment({
           ),
           Stack(children: buildSeparators(phaseDuration)),
           RawMaterialButton(
-            onPressed: () {
-              showDialog(
-                context: context,
-                builder: (context) => AlertDialog(
-                  contentPadding: EdgeInsets.zero,
-                  content: InterventionCard(intervention),
-                ),
-              );
-            },
+            onPressed: hiddenLabel != null
+                ? null
+                : () {
+                    showDialog(
+                      context: context,
+                      builder: (context) => AlertDialog(
+                        contentPadding: EdgeInsets.zero,
+                        content: InterventionCard(intervention),
+                      ),
+                    );
+                  },
             elevation: 0,
             fillColor: color,
             shape: const CircleBorder(
               side: BorderSide(color: Colors.white, width: 2),
             ),
-            child: interventionIcon(intervention),
+            child: hiddenLabel == null
+                ? interventionIcon(intervention)
+                : Icon(
+                    MdiIcons.help,
+                    color: Colors.white,
+                    semanticLabel: hiddenLabel,
+                  ),
           ),
         ],
       ),
