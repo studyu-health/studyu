@@ -12,6 +12,7 @@ import 'package:studyu_app/models/app_state.dart';
 import 'package:studyu_app/util/debug_mode.dart';
 import 'package:studyu_app/util/notifications.dart';
 import 'package:studyu_app/util/schedule_notifications.dart';
+import 'package:studyu_app/widgets/secure_storage_debug_card.dart';
 import 'package:studyu_core/core.dart';
 import 'package:studyu_flutter_common/studyu_flutter_common.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -137,6 +138,8 @@ class __DebugDialogState() extends State<_DebugDialog> {
       content: Column(
         children: [
           _buildVersionInfo(),
+          const SizedBox(height: 16),
+          const SecureStorageDebugCard(),
           const SizedBox(height: 16),
           _buildEmailButton(),
           const SizedBox(height: 8),
