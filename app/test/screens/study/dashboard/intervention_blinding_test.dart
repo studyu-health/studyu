@@ -53,6 +53,70 @@ void main() {
     expect(find.text('Tea'), findsNWidgets(2));
   });
 
+  testWidgets('timeline dates start at the real study start', (tester) async {
+    final today = DateTime(2026, 3, 9, 15, 30);
+    // The tiles show only the date. A DST change can move the time.
+    List<DateTime> dates() => tester
+        .widgetList<InterventionTile>(find.byType(InterventionTile))
+        .map((tile) => DateUtils.dateOnly(tile.date))
+        .toList();
+
+    await show(tester, Timeline(subject: subject, now: () => today));
+    expect(dates().first, DateTime(2026, 3, 10));
+    expect(dates()[1], DateTime(2026, 3, 17));
+    expect(dates().last, DateTime(2026, 3, 10 + subject.study.schedule.length));
+
+    await show(
+      tester,
+      Timeline(subject: subject, isPreview: true, now: () => today),
+    );
+    expect(dates().first, DateTime(2026, 3, 9));
+  });
+
+  testWidgets('dashboard row reveals a custom sequence by phase index', (
+    tester,
+  ) async {
+    subject.study.schedule
+      ..includeBaseline = true
+      ..sequence = PhaseSequence.customized
+      ..sequenceCustom = 'AAB';
+    final duration = subject.study.schedule.phaseDuration;
+    final phases = subject.getInterventionsInOrder().length;
+    expect(phases, 7);
+    final buttons = find.byType(RawMaterialButton);
+
+    Future<void> showPhase(int phase) {
+      subject.startedAt = DateTime.now().subtract(
+        Duration(days: phase * duration),
+      );
+      return show(tester, ProgressRow(subject: subject));
+    }
+
+    // Day one: only the baseline is visible.
+    await showPhase(0);
+    expect(find.byIcon(MdiIcons.help), findsNWidgets(phases - 1));
+    expect(find.byIcon(MdiIcons.coffee), findsNothing);
+    expect(tester.widget<RawMaterialButton>(buttons.at(1)).onPressed, isNull);
+
+    // Phase 4 is the first B. The repeated A phases before it are visible.
+    await showPhase(3);
+    expect(find.byIcon(MdiIcons.help), findsNWidgets(phases - 4));
+    expect(find.byIcon(MdiIcons.coffee), findsNWidgets(2));
+    expect(find.byIcon(MdiIcons.leaf), findsOneWidget);
+    expect(tester.widget<RawMaterialButton>(buttons.at(4)).onPressed, isNull);
+    await tester.tap(buttons.at(3));
+    await tester.pumpAndSettle();
+    expect(find.text('Tea'), findsOneWidget);
+    Navigator.pop(tester.element(find.byType(AlertDialog)));
+    await tester.pumpAndSettle();
+
+    // Last phase: no phase is hidden.
+    await showPhase(phases - 1);
+    expect(find.byIcon(MdiIcons.help), findsNothing);
+    expect(find.byIcon(MdiIcons.coffee), findsNWidgets(4));
+    expect(find.byIcon(MdiIcons.leaf), findsNWidgets(2));
+  });
+
   testWidgets('only past and current assignments open as phases advance', (
     tester,
   ) async {

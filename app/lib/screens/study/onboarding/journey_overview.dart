@@ -134,7 +134,10 @@ class _JourneyOverviewScreen() extends State<JourneyOverviewScreen> {
               : l10n.journey_overview_description,
         ),
         descriptionBottomSpacing: 0,
-        child: Timeline(subject: subject),
+        child: Timeline(
+          subject: subject,
+          isPreview: context.read<AppState>().isPreview,
+        ),
       ),
       bottomNavigationBar: navNotifier != null ? null : nav,
     );
@@ -153,8 +156,12 @@ class _JourneyOverviewScreen() extends State<JourneyOverviewScreen> {
   }
 }
 
-class const Timeline({required final StudySubject? subject, super.key})
-    extends StatelessWidget {
+class const Timeline({
+  required final StudySubject? subject,
+  final bool isPreview = false,
+  final DateTime Function() now = DateTime.now,
+  super.key,
+}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -162,7 +169,12 @@ class const Timeline({required final StudySubject? subject, super.key})
     final interventions = schedule.blindInterventions
         ? null
         : subject!.getInterventionsInOrder();
-    final now = DateTime.now();
+    final today = now();
+    // A real study starts at the next local midnight, see StudyStartService.
+    // A preview study starts now.
+    final start = isPreview
+        ? today
+        : DateTime(today.year, today.month, today.day + 1);
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
@@ -175,7 +187,7 @@ class const Timeline({required final StudySubject? subject, super.key})
             color: interventions == null || interventions[index].isBaseline()
                 ? Colors.grey
                 : theme.colorScheme.secondary,
-            date: now.add(Duration(days: index * schedule.phaseDuration)),
+            date: start.add(Duration(days: index * schedule.phaseDuration)),
             isFirst: index == 0,
           ),
         InterventionTile(
@@ -183,7 +195,7 @@ class const Timeline({required final StudySubject? subject, super.key})
           iconName: 'flagCheckered',
           color: Colors.green,
           isLast: true,
-          date: now.add(Duration(days: schedule.length)),
+          date: start.add(Duration(days: schedule.length)),
         ),
       ],
     );
