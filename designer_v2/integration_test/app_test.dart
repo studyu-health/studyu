@@ -61,6 +61,10 @@ void main() {
           final details = 'Create study failed: $error\n$stackTrace';
           print(details);
           fail(details);
+        } finally {
+          // Unmount the app while the binding can still process focus changes.
+          await $.tester.pumpWidget(const SizedBox.shrink());
+          await $.tester.pumpAndSettle();
         }
       },
     );
