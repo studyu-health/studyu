@@ -54,23 +54,24 @@ void main() {
   });
 
   testWidgets('timeline dates start at the real study start', (tester) async {
-    final today = DateTime(2026, 3, 9, 15, 30);
-    // The tiles show only the date. A DST change can move the time.
+    // No common time zone changes its UTC offset in this range, so the dates
+    // do not depend on the time zone of the test machine.
+    final today = DateTime(2026, 1, 9, 15, 30);
     List<DateTime> dates() => tester
         .widgetList<InterventionTile>(find.byType(InterventionTile))
-        .map((tile) => DateUtils.dateOnly(tile.date))
+        .map((tile) => tile.date)
         .toList();
 
     await show(tester, Timeline(subject: subject, now: () => today));
-    expect(dates().first, DateTime(2026, 3, 10));
-    expect(dates()[1], DateTime(2026, 3, 17));
-    expect(dates().last, DateTime(2026, 3, 10 + subject.study.schedule.length));
+    expect(dates().first, DateTime(2026, 1, 10));
+    expect(dates()[1], DateTime(2026, 1, 17));
+    expect(dates().last, DateTime(2026, 1, 10 + subject.study.schedule.length));
 
     await show(
       tester,
       Timeline(subject: subject, isPreview: true, now: () => today),
     );
-    expect(dates().first, DateTime(2026, 3, 9));
+    expect(dates().first, today);
   });
 
   testWidgets('dashboard row reveals a custom sequence by phase index', (
