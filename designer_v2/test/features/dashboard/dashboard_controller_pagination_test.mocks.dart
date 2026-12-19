@@ -60,19 +60,19 @@ class _FakeIModelRepositoryDelegate_2<T> extends _i1.SmartFake
     : super(parent, parentInvocation);
 }
 
-class _FakeStudy_3 extends _i1.SmartFake implements _i5.Study {
-  _FakeStudy_3(Object parent, Invocation parentInvocation)
-    : super(parent, parentInvocation);
-}
-
-class _FakeStudiesPage_4 extends _i1.SmartFake implements _i6.StudiesPage {
-  _FakeStudiesPage_4(Object parent, Invocation parentInvocation)
-    : super(parent, parentInvocation);
-}
-
-class _FakeWrappedModel_5<T> extends _i1.SmartFake
+class _FakeWrappedModel_3<T> extends _i1.SmartFake
     implements _i4.WrappedModel<T> {
-  _FakeWrappedModel_5(Object parent, Invocation parentInvocation)
+  _FakeWrappedModel_3(Object parent, Invocation parentInvocation)
+    : super(parent, parentInvocation);
+}
+
+class _FakeStudy_4 extends _i1.SmartFake implements _i5.Study {
+  _FakeStudy_4(Object parent, Invocation parentInvocation)
+    : super(parent, parentInvocation);
+}
+
+class _FakeStudiesPage_5 extends _i1.SmartFake implements _i6.StudiesPage {
+  _FakeStudiesPage_5(Object parent, Invocation parentInvocation)
     : super(parent, parentInvocation);
 }
 
@@ -205,6 +205,41 @@ class MockStudyRepository extends _i1.Mock implements _i9.StudyRepository {
   ) as _i13.Future<void>);
 
   @override
+  _i13.Future<_i4.WrappedModel<_i5.Study>> fetch(String? modelId) =>
+      (super.noSuchMethod(
+        Invocation.method(#fetch, [modelId]),
+        returnValue: _i13.Future<_i4.WrappedModel<_i5.Study>>.value(
+          _FakeWrappedModel_3<_i5.Study>(
+            this,
+            Invocation.method(#fetch, [modelId]),
+          ),
+        ),
+        returnValueForMissingStub:
+            _i13.Future<_i4.WrappedModel<_i5.Study>>.value(
+              _FakeWrappedModel_3<_i5.Study>(
+                this,
+                Invocation.method(#fetch, [modelId]),
+              ),
+            ),
+      ) as _i13.Future<_i4.WrappedModel<_i5.Study>>);
+
+  @override
+  _i13.Future<_i4.WrappedModel<_i5.Study>?> saveUsing(
+    _i5.Study? model,
+    _i13.Future<_i5.Study> Function(_i5.Study)? persist, {
+    bool? runOptimistically = false,
+  }) => (super.noSuchMethod(
+    Invocation.method(
+      #saveUsing,
+      [model, persist],
+      {#runOptimistically: runOptimistically},
+    ),
+    returnValue: _i13.Future<_i4.WrappedModel<_i5.Study>?>.value(),
+    returnValueForMissingStub:
+        _i13.Future<_i4.WrappedModel<_i5.Study>?>.value(),
+  ) as _i13.Future<_i4.WrappedModel<_i5.Study>?>);
+
+  @override
   _i13.Future<void> saveEdit(
     _i5.Study? base,
     _i5.Study Function(_i5.Study)? apply,
@@ -240,10 +275,10 @@ class MockStudyRepository extends _i1.Mock implements _i9.StudyRepository {
       (super.noSuchMethod(
         Invocation.method(#duplicateAndSave, [model]),
         returnValue: _i13.Future<_i5.Study>.value(
-          _FakeStudy_3(this, Invocation.method(#duplicateAndSave, [model])),
+          _FakeStudy_4(this, Invocation.method(#duplicateAndSave, [model])),
         ),
         returnValueForMissingStub: _i13.Future<_i5.Study>.value(
-          _FakeStudy_3(this, Invocation.method(#duplicateAndSave, [model])),
+          _FakeStudy_4(this, Invocation.method(#duplicateAndSave, [model])),
         ),
       ) as _i13.Future<_i5.Study>);
 
@@ -278,7 +313,7 @@ class MockStudyRepository extends _i1.Mock implements _i9.StudyRepository {
       #excludeIds: excludeIds,
     }),
     returnValue: _i13.Future<_i6.StudiesPage>.value(
-      _FakeStudiesPage_4(
+      _FakeStudiesPage_5(
         this,
         Invocation.method(#fetchPage, [], {
           #offset: offset,
@@ -294,7 +329,7 @@ class MockStudyRepository extends _i1.Mock implements _i9.StudyRepository {
       ),
     ),
     returnValueForMissingStub: _i13.Future<_i6.StudiesPage>.value(
-      _FakeStudiesPage_4(
+      _FakeStudiesPage_5(
         this,
         Invocation.method(#fetchPage, [], {
           #offset: offset,
@@ -350,46 +385,11 @@ class MockStudyRepository extends _i1.Mock implements _i9.StudyRepository {
       ) as _i13.Future<List<_i4.WrappedModel<_i5.Study>>>);
 
   @override
-  _i13.Future<_i4.WrappedModel<_i5.Study>> fetch(String? modelId) =>
-      (super.noSuchMethod(
-        Invocation.method(#fetch, [modelId]),
-        returnValue: _i13.Future<_i4.WrappedModel<_i5.Study>>.value(
-          _FakeWrappedModel_5<_i5.Study>(
-            this,
-            Invocation.method(#fetch, [modelId]),
-          ),
-        ),
-        returnValueForMissingStub:
-            _i13.Future<_i4.WrappedModel<_i5.Study>>.value(
-              _FakeWrappedModel_5<_i5.Study>(
-                this,
-                Invocation.method(#fetch, [modelId]),
-              ),
-            ),
-      ) as _i13.Future<_i4.WrappedModel<_i5.Study>>);
-
-  @override
   _i13.Future<_i4.WrappedModel<_i5.Study>?> save(
     _i5.Study? model, {
     bool? runOptimistically = true,
   }) => (super.noSuchMethod(
     Invocation.method(#save, [model], {#runOptimistically: runOptimistically}),
-    returnValue: _i13.Future<_i4.WrappedModel<_i5.Study>?>.value(),
-    returnValueForMissingStub:
-        _i13.Future<_i4.WrappedModel<_i5.Study>?>.value(),
-  ) as _i13.Future<_i4.WrappedModel<_i5.Study>?>);
-
-  @override
-  _i13.Future<_i4.WrappedModel<_i5.Study>?> saveUsing(
-    _i5.Study? model,
-    _i13.Future<_i5.Study> Function(_i5.Study)? persist, {
-    bool? runOptimistically = false,
-  }) => (super.noSuchMethod(
-    Invocation.method(
-      #saveUsing,
-      [model, persist],
-      {#runOptimistically: runOptimistically},
-    ),
     returnValue: _i13.Future<_i4.WrappedModel<_i5.Study>?>.value(),
     returnValueForMissingStub:
         _i13.Future<_i4.WrappedModel<_i5.Study>?>.value(),
@@ -465,11 +465,11 @@ class MockStudyRepository extends _i1.Mock implements _i9.StudyRepository {
     bool? emitUpdate = false,
   }) => (super.noSuchMethod(
     Invocation.method(#upsertLocally, [newModel], {#emitUpdate: emitUpdate}),
-    returnValue: _FakeWrappedModel_5<_i5.Study>(
+    returnValue: _FakeWrappedModel_3<_i5.Study>(
       this,
       Invocation.method(#upsertLocally, [newModel], {#emitUpdate: emitUpdate}),
     ),
-    returnValueForMissingStub: _FakeWrappedModel_5<_i5.Study>(
+    returnValueForMissingStub: _FakeWrappedModel_3<_i5.Study>(
       this,
       Invocation.method(#upsertLocally, [newModel], {#emitUpdate: emitUpdate}),
     ),
