@@ -20,8 +20,7 @@ class _ScaleQuestionWidgetState() extends State<ScaleQuestionWidget> {
   @override
   void initState() {
     super.initState();
-    value =
-        widget.initialAnswer?.response.toDouble() ?? widget.question.initial;
+    value = widget.initialAnswer?.response.toDouble();
   }
 
   @override
@@ -45,7 +44,7 @@ class _ScaleQuestionWidgetState() extends State<ScaleQuestionWidget> {
 
     final theme = Theme.of(context);
     final coloredSliderTheme = ThemeConfig.coloredSliderTheme(theme);
-    final thumbColor = isColored
+    final thumbColor = isColored && value != null
         ? Color.lerp(
             minColor,
             maxColor,
@@ -67,7 +66,7 @@ class _ScaleQuestionWidgetState() extends State<ScaleQuestionWidget> {
               data: isColored
                   ? theme.copyWith(
                       sliderTheme: SliderThemeData(
-                        overlayColor: thumbColor!.withValues(alpha: 0.5),
+                        overlayColor: thumbColor?.withValues(alpha: 0.5),
                       ),
                     )
                   : theme,

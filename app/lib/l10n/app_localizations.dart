@@ -3216,6 +3216,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'24-hour (14:30)'**
   String get time_format_24_hour;
+
+  /// No description provided for @slider_click_to_answer.
+  ///
+  /// In en, this message translates to:
+  /// **'Click the scale to answer'**
+  String get slider_click_to_answer;
+
+  /// No description provided for @slider_tap_to_answer.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap the scale to answer'**
+  String get slider_tap_to_answer;
 }
 
 class _AppLocalizationsDelegate
