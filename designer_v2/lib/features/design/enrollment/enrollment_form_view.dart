@@ -301,7 +301,6 @@ class const StudyDesignEnrollmentFormView(super.studyId, {super.key})
           index: 0,
           formViewBuilder: (formViewModel) => SurveyQuestionFormView(
             formViewModel: formViewModel,
-            studyId: studyId,
             isHtmlStyleable: false,
           ),
         ),

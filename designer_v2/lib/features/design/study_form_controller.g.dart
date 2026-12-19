@@ -89,7 +89,7 @@ final class StudyFormViewModelProvider
 }
 
 String _$studyFormViewModelHash() =>
-    r'a01564a7663f92d4351bc24971f769e6f87cf9b2';
+    r'af23bed80f8c1863d39eb3e6d5373a4464f69c05';
 
 /// Provides the [FormViewModel] that is responsible for displaying and
 /// editing the study design form.

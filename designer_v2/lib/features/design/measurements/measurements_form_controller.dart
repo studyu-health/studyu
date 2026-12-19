@@ -35,6 +35,7 @@ class MeasurementsFormViewModel({
         > {
   // - Form fields
 
+  final wearable = FormControl<WearableConfig>();
   final FormArray measurementsArray = FormArray([]);
   late final surveyMeasurementFormViewModels =
       FormViewModelCollection<
@@ -66,6 +67,7 @@ class MeasurementsFormViewModel({
   @override
   late final FormGroup form = FormGroup({
     'surveyMeasurements': measurementsArray,
+    'wearable': wearable,
   });
 
   @override
@@ -76,6 +78,7 @@ class MeasurementsFormViewModel({
 
   @override
   void setControlsFrom(MeasurementsFormData data) {
+    wearable.updateValue(data.wearableConfig, emitEvent: false);
     final viewModels = data.surveyMeasurements
         .map(
           (data) => MeasurementSurveyFormViewModel(
@@ -92,6 +95,7 @@ class MeasurementsFormViewModel({
   @override
   MeasurementsFormData buildFormData() {
     return MeasurementsFormData(
+      wearableConfig: wearable.value,
       surveyMeasurements: surveyMeasurementFormViewModels.formData,
     );
   }

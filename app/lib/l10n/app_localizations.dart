@@ -1492,66 +1492,6 @@ abstract class AppLocalizations {
   /// **'Your message to the study team was prepared in your email app. Review and send the email, then wait for their reply.\n\nIf you are currently participating in a study, continue tracking your results outside the app until the issue is resolved.'**
   String get support_email_sent_description;
 
-  /// No description provided for @sync_fitbit_data.
-  ///
-  /// In en, this message translates to:
-  /// **'Sync Fitbit Data'**
-  String get sync_fitbit_data;
-
-  /// No description provided for @fitbit_data_synced.
-  ///
-  /// In en, this message translates to:
-  /// **'Fitbit data synced successfully'**
-  String get fitbit_data_synced;
-
-  /// No description provided for @fitbit_data_not_synced.
-  ///
-  /// In en, this message translates to:
-  /// **'Fitbit data could not be synced. Please be sure that you have synced your Fitbit data with the Fitbit app.'**
-  String get fitbit_data_not_synced;
-
-  /// No description provided for @error_syncing_fitbit_data.
-  ///
-  /// In en, this message translates to:
-  /// **'Error syncing Fitbit data: {error}'**
-  String error_syncing_fitbit_data(String error);
-
-  /// No description provided for @fitbit_data_synced_dialog_title.
-  ///
-  /// In en, this message translates to:
-  /// **'Fitbit Data Synced'**
-  String get fitbit_data_synced_dialog_title;
-
-  /// No description provided for @fitbit_data_synced_info.
-  ///
-  /// In en, this message translates to:
-  /// **'Data was synced for the following data types:'**
-  String get fitbit_data_synced_info;
-
-  /// No description provided for @fitbit_data_earliest_date.
-  ///
-  /// In en, this message translates to:
-  /// **'Earliest date: {date}'**
-  String fitbit_data_earliest_date(String date);
-
-  /// No description provided for @fitbit_data_latest_date.
-  ///
-  /// In en, this message translates to:
-  /// **'Latest date: {date}'**
-  String fitbit_data_latest_date(String date);
-
-  /// No description provided for @fitbit_data_details_btn.
-  ///
-  /// In en, this message translates to:
-  /// **'Details'**
-  String get fitbit_data_details_btn;
-
-  /// No description provided for @fitbit_data_close_btn.
-  ///
-  /// In en, this message translates to:
-  /// **'Close'**
-  String get fitbit_data_close_btn;
-
   /// No description provided for @painIndicatorText.
   ///
   /// In en, this message translates to:
@@ -3216,6 +3156,138 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'24-hour (14:30)'**
   String get time_format_24_hour;
+
+  /// No description provided for @wearableTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Wearable data'**
+  String get wearableTitle;
+
+  /// No description provided for @wearableNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'You can join without connecting. When you connect, available measurements sync automatically from the start of your study. Access and history limits may leave gaps.'**
+  String get wearableNotice;
+
+  /// No description provided for @wearableConnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect'**
+  String get wearableConnect;
+
+  /// No description provided for @wearableLater.
+  ///
+  /// In en, this message translates to:
+  /// **'Set up later'**
+  String get wearableLater;
+
+  /// No description provided for @wearableChange.
+  ///
+  /// In en, this message translates to:
+  /// **'Change source'**
+  String get wearableChange;
+
+  /// No description provided for @wearableChoose.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose one data source'**
+  String get wearableChoose;
+
+  /// No description provided for @wearableReconnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Reconnect'**
+  String get wearableReconnect;
+
+  /// No description provided for @wearableDisconnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Not connected'**
+  String get wearableDisconnected;
+
+  /// No description provided for @wearableConnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected'**
+  String get wearableConnected;
+
+  /// No description provided for @wearableSync.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync now'**
+  String get wearableSync;
+
+  /// No description provided for @wearableBusy.
+  ///
+  /// In en, this message translates to:
+  /// **'Syncing…'**
+  String get wearableBusy;
+
+  /// No description provided for @wearableImport.
+  ///
+  /// In en, this message translates to:
+  /// **'Importing available history…'**
+  String get wearableImport;
+
+  /// No description provided for @wearableLast.
+  ///
+  /// In en, this message translates to:
+  /// **'Last successful sync'**
+  String get wearableLast;
+
+  /// No description provided for @wearableLatest.
+  ///
+  /// In en, this message translates to:
+  /// **'Latest measurement'**
+  String get wearableLatest;
+
+  /// No description provided for @wearableEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No recent data. Check your tracker and permissions.'**
+  String get wearableEmpty;
+
+  /// No description provided for @wearableFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync failed. Check your connection and retry.'**
+  String get wearableFailed;
+
+  /// No description provided for @wearableDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'Reconnect and grant read access to the selected source.'**
+  String get wearableDenied;
+
+  /// No description provided for @wearableFiltered.
+  ///
+  /// In en, this message translates to:
+  /// **'Some records lack a permitted device or source. These records were skipped.'**
+  String get wearableFiltered;
+
+  /// No description provided for @wearableSteps.
+  ///
+  /// In en, this message translates to:
+  /// **'Steps'**
+  String get wearableSteps;
+
+  /// No description provided for @wearableHeart.
+  ///
+  /// In en, this message translates to:
+  /// **'Heart rate'**
+  String get wearableHeart;
+
+  /// No description provided for @wearableSleep.
+  ///
+  /// In en, this message translates to:
+  /// **'Sleep stages'**
+  String get wearableSleep;
+
+  /// No description provided for @wearableUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'No compatible integration is available on this device. Contact the study team.'**
+  String get wearableUnavailable;
 }
 
 class _AppLocalizationsDelegate

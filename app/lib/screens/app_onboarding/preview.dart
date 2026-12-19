@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:studyu_app/app_router.dart';
 import 'package:studyu_app/models/app_state.dart';
-import 'package:studyu_app/util/fitbit_handler.dart';
+import 'package:studyu_app/wearables/sync.dart';
 import 'package:studyu_core/core.dart';
 import 'package:studyu_flutter_common/studyu_flutter_common.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -88,7 +88,7 @@ class Preview(
       for (final subject in subjects) {
         try {
           await subject.delete();
-          await FitbitHandler.deleteFitbitCredentials(subject.studyId);
+          await SecureStorage.delete(WearableLink.key(subject.id));
         } catch (e) {
           print(
             '[PreviewApp]: Failed deleting subject ${subject.id} for user $userId: $e',

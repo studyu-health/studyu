@@ -5,6 +5,7 @@ import 'package:studyu_core/core.dart';
 import 'package:studyu_designer_v2/common_views/async_value_widget.dart';
 import 'package:studyu_designer_v2/common_views/text_paragraph.dart';
 import 'package:studyu_designer_v2/features/design/measurements/survey/survey_form_controller.dart';
+import 'package:studyu_designer_v2/features/design/measurements/wearable_options.dart';
 import 'package:studyu_designer_v2/features/design/study_design_page_view.dart';
 import 'package:studyu_designer_v2/features/design/study_form_providers.dart';
 import 'package:studyu_designer_v2/features/forms/form_list_view.dart';
@@ -32,6 +33,10 @@ class const StudyDesignMeasurementsFormView(super.studyId, {super.key})
                 text: tr.form_study_design_measurements_description,
               ),
               const SizedBox(height: 32.0),
+              WearableOptions(
+                control: formViewModel.wearable,
+                readOnly: formViewModel.isReadonly,
+              ),
               ReactiveFormConsumer(
                 // [ReactiveFormConsumer] is needed to to rerender when descendant controls are updated
                 // By default, ReactiveFormArray only updates when adding/removing controls

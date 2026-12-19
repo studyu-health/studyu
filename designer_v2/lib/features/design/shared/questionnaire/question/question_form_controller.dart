@@ -6,7 +6,6 @@ import 'package:flutter/material.dart';
 import 'package:reactive_forms/reactive_forms.dart';
 import 'package:studyu_core/core.dart';
 import 'package:studyu_designer_v2/domain/question.dart';
-import 'package:studyu_designer_v2/features/design/fitbit/fitbit_credentials_form_controller.dart';
 import 'package:studyu_designer_v2/features/design/shared/questionnaire/question/question_conditional_form_controller.dart';
 import 'package:studyu_designer_v2/features/design/shared/questionnaire/question/question_conditional_row_form_controller.dart';
 import 'package:studyu_designer_v2/features/design/shared/questionnaire/question/question_form_data.dart';
@@ -537,10 +536,6 @@ class QuestionFormViewModel({
     fitbitQuestionTypesControl.values.toList(),
   );
 
-  FitbitCredentialsFormViewModel? _fitbitCredentialsFormViewModel;
-  FitbitCredentialsFormViewModel? get fitbitCredentialsFormViewModel =>
-      _fitbitCredentialsFormViewModel;
-
   // - Form fields (question type-specific) - end
 
   late final Map<SurveyQuestionType, FormGroup> _controlsByQuestionType = {
@@ -611,16 +606,9 @@ class QuestionFormViewModel({
       StudyFormValidationSet.publish: [maxRecordingDurationValid],
     },
     SurveyQuestionType.fitbit: {
-      StudyFormValidationSet.draft: [
-        fitbitTypeRequired,
-        if (_fitbitCredentialsFormViewModel != null) fitbitClientIdRequired,
-        if (_fitbitCredentialsFormViewModel != null) fitbitClientSecretRequired,
-      ],
-      StudyFormValidationSet.publish: [
-        fitbitTypeRequired,
-        if (_fitbitCredentialsFormViewModel != null) fitbitClientIdRequired,
-        if (_fitbitCredentialsFormViewModel != null) fitbitClientSecretRequired,
-      ],
+      StudyFormValidationSet.draft: [fitbitTypeRequired],
+      StudyFormValidationSet.publish: [fitbitTypeRequired],
+      StudyFormValidationSet.test: [fitbitTypeRequired],
     },
     SurveyQuestionType.date: {
       StudyFormValidationSet.draft: [dateRangeValid, dateDefaultValid],
@@ -661,22 +649,6 @@ class QuestionFormViewModel({
     validationMessages: {
       CountWhereValidator.kValidationMessageMinCount: (error) =>
           tr.fitbit_question_type_required,
-    },
-  );
-
-  FormControlValidation get fitbitClientIdRequired => FormControlValidation(
-    control: _fitbitCredentialsFormViewModel!.clientIdControl,
-    validators: [Validators.required],
-    validationMessages: {
-      ValidationMessage.required: (_) => tr.fitbit_client_id_required,
-    },
-  );
-
-  FormControlValidation get fitbitClientSecretRequired => FormControlValidation(
-    control: _fitbitCredentialsFormViewModel!.clientSecretControl,
-    validators: [Validators.required],
-    validationMessages: {
-      ValidationMessage.required: (_) => tr.fitbit_client_secret_required,
     },
   );
 
@@ -897,21 +869,6 @@ class QuestionFormViewModel({
     form.addAll(subtypeFormControls);
     markFormGroupChanged();
     onResponseOptionsChanged(answerOptionsControls);
-  }
-
-  void attachFitbitCredentialsFormViewModel(
-    FitbitCredentialsFormViewModel fitbitCredentialsFormViewModel,
-  ) {
-    if (identical(
-      _fitbitCredentialsFormViewModel,
-      fitbitCredentialsFormViewModel,
-    )) {
-      return;
-    }
-    _fitbitCredentialsFormViewModel = fitbitCredentialsFormViewModel;
-    fitbitCredentialsFormViewModel.enableQuestionValidation();
-    revalidate();
-    form.updateValueAndValidity();
   }
 
   @override
@@ -1169,20 +1126,7 @@ class QuestionFormViewModel({
     if (freeTextTypeControl.value != FreeTextQuestionType.custom) {
       customRegexControl.value = null;
     }
-    if (questionType != SurveyQuestionType.fitbit ||
-        _fitbitCredentialsFormViewModel == null) {
-      return super.save();
-    }
-
-    final fitbitCredentialsFormViewModel = _fitbitCredentialsFormViewModel!;
-    fitbitCredentialsFormViewModel.revalidate();
-    fitbitCredentialsFormViewModel.form.updateValueAndValidity();
-
-    if (!fitbitCredentialsFormViewModel.form.valid) {
-      throw FormInvalidException();
-    }
-
-    return fitbitCredentialsFormViewModel.save().then((_) => super.save());
+    return super.save();
   }
 
   @override

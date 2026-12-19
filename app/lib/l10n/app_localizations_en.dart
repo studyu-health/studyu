@@ -779,44 +779,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Your message to the study team was prepared in your email app. Review and send the email, then wait for their reply.\n\nIf you are currently participating in a study, continue tracking your results outside the app until the issue is resolved.';
 
   @override
-  String get sync_fitbit_data => 'Sync Fitbit Data';
-
-  @override
-  String get fitbit_data_synced => 'Fitbit data synced successfully';
-
-  @override
-  String get fitbit_data_not_synced =>
-      'Fitbit data could not be synced. Please be sure that you have synced your Fitbit data with the Fitbit app.';
-
-  @override
-  String error_syncing_fitbit_data(String error) {
-    return 'Error syncing Fitbit data: $error';
-  }
-
-  @override
-  String get fitbit_data_synced_dialog_title => 'Fitbit Data Synced';
-
-  @override
-  String get fitbit_data_synced_info =>
-      'Data was synced for the following data types:';
-
-  @override
-  String fitbit_data_earliest_date(String date) {
-    return 'Earliest date: $date';
-  }
-
-  @override
-  String fitbit_data_latest_date(String date) {
-    return 'Latest date: $date';
-  }
-
-  @override
-  String get fitbit_data_details_btn => 'Details';
-
-  @override
-  String get fitbit_data_close_btn => 'Close';
-
-  @override
   String get painIndicatorText => 'Pain Level';
 
   @override
@@ -1734,4 +1696,75 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get time_format_24_hour => '24-hour (14:30)';
+
+  @override
+  String get wearableTitle => 'Wearable data';
+
+  @override
+  String get wearableNotice =>
+      'You can join without connecting. When you connect, available measurements sync automatically from the start of your study. Access and history limits may leave gaps.';
+
+  @override
+  String get wearableConnect => 'Connect';
+
+  @override
+  String get wearableLater => 'Set up later';
+
+  @override
+  String get wearableChange => 'Change source';
+
+  @override
+  String get wearableChoose => 'Choose one data source';
+
+  @override
+  String get wearableReconnect => 'Reconnect';
+
+  @override
+  String get wearableDisconnected => 'Not connected';
+
+  @override
+  String get wearableConnected => 'Connected';
+
+  @override
+  String get wearableSync => 'Sync now';
+
+  @override
+  String get wearableBusy => 'Syncing…';
+
+  @override
+  String get wearableImport => 'Importing available history…';
+
+  @override
+  String get wearableLast => 'Last successful sync';
+
+  @override
+  String get wearableLatest => 'Latest measurement';
+
+  @override
+  String get wearableEmpty =>
+      'No recent data. Check your tracker and permissions.';
+
+  @override
+  String get wearableFailed => 'Sync failed. Check your connection and retry.';
+
+  @override
+  String get wearableDenied =>
+      'Reconnect and grant read access to the selected source.';
+
+  @override
+  String get wearableFiltered =>
+      'Some records lack a permitted device or source. These records were skipped.';
+
+  @override
+  String get wearableSteps => 'Steps';
+
+  @override
+  String get wearableHeart => 'Heart rate';
+
+  @override
+  String get wearableSleep => 'Sleep stages';
+
+  @override
+  String get wearableUnavailable =>
+      'No compatible integration is available on this device. Contact the study team.';
 }

@@ -279,37 +279,6 @@
   "maximum": "Maximum",
   "support_email_sent": "Email opened",
   "support_email_sent_description": "Your message to the study team was prepared in your email app. Review and send the email, then wait for their reply.\n\nIf you are currently participating in a study, continue tracking your results outside the app until the issue is resolved.",
-  "sync_fitbit_data": "Sync Fitbit Data",
-  "fitbit_data_synced": "Fitbit data synced successfully",
-  "fitbit_data_not_synced": "Fitbit data could not be synced. Please be sure that you have synced your Fitbit data with the Fitbit app.",
-  "error_syncing_fitbit_data": "Error syncing Fitbit data: {error}",
-  "@error_syncing_fitbit_data": {
-    "placeholders": {
-      "error": {
-        "type": "String"
-      }
-    }
-  },
-  "fitbit_data_synced_dialog_title": "Fitbit Data Synced",
-  "fitbit_data_synced_info": "Data was synced for the following data types:",
-  "fitbit_data_earliest_date": "Earliest date: {date}",
-  "fitbit_data_latest_date": "Latest date: {date}",
-  "fitbit_data_details_btn": "Details",
-  "fitbit_data_close_btn": "Close",
-  "@fitbit_data_earliest_date": {
-    "placeholders": {
-      "date": {
-        "type": "String"
-      }
-    }
-  },
-  "@fitbit_data_latest_date": {
-    "placeholders": {
-      "date": {
-        "type": "String"
-      }
-    }
-  },
   "painIndicatorText": "Pain Level",
   "dialogTitle": "Select Pain Level",
   "cancelButton": "Cancel",
@@ -648,5 +617,27 @@
   "system": "System",
   "time_format": "Time format",
   "time_format_12_hour": "12-hour (2:30 PM)",
-  "time_format_24_hour": "24-hour (14:30)"
+  "time_format_24_hour": "24-hour (14:30)",
+  "wearableTitle": "Wearable data",
+  "wearableNotice": "You can join without connecting. When you connect, available measurements sync automatically from the start of your study. Access and history limits may leave gaps.",
+  "wearableConnect": "Connect",
+  "wearableLater": "Set up later",
+  "wearableChange": "Change source",
+  "wearableChoose": "Choose one data source",
+  "wearableReconnect": "Reconnect",
+  "wearableDisconnected": "Not connected",
+  "wearableConnected": "Connected",
+  "wearableSync": "Sync now",
+  "wearableBusy": "Syncing…",
+  "wearableImport": "Importing available history…",
+  "wearableLast": "Last successful sync",
+  "wearableLatest": "Latest measurement",
+  "wearableEmpty": "No recent data. Check your tracker and permissions.",
+  "wearableFailed": "Sync failed. Check your connection and retry.",
+  "wearableDenied": "Reconnect and grant read access to the selected source.",
+  "wearableFiltered": "Some records lack a permitted device or source. These records were skipped.",
+  "wearableSteps": "Steps",
+  "wearableHeart": "Heart rate",
+  "wearableSleep": "Sleep stages",
+  "wearableUnavailable": "No compatible integration is available on this device. Contact the study team."
 }

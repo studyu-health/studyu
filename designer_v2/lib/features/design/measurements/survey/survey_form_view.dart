@@ -13,7 +13,6 @@ import 'package:studyu_designer_v2/features/design/measurements/survey/survey_fo
 import 'package:studyu_designer_v2/features/design/shared/questionnaire/question/question_conditional_form_view.dart';
 import 'package:studyu_designer_v2/features/design/shared/questionnaire/question/question_form_controller.dart';
 import 'package:studyu_designer_v2/features/design/shared/questionnaire/question/question_form_view.dart';
-import 'package:studyu_designer_v2/features/design/shared/questionnaire/question/types/question_type.dart';
 import 'package:studyu_designer_v2/features/design/shared/schedule/schedule_controls_view.dart';
 import 'package:studyu_designer_v2/features/design/study_form_providers.dart';
 import 'package:studyu_designer_v2/features/forms/form_list_view.dart';
@@ -301,10 +300,8 @@ class _MeasurementSurveyFormViewState()
         FormSideSheetTab(
           title: tr.navlink_screener_question_content,
           index: 0,
-          formViewBuilder: (formViewModel) => SurveyQuestionFormView(
-            formViewModel: formViewModel,
-            studyId: routeArgs.studyId,
-          ),
+          formViewBuilder: (formViewModel) =>
+              SurveyQuestionFormView(formViewModel: formViewModel),
         ),
         FormSideSheetTab(
           title: tr.navlink_question_visibility_logic,
@@ -323,58 +320,21 @@ class _MeasurementSurveyFormViewState()
       const DismissButton(),
       ReactiveFormConsumer(
         builder: (context, form, child) {
-          final fitbitCredentialsFormViewModel =
-              formViewModel.fitbitCredentialsFormViewModel;
-          final requiresFitbitCredentials =
-              formViewModel.questionType == SurveyQuestionType.fitbit;
-
-          if (!requiresFitbitCredentials ||
-              fitbitCredentialsFormViewModel == null) {
-            final validationSummary = formViewModel.form.validationErrorSummary
-                .trim();
-            return PrimaryButton(
-              text: tr.dialog_save,
-              tooltipDisabled: _buildInvalidTooltip(validationSummary),
-              icon: null,
-              enabled: formViewModel.isValid,
-              onPressedFuture: formViewModel.isValid
-                  ? () {
-                      final navigator = Navigator.of(context);
-                      return formViewModel.save().then((_) {
-                        if (mounted) navigator.maybePop();
-                      });
-                    }
-                  : null,
-            );
-          }
-
-          return StreamBuilder(
-            stream: fitbitCredentialsFormViewModel.form.statusChanged,
-            builder: (context, _) {
-              final isValid =
-                  formViewModel.isValid &&
-                  fitbitCredentialsFormViewModel.form.valid;
-              final validationSummary = [
-                formViewModel.form.validationErrorSummary.trim(),
-                fitbitCredentialsFormViewModel.form.validationErrorSummary
-                    .trim(),
-              ].where((summary) => summary.trim().isNotEmpty).join('\n\n');
-
-              return PrimaryButton(
-                text: tr.dialog_save,
-                tooltipDisabled: _buildInvalidTooltip(validationSummary),
-                icon: null,
-                enabled: isValid,
-                onPressedFuture: isValid
-                    ? () {
-                        final navigator = Navigator.of(context);
-                        return formViewModel.save().then((_) {
-                          if (mounted) navigator.maybePop();
-                        });
-                      }
-                    : null,
-              );
-            },
+          final validationSummary = formViewModel.form.validationErrorSummary
+              .trim();
+          return PrimaryButton(
+            text: tr.dialog_save,
+            tooltipDisabled: _buildInvalidTooltip(validationSummary),
+            icon: null,
+            enabled: formViewModel.isValid,
+            onPressedFuture: formViewModel.isValid
+                ? () {
+                    final navigator = Navigator.of(context);
+                    return formViewModel.save().then((_) {
+                      if (mounted) navigator.maybePop();
+                    });
+                  }
+                : null,
           );
         },
       ),

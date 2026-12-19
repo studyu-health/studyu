@@ -22,6 +22,9 @@ class SubjectProgress({
     'subject_id': subjectId,
   };
 
+  bool get isWearableImport =>
+      result.periodId?.startsWith('wearable:') ?? false;
+
   // stored in UTC format, be careful when comparing dates
   @JsonKey(name: 'completed_at')
   DateTime? completedAt;

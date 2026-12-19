@@ -50,7 +50,12 @@ Study _$StudyFromJson(
           ?.map((e) => e as String)
           .toList() ??
       []
-  ..registryPublished = json['registry_published'] as bool? ?? false;
+  ..registryPublished = json['registry_published'] as bool? ?? false
+  ..wearableConfig = json['wearable_config'] == null
+      ? null
+      : WearableConfig.fromJson(
+          json['wearable_config'] as Map<String, dynamic>,
+        );
 
 Map<String, dynamic> _$StudyToJson(Study instance) => <String, dynamic>{
   'id': instance.id,
@@ -75,6 +80,7 @@ Map<String, dynamic> _$StudyToJson(Study instance) => <String, dynamic>{
   'results': instance.results.map((e) => e.toJson()).toList(),
   'collaborator_emails': instance.collaboratorEmails,
   'registry_published': instance.registryPublished,
+  'wearable_config': ?instance.wearableConfig?.toJson(),
 };
 
 const _$ParticipationEnumMap = {

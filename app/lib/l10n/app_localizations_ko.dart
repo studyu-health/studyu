@@ -750,43 +750,6 @@ class AppLocalizationsKo extends AppLocalizations {
       '연구팀에 보낼 메시지가 이메일 앱에 준비되었습니다. 내용을 확인하고 이메일을 보낸 뒤, 연구팀의 답변을 기다려 주세요.\n\n현재 연구에 참여 중이라면 문제가 해결될 때까지 앱 외부에서 결과를 계속 기록해 주세요.';
 
   @override
-  String get sync_fitbit_data => 'Fitbit 데이터 동기화';
-
-  @override
-  String get fitbit_data_synced => 'Fitbit 데이터가 동기화되었습니다.';
-
-  @override
-  String get fitbit_data_not_synced =>
-      'Fitbit 데이터를 동기화할 수 없습니다. 먼저 Fitbit 앱에서 데이터 동기화를 완료했는지 확인해 주세요.';
-
-  @override
-  String error_syncing_fitbit_data(String error) {
-    return 'Fitbit 데이터 동기화 중 오류가 발생했습니다: $error';
-  }
-
-  @override
-  String get fitbit_data_synced_dialog_title => 'Fitbit 데이터 동기화 완료';
-
-  @override
-  String get fitbit_data_synced_info => '다음 유형의 데이터가 동기화되었습니다.';
-
-  @override
-  String fitbit_data_earliest_date(String date) {
-    return '가장 오래된 데이터 날짜: $date';
-  }
-
-  @override
-  String fitbit_data_latest_date(String date) {
-    return '가장 최근 데이터 날짜: $date';
-  }
-
-  @override
-  String get fitbit_data_details_btn => '세부 정보';
-
-  @override
-  String get fitbit_data_close_btn => '닫기';
-
-  @override
   String get painIndicatorText => '통증 정도';
 
   @override
@@ -1679,4 +1642,71 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get time_format_24_hour => '24시간제 (14:30)';
+
+  @override
+  String get wearableTitle => '웨어러블 데이터';
+
+  @override
+  String get wearableNotice =>
+      '연결 없이 참여할 수 있습니다. 연결하면 연구 시작일부터 가능한 측정값이 자동으로 동기화됩니다. 권한 및 기록 제한으로 일부 데이터가 누락될 수 있습니다.';
+
+  @override
+  String get wearableConnect => '연결';
+
+  @override
+  String get wearableLater => '나중에 설정';
+
+  @override
+  String get wearableChange => '출처 변경';
+
+  @override
+  String get wearableChoose => '데이터 출처 선택';
+
+  @override
+  String get wearableReconnect => '다시 연결';
+
+  @override
+  String get wearableDisconnected => '연결 안 됨';
+
+  @override
+  String get wearableConnected => '연결됨';
+
+  @override
+  String get wearableSync => '지금 동기화';
+
+  @override
+  String get wearableBusy => '동기화 중…';
+
+  @override
+  String get wearableImport => '이전 기록 가져오는 중…';
+
+  @override
+  String get wearableLast => '마지막 동기화';
+
+  @override
+  String get wearableLatest => '최근 측정값';
+
+  @override
+  String get wearableEmpty => '최근 데이터가 없습니다. 트래커와 권한을 확인하세요.';
+
+  @override
+  String get wearableFailed => '동기화 실패. 연결을 확인하고 다시 시도하세요.';
+
+  @override
+  String get wearableDenied => '선택한 출처를 다시 연결하고 읽기 권한을 허용하세요.';
+
+  @override
+  String get wearableFiltered => '허용된 기기나 출처가 확인되지 않는 일부 기록을 제외했습니다.';
+
+  @override
+  String get wearableSteps => '걸음 수';
+
+  @override
+  String get wearableHeart => '심박수';
+
+  @override
+  String get wearableSleep => '수면 단계';
+
+  @override
+  String get wearableUnavailable => '호환되는 연결 방식이 없습니다. 연구팀에 문의하세요.';
 }

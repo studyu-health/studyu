@@ -78,14 +78,6 @@ abstract class StudyUApi() {
   Future<StudyUUser> fetchUser(String userId);
 
   Future<StudyUUser> saveUser(StudyUUser user);
-
-  Future<StudyFitbitCredentials> saveStudyFitbitCredentials(
-    StudyFitbitCredentials credentials,
-  );
-
-  Future<StudyFitbitCredentials> fetchStudyFitbitCredentials(StudyID studyId);
-
-  Future<void> deleteStudyFitbitCredentials(StudyFitbitCredentials credentials);
 }
 
 typedef SupabaseQueryExceptionHandler = void Function(SupabaseQueryError error);
@@ -129,7 +121,6 @@ class StudyUApiClient({
   static final studyColumns = [
     '*',
     'repo(*)',
-    'study_fitbit_credentials!study_fitbit_credentials_studyId_fkey(*)',
     'study_participant_count',
     'study_ended_count',
     'active_subject_count',
@@ -544,39 +535,6 @@ class StudyUApiClient({
     await _testDelay();
     final request = user.save();
     return await _awaitGuarded<StudyUUser>(request);
-  }
-
-  @override
-  Future<StudyFitbitCredentials> saveStudyFitbitCredentials(
-    StudyFitbitCredentials credentials,
-  ) async {
-    await _testDelay();
-    final request = credentials.save();
-    return await _awaitGuarded<StudyFitbitCredentials>(request);
-  }
-
-  @override
-  Future<StudyFitbitCredentials> fetchStudyFitbitCredentials(
-    StudyID studyId,
-  ) async {
-    await _testDelay();
-    final request = getById<StudyFitbitCredentials>(studyId);
-    return await _awaitGuarded(
-      request,
-      onError: {
-        PostgrestErrorCodes.isNotSingleItem: (e) =>
-            throw StudyNotFoundException(),
-      },
-    );
-  }
-
-  @override
-  Future<void> deleteStudyFitbitCredentials(
-    StudyFitbitCredentials credentials,
-  ) async {
-    await _testDelay();
-    final request = credentials.delete();
-    return await _awaitGuarded<void>(request);
   }
 
   /// Helper that tries to complete the given Supabase query [future] while

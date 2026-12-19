@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:studyu_core/core.dart';
 import 'package:studyu_designer_v2/domain/study.dart';
 import 'package:studyu_designer_v2/localization/string_hardcoded.dart';
@@ -30,6 +32,9 @@ extension StudyExportX on Study {
   static dynamic _formatQuestionResponse(dynamic response, Question? question) {
     if (question is ChoiceQuestion && response is List<String>) {
       return _formatChoiceResponse(response, question);
+    }
+    if (question is FitbitQuestion && response is List) {
+      return jsonEncode(response);
     }
     return response.toString();
   }
@@ -146,7 +151,7 @@ extension StudyExportX on Study {
               questionById[questionId],
             );
             row[questionResponseColumn] = responseValue;
-            row[surveyAnsweredColumn] = true;
+            if (!record.isWearableImport) row[surveyAnsweredColumn] = true;
             for (final mediaIndex in mediaIndices) {
               if (mediaIndex == questionId) {
                 mediaData.add(responseValue.toString());

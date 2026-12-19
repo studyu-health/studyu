@@ -80,76 +80,70 @@ class _FakeStudyUUser_5 extends _i1.SmartFake implements _i4.StudyUUser {
     : super(parent, parentInvocation);
 }
 
-class _FakeStudyFitbitCredentials_6 extends _i1.SmartFake
-    implements _i4.StudyFitbitCredentials {
-  _FakeStudyFitbitCredentials_6(Object parent, Invocation parentInvocation)
+class _FakeFuture_6<T1> extends _i1.SmartFake implements _i5.Future<T1> {
+  _FakeFuture_6(Object parent, Invocation parentInvocation)
     : super(parent, parentInvocation);
 }
 
-class _FakeFuture_7<T1> extends _i1.SmartFake implements _i5.Future<T1> {
-  _FakeFuture_7(Object parent, Invocation parentInvocation)
+class _FakeGoTrueClient_7 extends _i1.SmartFake implements _i2.GoTrueClient {
+  _FakeGoTrueClient_7(Object parent, Invocation parentInvocation)
     : super(parent, parentInvocation);
 }
 
-class _FakeGoTrueClient_8 extends _i1.SmartFake implements _i2.GoTrueClient {
-  _FakeGoTrueClient_8(Object parent, Invocation parentInvocation)
-    : super(parent, parentInvocation);
-}
-
-class _FakeBehaviorSubject_9<T> extends _i1.SmartFake
+class _FakeBehaviorSubject_8<T> extends _i1.SmartFake
     implements _i6.BehaviorSubject<T> {
-  _FakeBehaviorSubject_9(Object parent, Invocation parentInvocation)
+  _FakeBehaviorSubject_8(Object parent, Invocation parentInvocation)
     : super(parent, parentInvocation);
 }
 
-class _FakeAuthResponse_10 extends _i1.SmartFake implements _i2.AuthResponse {
-  _FakeAuthResponse_10(Object parent, Invocation parentInvocation)
+class _FakeAuthResponse_9 extends _i1.SmartFake implements _i2.AuthResponse {
+  _FakeAuthResponse_9(Object parent, Invocation parentInvocation)
     : super(parent, parentInvocation);
 }
 
-class _FakeUserResponse_11 extends _i1.SmartFake implements _i2.UserResponse {
-  _FakeUserResponse_11(Object parent, Invocation parentInvocation)
+class _FakeUserResponse_10 extends _i1.SmartFake implements _i2.UserResponse {
+  _FakeUserResponse_10(Object parent, Invocation parentInvocation)
     : super(parent, parentInvocation);
 }
 
-class _FakeGoRouterState_12 extends _i1.SmartFake implements _i7.GoRouterState {
-  _FakeGoRouterState_12(Object parent, Invocation parentInvocation)
+class _FakeGoRouterState_11 extends _i1.SmartFake implements _i7.GoRouterState {
+  _FakeGoRouterState_11(Object parent, Invocation parentInvocation)
     : super(parent, parentInvocation);
 }
 
-class _FakeRouteConfiguration_13 extends _i1.SmartFake
+class _FakeRouteConfiguration_12 extends _i1.SmartFake
     implements _i8.RouteConfiguration {
-  _FakeRouteConfiguration_13(Object parent, Invocation parentInvocation)
+  _FakeRouteConfiguration_12(Object parent, Invocation parentInvocation)
     : super(parent, parentInvocation);
 }
 
-class _FakeBackButtonDispatcher_14 extends _i1.SmartFake
+class _FakeBackButtonDispatcher_13 extends _i1.SmartFake
     implements _i9.BackButtonDispatcher {
-  _FakeBackButtonDispatcher_14(Object parent, Invocation parentInvocation)
+  _FakeBackButtonDispatcher_13(Object parent, Invocation parentInvocation)
     : super(parent, parentInvocation);
 }
 
-class _FakeGoRouterDelegate_15 extends _i1.SmartFake
+class _FakeGoRouterDelegate_14 extends _i1.SmartFake
     implements _i10.GoRouterDelegate {
-  _FakeGoRouterDelegate_15(Object parent, Invocation parentInvocation)
+  _FakeGoRouterDelegate_14(Object parent, Invocation parentInvocation)
     : super(parent, parentInvocation);
 }
 
-class _FakeGoRouteInformationProvider_16 extends _i1.SmartFake
+class _FakeGoRouteInformationProvider_15 extends _i1.SmartFake
     implements _i11.GoRouteInformationProvider {
-  _FakeGoRouteInformationProvider_16(Object parent, Invocation parentInvocation)
+  _FakeGoRouteInformationProvider_15(Object parent, Invocation parentInvocation)
     : super(parent, parentInvocation);
 }
 
-class _FakeGoRouteInformationParser_17 extends _i1.SmartFake
+class _FakeGoRouteInformationParser_16 extends _i1.SmartFake
     implements _i12.GoRouteInformationParser {
-  _FakeGoRouteInformationParser_17(Object parent, Invocation parentInvocation)
+  _FakeGoRouteInformationParser_16(Object parent, Invocation parentInvocation)
     : super(parent, parentInvocation);
 }
 
-class _FakeRouteInformation_18 extends _i1.SmartFake
+class _FakeRouteInformation_17 extends _i1.SmartFake
     implements _i9.RouteInformation {
-  _FakeRouteInformation_18(Object parent, Invocation parentInvocation)
+  _FakeRouteInformation_17(Object parent, Invocation parentInvocation)
     : super(parent, parentInvocation);
 }
 
@@ -450,53 +444,6 @@ class MockStudyUApiClient extends _i1.Mock implements _i13.StudyUApiClient {
       ) as _i5.Future<_i4.StudyUUser>);
 
   @override
-  _i5.Future<_i4.StudyFitbitCredentials> saveStudyFitbitCredentials(
-    _i4.StudyFitbitCredentials? credentials,
-  ) => (super.noSuchMethod(
-    Invocation.method(#saveStudyFitbitCredentials, [credentials]),
-    returnValue: _i5.Future<_i4.StudyFitbitCredentials>.value(
-      _FakeStudyFitbitCredentials_6(
-        this,
-        Invocation.method(#saveStudyFitbitCredentials, [credentials]),
-      ),
-    ),
-    returnValueForMissingStub: _i5.Future<_i4.StudyFitbitCredentials>.value(
-      _FakeStudyFitbitCredentials_6(
-        this,
-        Invocation.method(#saveStudyFitbitCredentials, [credentials]),
-      ),
-    ),
-  ) as _i5.Future<_i4.StudyFitbitCredentials>);
-
-  @override
-  _i5.Future<_i4.StudyFitbitCredentials> fetchStudyFitbitCredentials(
-    String? studyId,
-  ) => (super.noSuchMethod(
-    Invocation.method(#fetchStudyFitbitCredentials, [studyId]),
-    returnValue: _i5.Future<_i4.StudyFitbitCredentials>.value(
-      _FakeStudyFitbitCredentials_6(
-        this,
-        Invocation.method(#fetchStudyFitbitCredentials, [studyId]),
-      ),
-    ),
-    returnValueForMissingStub: _i5.Future<_i4.StudyFitbitCredentials>.value(
-      _FakeStudyFitbitCredentials_6(
-        this,
-        Invocation.method(#fetchStudyFitbitCredentials, [studyId]),
-      ),
-    ),
-  ) as _i5.Future<_i4.StudyFitbitCredentials>);
-
-  @override
-  _i5.Future<void> deleteStudyFitbitCredentials(
-    _i4.StudyFitbitCredentials? credentials,
-  ) => (super.noSuchMethod(
-    Invocation.method(#deleteStudyFitbitCredentials, [credentials]),
-    returnValue: _i5.Future<void>.value(),
-    returnValueForMissingStub: _i5.Future<void>.value(),
-  ) as _i5.Future<void>);
-
-  @override
   _i5.Future<List<T>> deleteAll<T extends _i4.SupabaseObject>(
     Map<String, Object>? selectionCriteria,
   ) => (super.noSuchMethod(
@@ -532,7 +479,7 @@ class MockStudyUApiClient extends _i1.Mock implements _i13.StudyUApiClient {
           ),
           (T v) => _i5.Future<T>.value(v),
         ) ??
-        _FakeFuture_7<T>(
+        _FakeFuture_6<T>(
           this,
           Invocation.method(
             #getById,
@@ -552,7 +499,7 @@ class MockStudyUApiClient extends _i1.Mock implements _i13.StudyUApiClient {
           ),
           (T v) => _i5.Future<T>.value(v),
         ) ??
-        _FakeFuture_7<T>(
+        _FakeFuture_6<T>(
           this,
           Invocation.method(
             #getById,
@@ -585,7 +532,7 @@ class MockStudyUApiClient extends _i1.Mock implements _i13.StudyUApiClient {
           ),
           (T v) => _i5.Future<T>.value(v),
         ) ??
-        _FakeFuture_7<T>(
+        _FakeFuture_6<T>(
           this,
           Invocation.method(
             #getByColumn,
@@ -605,7 +552,7 @@ class MockStudyUApiClient extends _i1.Mock implements _i13.StudyUApiClient {
           ),
           (T v) => _i5.Future<T>.value(v),
         ) ??
-        _FakeFuture_7<T>(
+        _FakeFuture_6<T>(
           this,
           Invocation.method(
             #getByColumn,
@@ -668,8 +615,8 @@ class MockAuthRepository extends _i1.Mock implements _i18.AuthRepository {
   @override
   _i2.GoTrueClient get authClient => (super.noSuchMethod(
     Invocation.getter(#authClient),
-    returnValue: _FakeGoTrueClient_8(this, Invocation.getter(#authClient)),
-    returnValueForMissingStub: _FakeGoTrueClient_8(
+    returnValue: _FakeGoTrueClient_7(this, Invocation.getter(#authClient)),
+    returnValueForMissingStub: _FakeGoTrueClient_7(
       this,
       Invocation.getter(#authClient),
     ),
@@ -702,13 +649,13 @@ class MockAuthRepository extends _i1.Mock implements _i18.AuthRepository {
     Invocation.method(#watchAuthStateChanges, [], {
       #emitLastEvent: emitLastEvent,
     }),
-    returnValue: _FakeBehaviorSubject_9<_i2.User?>(
+    returnValue: _FakeBehaviorSubject_8<_i2.User?>(
       this,
       Invocation.method(#watchAuthStateChanges, [], {
         #emitLastEvent: emitLastEvent,
       }),
     ),
-    returnValueForMissingStub: _FakeBehaviorSubject_9<_i2.User?>(
+    returnValueForMissingStub: _FakeBehaviorSubject_8<_i2.User?>(
       this,
       Invocation.method(#watchAuthStateChanges, [], {
         #emitLastEvent: emitLastEvent,
@@ -723,13 +670,13 @@ class MockAuthRepository extends _i1.Mock implements _i18.AuthRepository {
   }) => (super.noSuchMethod(
     Invocation.method(#signUp, [], {#email: email, #password: password}),
     returnValue: _i5.Future<_i2.AuthResponse>.value(
-      _FakeAuthResponse_10(
+      _FakeAuthResponse_9(
         this,
         Invocation.method(#signUp, [], {#email: email, #password: password}),
       ),
     ),
     returnValueForMissingStub: _i5.Future<_i2.AuthResponse>.value(
-      _FakeAuthResponse_10(
+      _FakeAuthResponse_9(
         this,
         Invocation.method(#signUp, [], {#email: email, #password: password}),
       ),
@@ -743,7 +690,7 @@ class MockAuthRepository extends _i1.Mock implements _i18.AuthRepository {
   }) => (super.noSuchMethod(
     Invocation.method(#signInWith, [], {#email: email, #password: password}),
     returnValue: _i5.Future<_i2.AuthResponse>.value(
-      _FakeAuthResponse_10(
+      _FakeAuthResponse_9(
         this,
         Invocation.method(#signInWith, [], {
           #email: email,
@@ -752,7 +699,7 @@ class MockAuthRepository extends _i1.Mock implements _i18.AuthRepository {
       ),
     ),
     returnValueForMissingStub: _i5.Future<_i2.AuthResponse>.value(
-      _FakeAuthResponse_10(
+      _FakeAuthResponse_9(
         this,
         Invocation.method(#signInWith, [], {
           #email: email,
@@ -782,13 +729,13 @@ class MockAuthRepository extends _i1.Mock implements _i18.AuthRepository {
       (super.noSuchMethod(
         Invocation.method(#updateUser, [], {#newPassword: newPassword}),
         returnValue: _i5.Future<_i2.UserResponse>.value(
-          _FakeUserResponse_11(
+          _FakeUserResponse_10(
             this,
             Invocation.method(#updateUser, [], {#newPassword: newPassword}),
           ),
         ),
         returnValueForMissingStub: _i5.Future<_i2.UserResponse>.value(
-          _FakeUserResponse_11(
+          _FakeUserResponse_10(
             this,
             Invocation.method(#updateUser, [], {#newPassword: newPassword}),
           ),
@@ -816,8 +763,8 @@ class MockGoRouter extends _i1.Mock implements _i19.GoRouter {
   @override
   _i7.GoRouterState get state => (super.noSuchMethod(
     Invocation.getter(#state),
-    returnValue: _FakeGoRouterState_12(this, Invocation.getter(#state)),
-    returnValueForMissingStub: _FakeGoRouterState_12(
+    returnValue: _FakeGoRouterState_11(this, Invocation.getter(#state)),
+    returnValueForMissingStub: _FakeGoRouterState_11(
       this,
       Invocation.getter(#state),
     ),
@@ -826,11 +773,11 @@ class MockGoRouter extends _i1.Mock implements _i19.GoRouter {
   @override
   _i8.RouteConfiguration get configuration => (super.noSuchMethod(
     Invocation.getter(#configuration),
-    returnValue: _FakeRouteConfiguration_13(
+    returnValue: _FakeRouteConfiguration_12(
       this,
       Invocation.getter(#configuration),
     ),
-    returnValueForMissingStub: _FakeRouteConfiguration_13(
+    returnValueForMissingStub: _FakeRouteConfiguration_12(
       this,
       Invocation.getter(#configuration),
     ),
@@ -839,11 +786,11 @@ class MockGoRouter extends _i1.Mock implements _i19.GoRouter {
   @override
   _i9.BackButtonDispatcher get backButtonDispatcher => (super.noSuchMethod(
     Invocation.getter(#backButtonDispatcher),
-    returnValue: _FakeBackButtonDispatcher_14(
+    returnValue: _FakeBackButtonDispatcher_13(
       this,
       Invocation.getter(#backButtonDispatcher),
     ),
-    returnValueForMissingStub: _FakeBackButtonDispatcher_14(
+    returnValueForMissingStub: _FakeBackButtonDispatcher_13(
       this,
       Invocation.getter(#backButtonDispatcher),
     ),
@@ -852,11 +799,11 @@ class MockGoRouter extends _i1.Mock implements _i19.GoRouter {
   @override
   _i10.GoRouterDelegate get routerDelegate => (super.noSuchMethod(
     Invocation.getter(#routerDelegate),
-    returnValue: _FakeGoRouterDelegate_15(
+    returnValue: _FakeGoRouterDelegate_14(
       this,
       Invocation.getter(#routerDelegate),
     ),
-    returnValueForMissingStub: _FakeGoRouterDelegate_15(
+    returnValueForMissingStub: _FakeGoRouterDelegate_14(
       this,
       Invocation.getter(#routerDelegate),
     ),
@@ -866,11 +813,11 @@ class MockGoRouter extends _i1.Mock implements _i19.GoRouter {
   _i11.GoRouteInformationProvider get routeInformationProvider =>
       (super.noSuchMethod(
         Invocation.getter(#routeInformationProvider),
-        returnValue: _FakeGoRouteInformationProvider_16(
+        returnValue: _FakeGoRouteInformationProvider_15(
           this,
           Invocation.getter(#routeInformationProvider),
         ),
-        returnValueForMissingStub: _FakeGoRouteInformationProvider_16(
+        returnValueForMissingStub: _FakeGoRouteInformationProvider_15(
           this,
           Invocation.getter(#routeInformationProvider),
         ),
@@ -880,11 +827,11 @@ class MockGoRouter extends _i1.Mock implements _i19.GoRouter {
   _i12.GoRouteInformationParser get routeInformationParser =>
       (super.noSuchMethod(
         Invocation.getter(#routeInformationParser),
-        returnValue: _FakeGoRouteInformationParser_17(
+        returnValue: _FakeGoRouteInformationParser_16(
           this,
           Invocation.getter(#routeInformationParser),
         ),
-        returnValueForMissingStub: _FakeGoRouteInformationParser_17(
+        returnValueForMissingStub: _FakeGoRouteInformationParser_16(
           this,
           Invocation.getter(#routeInformationParser),
         ),
@@ -1118,8 +1065,8 @@ class MockGoRouteInformationProvider extends _i1.Mock
   @override
   _i9.RouteInformation get value => (super.noSuchMethod(
     Invocation.getter(#value),
-    returnValue: _FakeRouteInformation_18(this, Invocation.getter(#value)),
-    returnValueForMissingStub: _FakeRouteInformation_18(
+    returnValue: _FakeRouteInformation_17(this, Invocation.getter(#value)),
+    returnValueForMissingStub: _FakeRouteInformation_17(
       this,
       Invocation.getter(#value),
     ),

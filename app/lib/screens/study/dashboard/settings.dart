@@ -10,9 +10,9 @@ import 'package:studyu_app/models/app_state.dart';
 import 'package:studyu_app/services/restore_account_service.dart';
 import 'package:studyu_app/util/dashboard_showcase.dart';
 import 'package:studyu_app/util/date_time_preferences.dart';
-import 'package:studyu_app/util/fitbit_handler.dart';
 import 'package:studyu_app/util/localization.dart';
 import 'package:studyu_app/util/schedule_notifications.dart';
+import 'package:studyu_app/wearables/sync.dart';
 import 'package:studyu_app/widgets/recovery_phrase_content.dart';
 import 'package:studyu_app/widgets/study_onboarding_description.dart';
 import 'package:studyu_app/widgets/title_description_layout.dart';
@@ -537,8 +537,8 @@ class _OptOutAlertDialogState() extends State<OptOutAlertDialog> {
                     return;
                   }
                   await deleteActiveStudyReference();
-                  await FitbitHandler.deleteFitbitCredentials(
-                    widget.subject!.studyId,
+                  await SecureStorage.delete(
+                    WearableLink.key(widget.subject!.id),
                   );
                   if (context.mounted) await cancelNotifications(context);
                   if (context.mounted) {
@@ -645,8 +645,8 @@ class _DeleteAlertDialogState() extends State<DeleteAlertDialog> {
                   // Reached when delete succeeded or subject was already gone from DB
                   RestoreAccountService.clearCache();
                   await deleteLocalData();
-                  await FitbitHandler.deleteFitbitCredentials(
-                    widget.subject!.studyId,
+                  await SecureStorage.delete(
+                    WearableLink.key(widget.subject!.id),
                   );
                   if (context.mounted) await cancelNotifications(context);
                   if (context.mounted) {

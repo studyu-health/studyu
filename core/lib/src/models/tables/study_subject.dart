@@ -153,7 +153,7 @@ class StudySubject extends SupabaseObjectFunctions<StudySubject> {
       startOfPhase(index).add(Duration(days: study.schedule.phaseDuration));
 
   List<SubjectProgress> resultsFor(String taskId) =>
-      progress.where((p) => p.taskId == taskId).toList();
+      progress.where((p) => p.taskId == taskId && !p.isWearableImport).toList();
 
   int completedForPhase(int index) {
     final start = startOfPhase(index);
