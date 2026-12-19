@@ -214,6 +214,56 @@ void main() {
       },
     );
 
+    test(
+      'autosaves use the preceding commit and block stale launches',
+      () async {
+        study
+          ..status = StudyStatus.draft
+          ..serverVersion = 'v0';
+        final first = Completer<Study>();
+        final sent = <Study>[];
+        when(apiClient.saveStudy(any)).thenAnswer((call) async {
+          final copy = call.positionalArguments.single as Study;
+          sent.add(copy);
+          if (sent.length == 1) return await first.future;
+          return copy.exactDuplicate()..serverVersion = 'v2';
+        });
+        final a = repository.saveEdit(
+          study,
+          (s) => s..schedule.blindInterventions = true,
+        );
+        final b = repository.saveEdit(study, (s) => s..title = 'Second edit');
+        await expectLater(repository.launch(study), throwsStateError);
+        await Future<void>.delayed(Duration.zero);
+        expect(sent, hasLength(1));
+        first.complete(sent.first.exactDuplicate()..serverVersion = 'v1');
+        await Future.wait([a, b]);
+        expect(sent.last.serverVersion, 'v1');
+        expect(sent.last.schedule.blindInterventions, isTrue);
+        expect(sent.last.title, 'Second edit');
+        expect(repository.canLaunchDraft(study), isFalse);
+        expect(
+          repository.canLaunchDraft(repository.get(study.id)!.model),
+          isTrue,
+        );
+      },
+    );
+
+    test('a rejected edit cancels dependent edits and blocks launch', () async {
+      study
+        ..status = StudyStatus.draft
+        ..serverVersion = 'v0';
+      when(apiClient.saveStudy(any)).thenThrow(StateError('conflict'));
+      final a = repository.saveEdit(study, (s) => s..title = 'One');
+      final b = repository.saveEdit(study, (s) => s..title = 'Two');
+      await Future.wait([
+        expectLater(a, throwsStateError),
+        expectLater(b, throwsStateError),
+      ]);
+      verify(apiClient.saveStudy(any)).called(1);
+      expect(repository.canLaunchDraft(study), isFalse);
+    });
+
     test('waits for persistence before updating the cached study', () async {
       final persistence = Completer<Study>();
       late Study persistedStudy;

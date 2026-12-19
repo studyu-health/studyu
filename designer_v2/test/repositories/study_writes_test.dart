@@ -23,7 +23,11 @@ void main() {
     });
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     final client = SupabaseClient(
-      'http://${server.address.address}:${server.port}',
+      Uri(
+        scheme: 'http',
+        host: server.address.address,
+        port: server.port,
+      ).toString(),
       'test-anon-key',
       authOptions: const AuthClientOptions(autoRefreshToken: false),
     );
@@ -36,17 +40,22 @@ void main() {
       final response = request.response;
       response.headers.contentType = ContentType.json;
       if (request.method == 'GET') {
-        response.write(jsonEncode({...study.toJson(), 'updated_at': version}));
+        response.statusCode = 503;
       } else {
         final body = jsonDecode(await utf8.decoder.bind(request).join());
         writes.add((request.method, request.uri, body));
         if (conflict) {
           response.statusCode = 406;
           response.write('{"code":"PGRST116","message":"0 rows"}');
-        } else if (request.uri.path.endsWith('/launch_study')) {
-          response.statusCode = 204;
         } else {
-          response.write('{"id":"id"}');
+          response.write(
+            jsonEncode({
+              ...study.toJson(),
+              if (request.uri.path.endsWith('/launch_study'))
+                'status': 'running',
+              'updated_at': '2026-12-19T00:00:00.123456Z',
+            }),
+          );
         }
       }
       await response.close();
@@ -72,6 +81,33 @@ void main() {
     });
   }
 
+  test(
+    'uses the committed insert version for the next edit without a GET',
+    () async {
+      study.serverVersion = null;
+      final created = await api.saveStudy(study);
+      expect(created.serverVersion, '2026-12-19T00:00:00.123456Z');
+      await api.saveStudy(created..title = 'Edit');
+      expect(writes.map((w) => w.$1), ['POST', 'PATCH']);
+      expect(
+        writes.last.$2.queryParameters['updated_at'],
+        'eq.${created.serverVersion}',
+      );
+    },
+  );
+
+  test(
+    'withdrawal only changes result sharing even on a stale revision',
+    () async {
+      await api.withdrawResults(study..status = StudyStatus.running);
+      final (method, uri, body) = writes.single;
+      expect(method, 'PATCH');
+      expect(body, {'result_sharing': 'private'});
+      expect(uri.queryParameters['id'], 'eq.id');
+      expect(uri.queryParameters.containsKey('updated_at'), isFalse);
+    },
+  );
+
   test('a stale draft write fails without an upsert fallback', () async {
     conflict = true;
     await expectLater(api.saveStudy(study), throwsA(isA<APIException>()));
@@ -83,7 +119,9 @@ void main() {
 
   test('launch sends the original version and no draft fields', () async {
     expect(study.toJson(), isNot(contains('updated_at')));
-    await api.launchStudy(study.asNewlyPublished());
+    final launched = await api.launchStudy(study.asNewlyPublished());
+    expect(launched.isRunning, isTrue);
+    expect(launched.serverVersion, isNot(version));
     final (method, uri, body) = writes.single;
     expect(method, 'POST');
     expect(uri.path, '/rest/v1/rpc/launch_study');

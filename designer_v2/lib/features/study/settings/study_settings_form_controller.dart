@@ -70,6 +70,12 @@ class StudySettingsFormViewModel({
   @override
   Future save() {
     final study = buildFormData();
+    if (!study.isDraft &&
+        formData!.publishedToRegistryResults &&
+        !study.publishedToRegistryResults &&
+        study.registryPublished == formData!.registryPublished) {
+      return studyRepository.withdrawResults(study);
+    }
     return studyRepository.save(study, runOptimistically: false);
   }
 

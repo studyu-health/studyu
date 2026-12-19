@@ -55,9 +55,8 @@ class StudyController() extends _$StudyController {
         });
   }
 
-  Future<void> publishStudy({bool toRegistry = false}) async {
-    final study = state.studyValueRequired.exactDuplicate()
-      ..registryPublished = toRegistry;
+  Future<void> publishStudy(Study confirmed, {bool toRegistry = false}) async {
+    final study = confirmed.exactDuplicate()..registryPublished = toRegistry;
     await state.studyRepository.launch(study);
   }
 

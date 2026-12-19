@@ -43,9 +43,6 @@ class StudyFormViewModel({
     }
   }
 
-  /// On-write copy of the [Study] object managed by the view model
-  Study? studyDirtyCopy;
-
   bool get isStudyReadonly =>
       formData?.isReadonly(authRepository.currentUser!) ?? false;
 
@@ -168,14 +165,8 @@ class StudyFormViewModel({
     await _applyAndSaveSubform(formViewModel.formData! as IStudyFormData);
   }
 
-  Future _applyAndSaveSubform(IStudyFormData subformData) {
-    studyDirtyCopy ??= formData!.exactDuplicate();
-    subformData.apply(studyDirtyCopy!);
-    // Flush the on-write study copy to the repository and clear it
-    return studyRepository
-        .save(studyDirtyCopy!)
-        .then((study) => studyDirtyCopy = null);
-  }
+  Future<void> _applyAndSaveSubform(IStudyFormData subformData) =>
+      studyRepository.saveEdit(formData!, subformData.apply);
 }
 
 /// Provides the [FormViewModel] that is responsible for displaying and

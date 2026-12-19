@@ -205,6 +205,30 @@ class MockStudyRepository extends _i1.Mock implements _i9.StudyRepository {
   ) as _i13.Future<void>);
 
   @override
+  _i13.Future<void> saveEdit(
+    _i5.Study? base,
+    _i5.Study Function(_i5.Study)? apply,
+  ) => (super.noSuchMethod(
+    Invocation.method(#saveEdit, [base, apply]),
+    returnValue: _i13.Future<void>.value(),
+    returnValueForMissingStub: _i13.Future<void>.value(),
+  ) as _i13.Future<void>);
+
+  @override
+  bool canLaunchDraft(_i5.Study? study) => (super.noSuchMethod(
+    Invocation.method(#canLaunchDraft, [study]),
+    returnValue: false,
+    returnValueForMissingStub: false,
+  ) as bool);
+
+  @override
+  _i13.Future<void> withdrawResults(_i5.Study? study) => (super.noSuchMethod(
+    Invocation.method(#withdrawResults, [study]),
+    returnValue: _i13.Future<void>.value(),
+    returnValueForMissingStub: _i13.Future<void>.value(),
+  ) as _i13.Future<void>);
+
+  @override
   _i13.Future<void> launch(_i5.Study? study) => (super.noSuchMethod(
     Invocation.method(#launch, [study]),
     returnValue: _i13.Future<void>.value(),
@@ -350,6 +374,22 @@ class MockStudyRepository extends _i1.Mock implements _i9.StudyRepository {
     bool? runOptimistically = true,
   }) => (super.noSuchMethod(
     Invocation.method(#save, [model], {#runOptimistically: runOptimistically}),
+    returnValue: _i13.Future<_i4.WrappedModel<_i5.Study>?>.value(),
+    returnValueForMissingStub:
+        _i13.Future<_i4.WrappedModel<_i5.Study>?>.value(),
+  ) as _i13.Future<_i4.WrappedModel<_i5.Study>?>);
+
+  @override
+  _i13.Future<_i4.WrappedModel<_i5.Study>?> saveUsing(
+    _i5.Study? model,
+    _i13.Future<_i5.Study> Function(_i5.Study)? persist, {
+    bool? runOptimistically = false,
+  }) => (super.noSuchMethod(
+    Invocation.method(
+      #saveUsing,
+      [model, persist],
+      {#runOptimistically: runOptimistically},
+    ),
     returnValue: _i13.Future<_i4.WrappedModel<_i5.Study>?>.value(),
     returnValueForMissingStub:
         _i13.Future<_i4.WrappedModel<_i5.Study>?>.value(),

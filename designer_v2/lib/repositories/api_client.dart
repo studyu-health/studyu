@@ -16,6 +16,7 @@ part 'api_client.g.dart';
 abstract class StudyUApi() {
   Future<Study> saveStudy(Study study);
   Future<Study> closeStudy(Study study);
+  Future<Study> withdrawResults(Study study);
   Future<Study> launchStudy(Study study);
 
   Future<Study> fetchStudy(
@@ -390,9 +391,10 @@ class StudyUApiClient({
   Future<Study> _saveDefinitionOrSettings(Study study) async {
     final table = supabaseClient.from(Study.tableName);
     final version = study.serverVersion;
+    final Map<String, dynamic> row;
     if (study.isDraft && version == null) {
       // A new draft must never overwrite another writer's row.
-      await table.insert(study.toJson()).select('id').single();
+      row = await table.insert(study.toJson()).select().single();
     } else {
       if (version == null) throw StateError('Missing study version');
       final values = study.isDraft
@@ -401,15 +403,35 @@ class StudyUApiClient({
               'registry_published': study.registryPublished,
               'result_sharing': study.resultSharing.name,
             };
-      await table
+      row = await table
           .update(values)
           .eq('id', study.id)
           .eq('status', study.status.name)
           .eq('updated_at', version)
-          .select('id')
+          .select()
           .single();
     }
-    return await fetchStudy(study.id);
+    return _committedStudy(row, study);
+  }
+
+  Study _committedStudy(Map<String, dynamic> row, Study original) {
+    final saved = Study.fromJson(row)
+      ..copyJsonIgnoredAttributes(from: original);
+    saved.fitbitCredentials = original.fitbitCredentials;
+    return saved;
+  }
+
+  @override
+  Future<Study> withdrawResults(Study study) {
+    final request = supabaseClient
+        .from(Study.tableName)
+        .update({'result_sharing': ResultSharing.private.name})
+        .eq('id', study.id)
+        .inFilter('status', ['running', 'closed'])
+        .select()
+        .single()
+        .then((row) => _committedStudy(row, study));
+    return _awaitGuarded(request);
   }
 
   @override
@@ -419,16 +441,16 @@ class StudyUApiClient({
         .update({'status': StudyStatus.closed.name})
         .eq('id', study.id)
         .eq('status', StudyStatus.running.name)
-        .select('id')
+        .select()
         .single()
-        .then((_) => fetchStudy(study.id));
+        .then((row) => _committedStudy(row, study));
     return _awaitGuarded(request);
   }
 
   @override
   Future<Study> launchStudy(Study study) {
     final request = supabaseClient
-        .rpc<void>(
+        .rpc<Map<String, dynamic>>(
           'launch_study',
           params: {
             'study_key': study.id,
@@ -436,7 +458,7 @@ class StudyUApiClient({
             'to_registry': study.registryPublished,
           },
         )
-        .then((_) => fetchStudy(study.id));
+        .then((row) => _committedStudy(row, study));
     return _awaitGuarded(request);
   }
 

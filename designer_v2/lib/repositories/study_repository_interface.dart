@@ -24,6 +24,9 @@ enum StudiesTableColumn() {
 abstract class IStudyRepository() implements ModelRepository<Study> {
   @override
   Future<Study> duplicateAndSave(Study model);
+  Future<void> saveEdit(Study base, Study Function(Study) apply);
+  bool canLaunchDraft(Study study);
+  Future<void> withdrawResults(Study study);
   Future<void> launch(Study study);
   Future<void> deleteParticipants(Study study);
   Future<void> close(Study study);

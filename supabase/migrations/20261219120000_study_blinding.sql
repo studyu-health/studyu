@@ -34,21 +34,22 @@ FOR EACH ROW EXECUTE FUNCTION public.preserve_study_blinding();
 -- The conditional update locks the draft before any preview data is removed.
 CREATE FUNCTION public.launch_study(
   study_key uuid, expected_updated_at timestamptz, to_registry boolean
-) RETURNS void LANGUAGE plpgsql SECURITY INVOKER SET search_path = '' AS $$
+) RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER SET search_path = '' AS $$
 DECLARE
-  mode public.participation;
+  launched public.study;
 BEGIN
   UPDATE public.study
      SET status = 'running', registry_published = to_registry, results = '[]'::jsonb
    WHERE id = study_key AND status = 'draft' AND updated_at = expected_updated_at
-   RETURNING participation INTO mode;
+   RETURNING * INTO launched;
   IF NOT FOUND THEN
     RAISE EXCEPTION 'Cannot launch this draft. Reload and check access.';
   END IF;
   DELETE FROM public.study_subject WHERE study_id = study_key;
-  IF mode = 'open' THEN
+  IF launched.participation = 'open' THEN
     DELETE FROM public.study_invite WHERE study_id = study_key;
   END IF;
+  RETURN to_jsonb(launched);
 END;
 $$;
 

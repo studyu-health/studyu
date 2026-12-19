@@ -81,6 +81,52 @@ class StudyRepository({
     return deleteParticipantsOperation.execute();
   }
 
+  final _pending = <String, Future<Study>>{};
+  final _launching = <String>{};
+
+  @override
+  Future<void> saveEdit(Study base, Study Function(Study) apply) async {
+    final id = base.id;
+    if (_launching.contains(id)) throw StateError('Launch in progress');
+    final previous = _pending[id];
+    final next = (previous ?? Future.value(base)).then((confirmed) async {
+      final draft = apply(confirmed.exactDuplicate());
+      final result = await save(draft, runOptimistically: false);
+      return result!.model;
+    });
+    _pending[id] = next;
+    try {
+      await next;
+    } catch (error, stack) {
+      get(id)?.markWithError(error, stackTrace: stack);
+      rethrow;
+    } finally {
+      if (identical(_pending[id], next)) {
+        _pending.remove(id);
+        emitUpdate();
+      }
+    }
+  }
+
+  @override
+  bool canLaunchDraft(Study study) {
+    final cached = get(study.id);
+    return cached != null &&
+        cached.model.isDraft &&
+        !cached.isLocalOnly &&
+        !cached.isDirty &&
+        !cached.asyncValue.hasError &&
+        !_pending.containsKey(study.id) &&
+        !_launching.contains(study.id) &&
+        study.serverVersion != null &&
+        study.serverVersion == cached.model.serverVersion;
+  }
+
+  @override
+  Future<void> withdrawResults(Study study) async {
+    await saveUsing(study, apiClient.withdrawResults);
+  }
+
   @override
   Future<void> launch(Study study) async {
     final wrappedModel = get(study.id);
@@ -88,7 +134,13 @@ class StudyRepository({
       throw ModelNotFoundException();
     }
 
-    await saveUsing(study.asNewlyPublished(), apiClient.launchStudy);
+    if (!canLaunchDraft(study)) throw StateError('Reload the saved draft');
+    _launching.add(study.id);
+    try {
+      await saveUsing(study.asNewlyPublished(), apiClient.launchStudy);
+    } finally {
+      _launching.remove(study.id);
+    }
   }
 
   /// This method fetches the full study object, duplicates it and saves it as a draft.

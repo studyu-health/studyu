@@ -21,6 +21,7 @@ class const PublishConfirmationDialog(super.studyId, {super.key})
     final formViewModel = ref.watch(
       studySettingsFormViewModelProvider(studyId),
     );
+    final confirmed = state.studyValueRequired;
     formViewModel.setLaunchDefaults();
 
     final theme = Theme.of(context);
@@ -134,7 +135,11 @@ class const PublishConfirmationDialog(super.studyId, {super.key})
               return PrimaryButton(
                 text: tr.action_button_study_launch,
                 icon: null,
+                enabled:
+                    !state.syncState.isLoading &&
+                    state.studyRepository.canLaunchDraft(confirmed),
                 onPressedFuture: () => controller.publishStudy(
+                  confirmed,
                   toRegistry: formViewModel.isPublishedToRegistryControl.value!,
                 ),
                 //.whenComplete(() => Navigator.maybePop(context)),

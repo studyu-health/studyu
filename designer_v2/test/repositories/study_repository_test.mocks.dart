@@ -329,6 +329,40 @@ class MockStudyUApiClient extends _i1.Mock implements _i13.StudyUApiClient {
   ) as _i5.Future<_i4.Study>);
 
   @override
+  _i5.Future<_i4.Study> withdrawResults(_i4.Study? study) =>
+      (super.noSuchMethod(
+        Invocation.method(#withdrawResults, [study]),
+        returnValue: _i5.Future<_i4.Study>.value(
+          _FakeStudy_2(this, Invocation.method(#withdrawResults, [study])),
+        ),
+        returnValueForMissingStub: _i5.Future<_i4.Study>.value(
+          _FakeStudy_2(this, Invocation.method(#withdrawResults, [study])),
+        ),
+      ) as _i5.Future<_i4.Study>);
+
+  @override
+  _i5.Future<_i4.Study> closeStudy(_i4.Study? study) => (super.noSuchMethod(
+    Invocation.method(#closeStudy, [study]),
+    returnValue: _i5.Future<_i4.Study>.value(
+      _FakeStudy_2(this, Invocation.method(#closeStudy, [study])),
+    ),
+    returnValueForMissingStub: _i5.Future<_i4.Study>.value(
+      _FakeStudy_2(this, Invocation.method(#closeStudy, [study])),
+    ),
+  ) as _i5.Future<_i4.Study>);
+
+  @override
+  _i5.Future<_i4.Study> launchStudy(_i4.Study? study) => (super.noSuchMethod(
+    Invocation.method(#launchStudy, [study]),
+    returnValue: _i5.Future<_i4.Study>.value(
+      _FakeStudy_2(this, Invocation.method(#launchStudy, [study])),
+    ),
+    returnValueForMissingStub: _i5.Future<_i4.Study>.value(
+      _FakeStudy_2(this, Invocation.method(#launchStudy, [study])),
+    ),
+  ) as _i5.Future<_i4.Study>);
+
+  @override
   _i5.Future<_i4.StudyInvite> fetchStudyInvite(
     String? code,
   ) => (super.noSuchMethod(
