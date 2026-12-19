@@ -8,34 +8,6 @@ import 'package:studyu_app/util/notifications.dart';
 import 'package:studyu_core/core.dart';
 import 'package:timezone/timezone.dart' as tz;
 
-/// The title to use for [studyNotification] when it is due at [reminderTime].
-///
-/// A phase starts at the time of day the participant started the study, but a
-/// reminder is due at its own time of day. The first reminder of a phase can
-/// therefore arrive hours before the dashboard reveals that phase. In a
-/// blinded study the task title would then name the next intervention too
-/// early, so the reminder falls back to [blindedTitle].
-///
-/// The rule matches the dashboard: hide the title while the dashboard still
-/// hides the phase it belongs to. Observations keep their title, because every
-/// phase shares them.
-String? reminderTitleFor(
-  StudySubject subject,
-  StudyNotification studyNotification,
-  DateTime reminderTime,
-  String blindedTitle,
-) {
-  final task = studyNotification.taskInstance.task;
-  if (!subject.study.schedule.blindInterventions || task is! InterventionTask) {
-    return task.title;
-  }
-  final start = subject.startedAt;
-  if (start == null || reminderTime.isBefore(start)) return blindedTitle;
-  final revealedPhase = subject.getInterventionIndexForDate(reminderTime);
-  final taskPhase = subject.getInterventionIndexForDate(studyNotification.date);
-  return revealedPhase < taskPhase ? blindedTitle : task.title;
-}
-
 Future<int> scheduleReminderForDate(
   FlutterLocalNotificationsPlugin flutterLocalNotificationsPlugin,
   int id,
@@ -43,7 +15,7 @@ Future<int> scheduleReminderForDate(
   StudyNotification studyNotification,
   NotificationDetails notificationDetails, {
   required StudySubject subject,
-  required String blindedTitle,
+  required DateTime now,
 }) async {
   var currentId = id;
   final task = studyNotification.taskInstance.task;
@@ -58,16 +30,10 @@ Future<int> scheduleReminderForDate(
       reminder.hour,
       reminder.minute,
     );
-    if (date.isSameDate(DateTime.now()) &&
-        !StudyUTimeOfDay(
-          hour: date.hour,
-          minute: date.minute,
-        ).earlierThan(reminder, exact: true)) {
-      /* final String debugStr = 'Skipped #$currentId: $reminderTime, ${task.title}, ${studyNotification.taskInstance.id}';
-      // StudyNotifications.scheduledNotificationsDebug += '\n\n$debugStr';
-      if (StudyNotifications.debug) {
-        print(debugStr);
-      } */
+    if (!reminderTime.isAfter(now) ||
+        reminderTime.isBefore(subject.startedAt!) ||
+        subject.getInterventionIndexForDate(reminderTime) !=
+            subject.getInterventionIndexForDate(date)) {
       continue;
     }
 
@@ -80,13 +46,7 @@ Future<int> scheduleReminderForDate(
       continue;
     }
 
-    final title = reminderTitleFor(
-      subject,
-      studyNotification,
-      reminderTime,
-      blindedTitle,
-    );
-
+    final title = task.title;
     await flutterLocalNotificationsPlugin.zonedSchedule(
       id: currentId,
       title: title,
@@ -148,9 +108,9 @@ Future<void> scheduleNotifications(
   if (kIsWeb) return;
   final appState = context.read<AppState>();
   final subject = appState.activeSubject!;
+  final start = subject.startedAt;
+  if (start == null) return;
   final body = AppLocalizations.of(context)!.study_notification_body;
-  final blindedTitle = AppLocalizations.of(context)!
-      .study_notification_blinded_title;
   context.read<AppState>().studyNotifications ??=
       await StudyNotifications.create(subject, context);
   final notificationsPlugin =
@@ -161,11 +121,28 @@ Future<void> scheduleNotifications(
       "Timestamp: ${DateTime.now()}\nSubject ID: ${subject.id}\n";
   final List<StudyNotification> studyNotificationList = [];
 
-  final anchor = now ?? DateTime.now();
+  final anchor = tz.TZDateTime.from(now ?? DateTime.now(), tz.local);
   for (int index = 0; index <= 7; index++) {
-    final date = anchor.add(Duration(days: index));
-    final tasks = subject.scheduleFor(date);
-    studyNotificationList.addAll(_buildNotificationList(subject, date, tasks));
+    final day = tz.TZDateTime(
+      tz.local,
+      anchor.year,
+      anchor.month,
+      anchor.day + index,
+    );
+    final tomorrow = tz.TZDateTime(tz.local, day.year, day.month, day.day + 1);
+    // A phase can change within a local day. Each reminder belongs to
+    // the phase active at delivery, regardless of the blinding setting.
+    var cursor = day.isBefore(start)
+        ? tz.TZDateTime.from(start, tz.local)
+        : day;
+    while (cursor.isBefore(tomorrow)) {
+      final tasks = subject.scheduleFor(cursor);
+      studyNotificationList.addAll(
+        _buildNotificationList(subject, cursor, tasks),
+      );
+      final phase = subject.getInterventionIndexForDate(cursor);
+      cursor = tz.TZDateTime.from(subject.startOfPhase(phase + 1), tz.local);
+    }
   }
   var id = 0;
   for (final StudyNotification notification in studyNotificationList) {
@@ -176,7 +153,7 @@ Future<void> scheduleNotifications(
       notification,
       notificationDetails,
       subject: subject,
-      blindedTitle: blindedTitle,
+      now: anchor,
     );
     id = currentId;
   }
