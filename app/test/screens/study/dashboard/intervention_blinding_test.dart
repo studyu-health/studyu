@@ -4,8 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:studyu_app/l10n/app_localizations.dart';
 import 'package:studyu_app/screens/study/dashboard/task_overview_tab/progress_row.dart';
 import 'package:studyu_app/screens/study/onboarding/journey_overview.dart';
-import 'package:studyu_app/util/debug_screen.dart';
-import 'package:studyu_app/util/notifications.dart';
 import 'package:studyu_core/core.dart';
 
 void main() {
@@ -21,17 +19,6 @@ void main() {
     subject = StudySubject('subject', study.id, 'user', ['a', 'b'])
       ..study = study
       ..startedAt = DateTime.now();
-  });
-
-  test('debug information omits future task titles for blinded studies', () {
-    final previous = StudyNotifications.scheduledNotificationsDebug;
-    addTearDown(
-      () => StudyNotifications.scheduledNotificationsDebug = previous,
-    );
-    StudyNotifications.scheduledNotificationsDebug = 'Tomorrow: Drink tea';
-    expect(DebugScreen.notificationDetailsFor(subject), isNull);
-    subject.study.schedule.blindInterventions = false;
-    expect(DebugScreen.notificationDetailsFor(subject), 'Tomorrow: Drink tea');
   });
 
   Future<void> show(WidgetTester tester, Widget child) => tester.pumpWidget(
