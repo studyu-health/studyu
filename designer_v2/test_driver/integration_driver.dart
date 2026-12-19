@@ -8,7 +8,11 @@ Future<void> main() => integrationDriver(
     final steps = data?['stepLog'];
     if (steps is List) {
       for (final entry in steps.whereType<Map<String, dynamic>>()) {
-        if (entry['status'] == 'start') {
+        if (entry['status'] == 'failure' ||
+            entry['status'] == 'test-framework-error') {
+          final message = entry['error'].toString().split('\n').first;
+          stderr.writeln('Designer failure at ${entry['step']}: $message');
+        } else if (entry['status'] == 'start') {
           stdout.writeln('Designer step: ${entry['step']}');
         }
       }
