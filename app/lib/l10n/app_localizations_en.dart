@@ -1756,4 +1756,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String journey_phase_number(Object number) {
     return 'Phase $number';
   }
+
+  @override
+  String get slider_click_to_answer => 'Click the scale to answer';
+
+  @override
+  String get slider_tap_to_answer => 'Tap the scale to answer';
 }
