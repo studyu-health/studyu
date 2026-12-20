@@ -47,17 +47,22 @@ class _InterventionFormViewState() extends ConsumerState<InterventionFormView> {
                 children: [
                   // TODO: responsive layout (input field gets too small)
                   Expanded(
-                    child: ReactiveTextField(
-                      formControl:
-                          widget.formViewModel.interventionTitleControl,
-                      decoration: InputDecoration(
-                        hintText: tr.form_field_intervention_title,
+                    child: Semantics(
+                      label: tr.form_field_intervention_title,
+                      child: ReactiveTextField(
+                        formControl:
+                            widget.formViewModel.interventionTitleControl,
+                        decoration: InputDecoration(
+                          hintText: tr.form_field_intervention_title,
+                        ),
+                        inputFormatters: [
+                          LengthLimitingTextInputFormatter(200),
+                        ],
+                        validationMessages: widget
+                            .formViewModel
+                            .interventionTitleControl
+                            .validationMessages,
                       ),
-                      inputFormatters: [LengthLimitingTextInputFormatter(200)],
-                      validationMessages: widget
-                          .formViewModel
-                          .interventionTitleControl
-                          .validationMessages,
                     ),
                   ),
                   ReactiveFormConsumer(

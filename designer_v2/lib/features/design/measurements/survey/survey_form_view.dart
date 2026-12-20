@@ -50,14 +50,19 @@ class _MeasurementSurveyFormViewState()
               control: widget.formViewModel.surveyTitleControl,
               label: tr.form_field_measurement_survey_title,
               labelHelpText: tr.form_field_measurement_survey_title_tooltip,
-              input: ReactiveTextField(
-                formControl: widget.formViewModel.surveyTitleControl,
-                decoration: InputDecoration(
-                  hintText: tr.form_field_measurement_survey_title,
+              input: Semantics(
+                label: tr.form_field_measurement_survey_title,
+                child: ReactiveTextField(
+                  formControl: widget.formViewModel.surveyTitleControl,
+                  decoration: InputDecoration(
+                    hintText: tr.form_field_measurement_survey_title,
+                  ),
+                  inputFormatters: [LengthLimitingTextInputFormatter(200)],
+                  validationMessages: widget
+                      .formViewModel
+                      .surveyTitleControl
+                      .validationMessages,
                 ),
-                inputFormatters: [LengthLimitingTextInputFormatter(200)],
-                validationMessages:
-                    widget.formViewModel.surveyTitleControl.validationMessages,
               ),
             ),
             FormTableRow(

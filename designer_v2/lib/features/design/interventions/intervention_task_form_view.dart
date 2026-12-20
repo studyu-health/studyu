@@ -42,16 +42,19 @@ class _InterventionTaskFormViewState() extends State<InterventionTaskFormView> {
                   control: widget.formViewModel.taskTitleControl,
                   label: tr.form_field_intervention_task_title,
                   labelHelpText: tr.form_field_intervention_task_title_tooltip,
-                  input: ReactiveTextField(
-                    formControl: widget.formViewModel.taskTitleControl,
-                    decoration: InputDecoration(
-                      hintText: tr.form_field_intervention_task_title,
+                  input: Semantics(
+                    label: tr.form_field_intervention_task_title,
+                    child: ReactiveTextField(
+                      formControl: widget.formViewModel.taskTitleControl,
+                      decoration: InputDecoration(
+                        hintText: tr.form_field_intervention_task_title,
+                      ),
+                      inputFormatters: [LengthLimitingTextInputFormatter(200)],
+                      validationMessages: widget
+                          .formViewModel
+                          .taskTitleControl
+                          .validationMessages,
                     ),
-                    inputFormatters: [LengthLimitingTextInputFormatter(200)],
-                    validationMessages: widget
-                        .formViewModel
-                        .taskTitleControl
-                        .validationMessages,
                   ),
                 ),
                 FormTableRow(
