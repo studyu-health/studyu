@@ -93,45 +93,50 @@ class const InviteCodeFormView({
               labelHelpText: tr.form_field_code_tooltip,
               control: formViewModel.codeControl,
               input: isEditableCodeField
-                  ? ReactiveTextField(
-                      formControl: formViewModel.codeControl,
-                      inputFormatters: [
-                        TextInputFormatter.withFunction((_, value) {
-                          if (!value.composing.isCollapsed) return value;
-                          return value.copyWith(text: value.text.toUpperCase());
-                        }),
-                      ],
-                      validationMessages:
-                          formViewModel.codeControl.validationMessages,
-                      decoration: InputDecoration(
-                        helperText: '',
-                        suffixIcon: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Padding(
-                              padding: const EdgeInsets.only(right: 4.0),
-                              child: Tooltip(
-                                message: tr.action_copy_invite_code,
-                                child: IconButton(
-                                  splashRadius: 18.0,
-                                  onPressed: copyInviteCode,
-                                  icon: const Icon(Icons.copy_rounded),
+                  ? Semantics(
+                      label: tr.form_field_code,
+                      child: ReactiveTextField(
+                        formControl: formViewModel.codeControl,
+                        inputFormatters: [
+                          TextInputFormatter.withFunction((_, value) {
+                            if (!value.composing.isCollapsed) return value;
+                            return value.copyWith(
+                              text: value.text.toUpperCase(),
+                            );
+                          }),
+                        ],
+                        validationMessages:
+                            formViewModel.codeControl.validationMessages,
+                        decoration: InputDecoration(
+                          helperText: '',
+                          suffixIcon: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Padding(
+                                padding: const EdgeInsets.only(right: 4.0),
+                                child: Tooltip(
+                                  message: tr.action_copy_invite_code,
+                                  child: IconButton(
+                                    splashRadius: 18.0,
+                                    onPressed: copyInviteCode,
+                                    icon: const Icon(Icons.copy_rounded),
+                                  ),
                                 ),
                               ),
-                            ),
-                            Padding(
-                              padding: const EdgeInsets.only(right: 4.0),
-                              child: Material(
-                                color: Colors.transparent,
-                                child: IconButton(
-                                  splashRadius: 18.0,
-                                  tooltip: tr.action_regenerate_invite_code,
-                                  onPressed: formViewModel.regenerateCode,
-                                  icon: const Icon(Icons.refresh_rounded),
+                              Padding(
+                                padding: const EdgeInsets.only(right: 4.0),
+                                child: Material(
+                                  color: Colors.transparent,
+                                  child: IconButton(
+                                    splashRadius: 18.0,
+                                    tooltip: tr.action_regenerate_invite_code,
+                                    onPressed: formViewModel.regenerateCode,
+                                    icon: const Icon(Icons.refresh_rounded),
+                                  ),
                                 ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
                     )

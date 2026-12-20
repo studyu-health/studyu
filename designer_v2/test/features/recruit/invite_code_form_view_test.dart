@@ -57,31 +57,28 @@ void main() {
     );
   });
 
-  testWidgets('invite link and QR code follow the code field', (tester) async {
-    final study = Study('study-12345678', 'owner-id')..title = 'Test study';
-    final viewModel = InviteCodeFormViewModel(
-      study: study,
-      inviteCodeRepository: _FakeInviteCodeRepository(),
+  testWidgets('code field exposes its label to assistive tech', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final viewModel = await _pumpInviteCodeForm(
+      tester,
+      _FakeClipboardService(),
     );
-    final clipboard = _FakeClipboardService();
 
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [clipboardServiceProvider.overrideWithValue(clipboard)],
-        child: MaterialApp(
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: Scaffold(
-            body: ReactiveForm(
-              formGroup: viewModel.form,
-              child: SingleChildScrollView(
-                child: InviteCodeFormView(formViewModel: viewModel),
-              ),
-            ),
-          ),
-        ),
+    expect(
+      tester.getSemantics(find.byType(EditableText).first),
+      isSemantics(
+        label: tr.form_field_code,
+        value: viewModel.codeControl.value,
+        isTextField: true,
       ),
     );
+    await tester.pump(const Duration(milliseconds: 250));
+    semantics.dispose();
+  });
+
+  testWidgets('invite link and QR code follow the code field', (tester) async {
+    final clipboard = _FakeClipboardService();
+    final viewModel = await _pumpInviteCodeForm(tester, clipboard);
 
     await tester.enterText(find.byType(TextField).first, ' New-Code ');
     await tester.pump(const Duration(milliseconds: 250));
@@ -149,4 +146,34 @@ void main() {
 
     expect(clipboard.copiedText, 'NEW-CODE');
   });
+}
+
+Future<InviteCodeFormViewModel> _pumpInviteCodeForm(
+  WidgetTester tester,
+  _FakeClipboardService clipboard,
+) async {
+  final study = Study('study-12345678', 'owner-id')..title = 'Test study';
+  final viewModel = InviteCodeFormViewModel(
+    study: study,
+    inviteCodeRepository: _FakeInviteCodeRepository(),
+  );
+
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [clipboardServiceProvider.overrideWithValue(clipboard)],
+      child: MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: ReactiveForm(
+            formGroup: viewModel.form,
+            child: SingleChildScrollView(
+              child: InviteCodeFormView(formViewModel: viewModel),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+  return viewModel;
 }
