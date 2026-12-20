@@ -12,10 +12,7 @@ void main() {
     final task = QuestionnaireTask.withId()..title = 'Survey';
     final study = Study('study', 'user')
       ..status = StudyStatus.running
-      ..interventions = [
-        Intervention('a', 'A'),
-        Intervention('b', 'B'),
-      ]
+      ..interventions = [Intervention('a', 'A'), Intervention('b', 'B')]
       ..observations = [task];
     final subject = StudySubject.fromStudy(study, 'user', ['a', 'b'], null);
     final appState = AppState()..activeSubject = subject;
