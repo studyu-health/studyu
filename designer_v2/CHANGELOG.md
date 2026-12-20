@@ -1,3 +1,41 @@
+## 1.20.0
+
+ - **REFACTOR**(designer): Narrowed copied study return contract to study repository.
+ - **REFACTOR**(questionnaire): remove time format preset.
+ - **FIX**(designer): retain earlier copied drafts during reload failures and update tests.
+ - **FIX**: make study invite codes case-insensitive.
+ - **FIX**(designer): restrict icon removal and align title controls.
+ - **FIX**(designer): preserve icon picker search state.
+ - **FIX**(designer): update Material 3 navigation drawer.
+ - **FIX**(designer): remove redundant icon action tooltips.
+ - **FIX**(designer): await study publish completion.
+ - **FIX**(e2e): wait for publish follow-up dialog.
+ - **FIX**(ci): resolve e2e and analyzer failures.
+ - **FIX**(ci): stabilize designer e2e startup.
+ - **FIX**(designer): preserve newly added interventions when enabling blinding.
+ - **FIX**(designer): merge copied draft and pagination fixes.
+ - **FIX**(designer): Separated copied draft pagination and unified copy actions.
+ - **FIX**(designer): aligned copied rows with table interactions.
+ - **FIX**(designer): toggle intervention blinding from the label.
+ - **FIX**(designer): keep draft highlight out of pagination offset.
+ - **FIX**(designer): preserve draft highlight timer on reload failure.
+ - **FIX**(designer): highlight copied public study draft.
+ - **FIX**(designer): refine study icon picker action.
+ - **FIX**(designer): improve study title icon action.
+ - **FIX**(designer): remove date format preset.
+ - **FIX**(designer): correct Client Secret gender.
+ - **FIX**: use informal German.
+ - **FIX**(app): stop disposed preference updates.
+ - **FIX**: align regional preference behavior.
+ - **FIX**: serialize preference synchronization.
+ - **FIX**: stabilize date and time preferences.
+ - **FIX**(app): use locale-aware date formatting.
+ - **FIX**(designer): stabilize study title icon input.
+ - **FIX**: harden date time preferences.
+ - **FEAT**(designer): open study preview in new tab.
+ - **FEAT**: let researchers hide future intervention assignments.
+ - **FEAT**: persist date and time preferences.
+
 ## 1.19.0
 
  - **FIX**(designer): keep copied drafts visible when reload fails, expire their highlight, and preserve pagination offsets.
