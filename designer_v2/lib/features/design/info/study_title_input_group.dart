@@ -22,20 +22,24 @@ class const StudyTitleInputGroup({
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Expanded(
-          child: ReactiveTextField(
-            key: const ValueKey('study_title_text_field'),
-            formControl: titleControl,
-            decoration: InputDecoration(
-              hintText: tr.form_field_study_title,
-              constraints: const BoxConstraints(minHeight: controlHeight),
-              isDense: true,
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 16,
-                vertical: 12,
+          // The hint is the only label and disappears once a title is set.
+          child: Semantics(
+            label: tr.form_field_study_title,
+            child: ReactiveTextField(
+              key: const ValueKey('study_title_text_field'),
+              formControl: titleControl,
+              decoration: InputDecoration(
+                hintText: tr.form_field_study_title,
+                constraints: const BoxConstraints(minHeight: controlHeight),
+                isDense: true,
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 12,
+                ),
               ),
+              inputFormatters: [LengthLimitingTextInputFormatter(100)],
+              validationMessages: titleValidationMessages,
             ),
-            inputFormatters: [LengthLimitingTextInputFormatter(100)],
-            validationMessages: titleValidationMessages,
           ),
         ),
         const SizedBox(width: controlSpacing),

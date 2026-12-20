@@ -87,6 +87,31 @@ void main() {
     expect(controls.titleControl.value, 'SHAHRUKH STUDY');
   });
 
+  testWidgets('filled title field keeps its accessible label', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final controls = (
+      titleControl: FormControl<String>(value: 'Unnamed study'),
+      iconControl: FormControl<IconOption>(),
+    );
+
+    await tester.pumpWidget(_buildHarness(controls));
+
+    expect(
+      tester.getSemantics(
+        find.descendant(
+          of: _titleFieldFinder(),
+          matching: find.byType(EditableText),
+        ),
+      ),
+      isSemantics(
+        label: tr.form_field_study_title,
+        value: 'Unnamed study',
+        isTextField: true,
+      ),
+    );
+    semantics.dispose();
+  });
+
   testWidgets('title validation still renders below fixed height field', (
     tester,
   ) async {
