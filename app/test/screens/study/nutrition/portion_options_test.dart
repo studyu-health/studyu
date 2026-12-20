@@ -17,14 +17,9 @@ void main() {
           fdcId: 1,
           dataType: 'SR Legacy',
           foodPortions: [
+            UsdaFoodPortion(id: 1, amount: 1, gramWeight: 81, modifier: 'cup'),
             UsdaFoodPortion(
-              sequenceNumber: 1,
-              amount: 1,
-              gramWeight: 81,
-              modifier: 'cup',
-            ),
-            UsdaFoodPortion(
-              sequenceNumber: 2,
+              id: 2,
               amount: 0.33,
               gramWeight: 27,
               modifier: 'cup',
@@ -62,7 +57,7 @@ void main() {
       expect(options[2].reference, '0.33 cup');
       expect(options[2].label(de), '0,33 Cup (US)');
       expect(options[2].totalLabel(de, 2), '2 × 0,33 Cup (US) · 54 g');
-      expect(options[3].unit, 'household:3');
+      expect(options[3].unit, 'household:id:3');
       expect(options[3].totalLabel(de, 2), '2 Cups (US), sliced (300 g)');
       expect(options[4].label(de), 'Cup (US) (8 fl oz)');
       expect(
@@ -78,6 +73,56 @@ void main() {
       );
     },
   );
+
+  for (final (fdcId, id, grams, description, modifier) in [
+    (168789, 83785, 142.0, '1 cup', 'cup'),
+    (168790, 83786, 141.0, '1 cup', null),
+    (168796, 83793, 141.0, '1 cup', 'cup'),
+    (169239, 84494, 94.0, '1 package', 'package'),
+  ]) {
+    test('USDA $fdcId uses one portion for a zero amount', () {
+      final food = convertUsdaToFoodEntry(
+        UsdaFoodItem(
+          fdcId: fdcId,
+          dataType: 'SR Legacy',
+          foodPortions: [
+            UsdaFoodPortion(
+              id: id,
+              amount: 0,
+              gramWeight: grams,
+              portionDescription: description,
+              modifier: modifier,
+            ),
+          ],
+        ),
+      );
+      final option = portionOptionsFor(food)[1];
+      expect(option.grams, grams);
+      expect(option.reference, description);
+      expect(option.label(de), modifier == 'package' ? 'package' : 'Cup (US)');
+      if (description == '1 cup') {
+        expect(
+          option.totalLabel(de, 2),
+          '2 Cups (US) (${(2 * grams).toInt()} g)',
+        );
+      }
+    });
+  }
+
+  test('USDA skips portions without a positive row ID', () {
+    final options = householdOptions([
+      for (final id in [null, 0, -1, 42])
+        <String, dynamic>{
+          'id': id,
+          'sequenceNumber': 1,
+          'amount': -1,
+          'gramWeight': 15,
+          'modifier': 'tablespoon',
+        },
+    ]);
+    expect(options.single.unit, 'household:id:42');
+    expect(options.single.label(de), 'EL');
+  });
 
   FoodEntry off(
     String? text,
@@ -220,7 +265,7 @@ void main() {
       final options = portionOptionsFor(food);
       expect(options.map((o) => o.unit), [
         'g',
-        'household:1',
+        'household:id:1',
         'measure:handful',
         'measure:tsp',
       ]);

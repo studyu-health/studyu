@@ -154,6 +154,63 @@ void main() {
     },
   );
 
+  for (final (fdcId, halfId, fullId) in [
+    (323444, 119037, 119038),
+    (746766, 187496, 187497),
+  ]) {
+    testWidgets('USDA $fdcId reopens the full cup with shared sequence 3', (
+      tester,
+    ) async {
+      final food = convertUsdaToFoodEntry(
+        UsdaFoodItem(
+          fdcId: fdcId,
+          dataType: 'Foundation',
+          description: 'Ricotta, whole milk',
+          foodPortions: [
+            for (final (id, amount, grams) in [
+              (halfId, 0.5, 129.0),
+              (fullId, 1.0, 258.0),
+            ])
+              UsdaFoodPortion(
+                id: id,
+                sequenceNumber: 3,
+                amount: amount,
+                gramWeight: grams,
+                measureUnit: 'cup',
+              ),
+          ],
+        ),
+      );
+      final options = portionOptionsFor(food);
+      final logged = FoodEntry.fromJson(food.toJson())
+        ..amount = 1
+        ..unit = options[2].unit
+        ..servingSizeGrams = options[2].grams
+        ..portionReference = options[2].reference;
+      FoodEntry? result;
+      await pumpSheet(
+        tester,
+        food: logged,
+        action: FoodQuantityAction.updateSelection,
+        onResult: (value) => result = value,
+      );
+      await tester.tap(find.text('Save changes'));
+      await tester.pumpAndSettle();
+      final saved = result!;
+      expect(saved.servingSizeGrams, 258);
+      expect(saved.portionReference, '1 cup');
+      expect(saved.unit, 'household:id:$fullId');
+      expect(options[1].unit, 'household:id:$halfId');
+      expect(loggedPortionOption(saved, options)?.household?.id, fullId);
+      expect(canonicalFoodSelectionKey(saved), canonicalFoodSelectionKey(food));
+      final half = FoodEntry.fromJson(saved.toJson())
+        ..unit = options[1].unit
+        ..servingSizeGrams = 129
+        ..portionReference = '0.5 cup';
+      expect(applyNutritionFoodSnapshot(saved, half).servingSizeGrams, 258);
+    });
+  }
+
   testWidgets(
     'USDA details persist across unit switches, snapshots and edits',
     (tester) async {
@@ -192,7 +249,7 @@ void main() {
       await tester.pumpAndSettle();
       final logged = result!;
       expect(logged.amount, closeTo(20 / 13.5, 1e-10));
-      expect(logged.unit, 'household:1');
+      expect(logged.unit, 'household:id:100');
       expect(logged.portionReference, '1 tablespoon');
       expect(logged.servingSizeGrams, 13.5);
       expect(
@@ -288,7 +345,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Save changes'));
     await tester.pumpAndSettle();
-    expect(result!.unit, 'household:1');
+    expect(result!.unit, 'household:id:1');
     expect(result!.amount, 2);
     expect(result!.nutrition.energyKcal, closeTo(27 * 8.84, 0.001));
     expect(food.unit, 'measure:tbsp');
@@ -416,7 +473,7 @@ void main() {
       edited.originalValues['foodPortions'],
       details.toJson()['foodPortions'],
     );
-    expect(edited.unit, 'household:1');
+    expect(edited.unit, 'household:id:1');
     expect(edited.amount, 2);
     expect(edited.nutrition.energyKcal, closeTo(238.68, 1e-10));
   });

@@ -254,13 +254,13 @@ void main() {
             energy: 150,
           )
           ..source = FoodSource.usda
-          ..unit = 'household:1'
+          ..unit = 'household:id:1'
           ..servingSizeGrams = 15
           ..portionReference = '1 tablespoon'
           ..portionEstimationMethod = PortionEstimationMethod.householdMeasure
           ..originalValues = {
             'foodPortions': [
-              {'sequenceNumber': 1, 'gramWeight': 15, 'modifier': 'tablespoon'},
+              {'id': 1, 'gramWeight': 15, 'modifier': 'tablespoon'},
             ],
           };
 
@@ -275,7 +275,7 @@ void main() {
 
         final updated = applyNutritionFoodSnapshot(logged, definition);
 
-        expect(updated.unit, 'household:1');
+        expect(updated.unit, 'household:id:1');
         expect(updated.amount, 2);
         expect(updated.servingSizeGrams, grams);
         expect(updated.portionReference, '1 spoon');
@@ -290,7 +290,7 @@ void main() {
 
     test('different household units require two known weights', () {
       final definition = normalizeNutritionFoodDefinition(logged)
-        ..unit = 'household:2'
+        ..unit = 'household:id:2'
         ..servingSizeGrams = 0
         ..portionReference = '1 teaspoon'
         ..nutrition.energyKcal = 50;

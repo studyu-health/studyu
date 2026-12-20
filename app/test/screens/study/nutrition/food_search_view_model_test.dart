@@ -51,6 +51,21 @@ void main() {
     },
   );
 
+  for (final (fdcId, carbs) in [(2727566, -0.47505), (2727576, -0.705)]) {
+    test('USDA $fdcId treats negative carbohydrates as unavailable', () {
+      final source = UsdaFoodItem(
+        fdcId: fdcId,
+        dataType: 'Foundation',
+        foodNutrients: [UsdaFoodNutrient(nutrientId: 1005, value: carbs)],
+      );
+      final food = convertUsdaToFoodEntry(source);
+      expect(food.nutrition.unavailableNutrients, contains('carbs'));
+      expect(food.nutrition.carbs, greaterThanOrEqualTo(0));
+      expect(source.hasNutrient(1005), isFalse);
+      expect(source.getNutrientValue(1005), isNull);
+    });
+  }
+
   test('USDA without a serving keeps the nutrition per 100 g', () {
     final food = convertUsdaToFoodEntry(
       UsdaFoodItem(

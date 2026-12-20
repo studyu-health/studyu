@@ -35,22 +35,19 @@ class const PortionOption({
   bool get isWeight => kind == PortionKind.weight;
   bool get suspicious =>
       source == PortionConversionSource.sourceServing && size == 100;
-  String get unit =>
-      customUnit ??
-      (measure != null
-          ? 'measure:$measure'
-          : isWeight
-          ? basis
-          : household == null
-          ? kind.name
-          : 'household:${household!.sequenceNumber ?? household!.id}');
+  String get unit {
+    // USDA can assign the same sequence number to different portions.
+    if (household != null) return 'household:id:${household!.id!}';
+    if (measure != null) return 'measure:$measure';
+    return customUnit ?? (isWeight ? basis : kind.name);
+  }
+
   double get grams => basis == 'g' ? size ?? 0 : 0;
 
   bool get _isRaw =>
       rawLabel != null ||
       (household != null &&
-          (household!.amount != null && household!.amount != 1 ||
-              _lead(household!) == null));
+          (_householdAmount(household!) != 1 || _lead(household!) == null));
 
   String label(AppLocalizations l10n, [double amount = 1]) =>
       rawLabel ??
@@ -97,13 +94,25 @@ class const PortionOption({
   }
 }
 
-String _measureText(UsdaFoodPortion row) {
+double _householdAmount(UsdaFoodPortion row) =>
+    positiveQuantity(row.amount) ?? 1;
+
+String _rawMeasureText(UsdaFoodPortion row) {
   for (final text in [row.modifier, row.portionDescription, row.measureUnit]) {
     if (text != null && text.trim().isNotEmpty && text != 'undetermined') {
       return text.trim();
     }
   }
   return '';
+}
+
+String _measureText(UsdaFoodPortion row) {
+  // A portion description can already include the amount, e.g. "1 cup".
+  final text = _rawMeasureText(row);
+  final prefix = '${formatFoodNumber(_householdAmount(row))} ';
+  return text.startsWith(prefix)
+      ? text.substring(prefix.length).trimLeft()
+      : text;
 }
 
 final _measureLead = RegExp(
@@ -135,23 +144,22 @@ String _householdLabel(
     final separator = rest.startsWith('(') ? ' ' : ', ';
     text = rest.isEmpty ? word : '$word$separator$rest';
   }
-  if (row.amount == null || row.amount == 1) return text;
-  final value = formatFoodNumber(row.amount!);
+  final amount = _householdAmount(row);
+  if (amount == 1) return lead == null ? _rawMeasureText(row) : text;
+  final value = formatFoodNumber(amount);
   return '${l10n.localeName == 'de' ? value.replaceFirst('.', ',') : value} $text';
 }
 
 Iterable<PortionOption> householdOptions(Object? rows) sync* {
   if (rows is! List) return;
   for (final json in rows.whereType<Map<String, dynamic>>()) {
+    final id = json['id'];
+    if (id is! int || id <= 0) continue;
     final row = UsdaFoodPortion.fromJson(json);
     final grams = positiveQuantity(row.gramWeight);
     final text = _measureText(row);
-    if (grams == null ||
-        text.isEmpty ||
-        (row.sequenceNumber ?? row.id) == null) {
-      continue;
-    }
-    final amount = positiveQuantity(row.amount) ?? 1.0;
+    if (grams == null || text.isEmpty) continue;
+    final amount = _householdAmount(row);
     yield PortionOption(
       kind: PortionKind.household,
       household: row,
@@ -260,10 +268,9 @@ final _fluidOunce = RegExp(
 );
 
 String? specificMeasureKey(PortionOption option) {
-  if ((option.household?.amount ?? 1) != 1) return null;
-  final text = option.household == null
-      ? option.reference ?? ''
-      : _measureText(option.household!);
+  final row = option.household;
+  if (row != null && _householdAmount(row) != 1) return null;
+  final text = row == null ? option.reference ?? '' : _measureText(row);
   return switch (_specificMeasure.firstMatch(text.trim())?[1]?.toLowerCase()) {
     null => null,
     'handful' || 'handfuls' || 'handvoll' || '한 줌' => 'handful',
@@ -329,7 +336,7 @@ List<PortionOption> portionOptionsFor(FoodEntry food) {
       customSize == null &&
       food.unit != 'serving' &&
       food.unit != 'package' &&
-      !food.unit.startsWith('household:')) {
+      !food.unit.startsWith('household:id:')) {
     return [];
   }
   final basis =
