@@ -182,6 +182,9 @@ routine agent sessions and use hooks, CI, and package permissions for hard enfor
 
 - Keep shared model and serialization contracts compatible with both frontends and active study
   data unless a breaking change is explicitly intended.
+- Until nutrition tracking is released to production, nutrition data exists only in development
+  environments. Do not add backward-compatibility code for older nutrition entries. Remove this
+  rule when nutrition tracking is released.
 - Run `fvm dart run melos generate` after model or annotation changes and commit tracked output.
 - Prefer package-level tests for serialization and public model behavior.
 
