@@ -2921,14 +2921,15 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get nutrition_daily_average => 'Average across completed days';
+  String get nutrition_daily_average =>
+      'Average across completed days with known values';
 
   @override
   String get nutrition_energy_by_study_day => 'Energy by study day';
 
   @override
   String nutrition_average_value(String value) {
-    return 'Average $value across completed days';
+    return 'Average $value across completed days with known values';
   }
 
   @override
@@ -2943,7 +2944,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String nutrition_average_per_recorded_day(String value) {
-    return 'Average $value per completed day';
+    return 'Average $value across completed days with known values';
   }
 
   @override
@@ -2976,7 +2977,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get nutrition_statistics_help_message =>
-      'Averages include only completed study days. Today appears in charts as ‘Today so far’ and is excluded from averages until the diary is complete. Missing days are left blank.';
+      'Averages include only completed study days with a known value for the nutrient. Today appears in charts as ‘Today so far’ and is excluded from averages until the diary is complete. Missing days are left blank.';
 
   @override
   String nutrition_kcal_per_day(String value) {
@@ -3105,6 +3106,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get food_quantity_edit_amount => 'Edit amount';
+
+  @override
+  String food_quantity_nutrition_per_100(Object unit) {
+    return 'Nutrition per 100 $unit';
+  }
 
   @override
   String food_quantity_nutrition_for_amount(Object amount, Object unit) {
@@ -3635,4 +3641,86 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get slider_tap_to_answer => 'Tap the scale to answer';
+
+  @override
+  String get food_quantity_package => 'package';
+
+  @override
+  String get food_quantity_packages => 'packages';
+
+  @override
+  String get food_quantity_volume => 'Volume';
+
+  @override
+  String get food_quantity_label_info => 'Package information';
+
+  @override
+  String get food_quantity_choose_unit => 'Choose unit';
+
+  @override
+  String get food_quantity_source_fields => 'Source fields';
+
+  @override
+  String get food_quantity_reference_hint => '= reference 100?';
+
+  @override
+  String get food_quantity_usda_cup => 'cup (US)';
+
+  @override
+  String get food_quantity_usda_cups => 'cups (US)';
+
+  @override
+  String get food_quantity_usda_slice => 'slice';
+
+  @override
+  String get food_quantity_usda_slices => 'slices';
+
+  @override
+  String get food_quantity_usda_tablespoon => 'tbsp';
+
+  @override
+  String get food_quantity_usda_teaspoon => 'tsp';
+
+  @override
+  String get food_quantity_usda_portions => 'Portions · USDA';
+
+  @override
+  String get food_quantity_own_portion => 'Custom portion';
+
+  @override
+  String get food_quantity_portion_name => 'Portion name';
+
+  @override
+  String get food_quantity_remember_portion => 'Remember for this food';
+
+  @override
+  String get food_quantity_use_portion => 'Use portion';
+
+  @override
+  String food_quantity_handful(num amount) {
+    String _temp0 = intl.Intl.pluralLogic(
+      amount,
+      locale: localeName,
+      other: 'handfuls',
+      one: 'handful',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get food_quantity_weight_unknown => 'Weight unknown';
+
+  @override
+  String get food_quantity_measures => 'Household measures';
+
+  @override
+  String food_entries_without_nutrition(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count entries without nutrition data',
+      one: '1 entry without nutrition data',
+    );
+    return '$_temp0';
+  }
 }

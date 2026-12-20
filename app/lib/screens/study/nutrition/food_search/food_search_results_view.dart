@@ -97,6 +97,7 @@ class const _HistoryFoodCard({
           SelectionQuantityControl(
             name: food.name,
             quantity: selected.amount,
+            weightUnit: foodControlUnit(selected.baseFood),
             quantityStyle: theme.textTheme.titleMedium,
             onIncrement: onIncrement,
             onDecrement: onDecrement,
@@ -149,6 +150,7 @@ class const _FoodResultCard({
         final item? => SelectionQuantityControl(
           name: result.name,
           quantity: item.amount,
+          weightUnit: foodControlUnit(item.baseFood),
           quantityStyle: theme.textTheme.titleMedium,
           onIncrement: onIncrement,
           onDecrement: onDecrement,

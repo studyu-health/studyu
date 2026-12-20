@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:studyu_app/screens/study/nutrition/nutrition_food_repository.dart';
 import 'package:studyu_app/screens/study/nutrition/template_view_model.dart';
+import 'package:studyu_app/util/nutrition_food_snapshots.dart';
 import 'package:studyu_core/core.dart';
 
 import 'fake_nutrition_food_repository.dart';
@@ -118,7 +119,12 @@ void main() {
   test(
     'creating a template expands saved meals into leaf ingredients',
     () async {
-      final ingredient = _foodEntry(id: 'ingredient', originalValues: {});
+      final ingredient = _foodEntry(
+        id: 'ingredient',
+        originalValues: const {
+          savedPortionKey: {'name': 'Private'},
+        },
+      );
       final recipe =
           _foodEntry(
               id: 'recipe',
@@ -156,6 +162,8 @@ void main() {
         FoodEntryType.singleIngredient,
       );
       expect(prototype.componentSnapshots!.single.amount, 2);
+      expect(prototype.componentSnapshots!.single.originalValues, isEmpty);
+      expect(ingredient.originalValues, contains(savedPortionKey));
       expect(prototype.componentFoods!.single.foodId, ingredient.foodId);
       expect(prototype.nutrition.energyKcal, 200);
     },
@@ -200,6 +208,41 @@ void main() {
       await first.loadAllTemplates();
       expect(first.foodTemplates.single.name, 'Renamed');
       expect(await repository.loadTemplates('other-user'), isEmpty);
+    },
+  );
+
+  test(
+    'external selection needs one compatible copy with a valid preference',
+    () async {
+      FoodEntry product(String id) => _foodEntry(id: id, originalValues: {})
+        ..source = FoodSource.openfoodfacts
+        ..externalId = 'code'
+        ..unit = 'g'
+        ..servingSizeGrams = 1;
+      final fresh = product('fresh');
+      final preferred = product('preferred')..nutrition.energyKcal = 20;
+      final other = product('other')..nutrition.energyKcal = 50;
+      final repository = FakeNutritionFoodRepository([
+        _template(id: preferred.foodId, prototype: preferred),
+      ]);
+      final model = TemplateViewModel(
+        userId: 'test-user',
+        repository: repository,
+      );
+      addTearDown(model.dispose);
+      await model.loadAllTemplates();
+      final portion = {
+        'basis': 'g',
+        'size': 25,
+        'name': '',
+        'unit': 'custom:bowl',
+      };
+      preferred.originalValues[savedPortionKey] = portion;
+      expect(model.quantityReference(fresh), same(fresh));
+      portion['name'] = 'Bowl';
+      expect(model.quantityReference(fresh).foodId, preferred.foodId);
+      await model.saveFoodAsTemplate(name: other.name, food: other);
+      expect(model.quantityReference(fresh), same(fresh));
     },
   );
 

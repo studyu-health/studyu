@@ -1079,9 +1079,9 @@
       }
     }
   },
-  "nutrition_daily_average": "Durchschnitt abgeschlossener Tage",
+  "nutrition_daily_average": "Durchschnitt für abgeschlossene Tage mit bekannten Werten",
   "nutrition_energy_by_study_day": "Energie pro Studientag",
-  "nutrition_average_value": "Durchschnitt {value} über abgeschlossene Tage",
+  "nutrition_average_value": "Durchschnitt {value} für abgeschlossene Tage mit bekannten Werten",
   "@nutrition_average_value": {
     "placeholders": {
       "value": {
@@ -1092,7 +1092,7 @@
   "nutrition_tap_bar_hint": "Tippen Sie auf einen Balken, um den Wert anzuzeigen oder den Tag zu öffnen.",
   "nutrition_nutrient_trend": "Nährstoffverlauf",
   "nutrition_carbs": "Kohlenhydrate",
-  "nutrition_average_per_recorded_day": "Durchschnitt {value} pro abgeschlossenem Tag",
+  "nutrition_average_per_recorded_day": "Durchschnitt {value} für abgeschlossene Tage mit bekannten Werten",
   "@nutrition_average_per_recorded_day": {
     "placeholders": {
       "value": {
@@ -1131,7 +1131,7 @@
     }
   },
   "nutrition_view_day_hint": "Drücken Sie die Eingabetaste, um diesen Tag zu öffnen.",
-  "nutrition_statistics_help_message": "Durchschnittswerte berücksichtigen nur abgeschlossene Studientage. Der heutige Tag erscheint in Diagrammen als ‚Heute bisher‘ und wird erst nach Abschluss des Tagebuchs in Durchschnittswerte einbezogen. Fehlende Tage bleiben leer.",
+  "nutrition_statistics_help_message": "Für jeden Nährstoff zählen nur abgeschlossene Studientage mit einem bekannten Wert. Der heutige Tag erscheint in Diagrammen als ‚Heute bisher‘ und wird erst nach Abschluss des Tagebuchs in Durchschnittswerte einbezogen. Fehlende Tage bleiben leer.",
   "nutrition_kcal_per_day": "{value} kcal/Tag",
   "@nutrition_kcal_per_day": {
     "placeholders": {
@@ -1190,6 +1190,7 @@
   "food_quantity_increase_weight": "Gewicht pro Portion erhöhen",
   "food_selection_collapse": "Ausgewählte Lebensmittel einklappen",
   "food_quantity_edit_amount": "Menge bearbeiten",
+  "food_quantity_nutrition_per_100": "Nährwerte pro 100 {unit}",
   "food_quantity_nutrition_for_amount": "Nährwerte für {amount} {unit}",
   "food_selection_items_count": "{count, plural, =1 {1 Lebensmittel} other {{count} Lebensmittel}}",
   "nutrition_add_food_or_saved_meal": "Element hinzufügen",
@@ -1382,5 +1383,27 @@
   "nutrition_assisted_move_photo_earlier": "Nach vorn",
   "nutrition_assisted_move_photo_later": "Nach hinten",
   "slider_click_to_answer": "Klicke auf die Skala, um zu antworten",
-  "slider_tap_to_answer": "Tippe auf die Skala, um zu antworten"
+  "slider_tap_to_answer": "Tippe auf die Skala, um zu antworten",
+  "food_quantity_package": "Packung",
+  "food_quantity_packages": "Packungen",
+  "food_quantity_volume": "Volumen",
+  "food_quantity_label_info": "Packungsangabe",
+  "food_quantity_choose_unit": "Einheit wählen",
+  "food_quantity_source_fields": "Quellfelder",
+  "food_quantity_reference_hint": "= Bezugsgröße 100?",
+  "food_quantity_usda_cup": "Cup (US)",
+  "food_quantity_usda_cups": "Cups (US)",
+  "food_quantity_usda_slice": "Scheibe",
+  "food_quantity_usda_slices": "Scheiben",
+  "food_quantity_usda_tablespoon": "EL",
+  "food_quantity_usda_teaspoon": "TL",
+  "food_quantity_usda_portions": "Portionen · USDA",
+  "food_quantity_own_portion": "Eigene Portion",
+  "food_quantity_portion_name": "Name der Portion",
+  "food_quantity_remember_portion": "Für dieses Lebensmittel merken",
+  "food_quantity_use_portion": "Portion übernehmen",
+  "food_quantity_handful": "Handvoll",
+  "food_quantity_weight_unknown": "Gewicht unbekannt",
+  "food_quantity_measures": "Haushaltsmaße",
+  "food_entries_without_nutrition": "{count, plural, =1 {1 Eintrag ohne Nährwerte} other {{count} Einträge ohne Nährwerte}}"
 }

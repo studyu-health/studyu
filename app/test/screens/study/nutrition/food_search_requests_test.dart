@@ -16,8 +16,10 @@ import 'package:studyu_app/screens/study/nutrition/food_library.dart';
 import 'package:studyu_app/screens/study/nutrition/food_search/food_search_requests.dart';
 import 'package:studyu_app/screens/study/nutrition/food_search_screen.dart';
 import 'package:studyu_app/screens/study/nutrition/nutrition_food_repository.dart';
+import 'package:studyu_app/screens/study/nutrition/portion_options.dart';
 import 'package:studyu_app/screens/study/nutrition/template_view_model.dart';
 import 'package:studyu_app/services/usda_api_service.dart';
+import 'package:studyu_app/util/nutrition_food_snapshots.dart';
 import 'package:studyu_core/core.dart' as studyu;
 
 void main() {
@@ -33,6 +35,56 @@ void main() {
       OpenFoodAPIConfiguration.userAgent = originalAgent;
     });
   });
+
+  test(
+    'OFF text search preserves both units through a food snapshot',
+    () async {
+      transport.product = {
+        'code': '4011800000578',
+        'product_name': 'Nuts & Protein Chocolate',
+        'serving_size': '35g',
+        'serving_quantity': '35',
+        'serving_quantity_unit': 'g',
+        'product_quantity': 105,
+        'product_quantity_unit': 'g',
+      };
+      final model = FoodSearchViewModel(usdaConfigured: false);
+      addTearDown(model.dispose);
+      await model.retry('Nuts');
+      final converted = convertFoodResultToFoodEntry(model.results.single);
+      final entry = studyu.FoodEntry.fromJson(converted.toJson());
+      expect(entry.unit, 'serving');
+      expect(entry.servingSizeGrams, 35);
+      expect(entry.originalValues['serving_quantity_unit'], 'g');
+      expect(entry.originalValues['product_quantity_unit'], 'g');
+      expect(entry.originalValues['product_quantity'], 105);
+    },
+  );
+
+  test(
+    'OFF preserves comma decimals in serving and package quantities',
+    () async {
+      transport.product = {
+        'code': '4011800000578',
+        'product_name': 'Nuts',
+        'serving_size': '1 scoop',
+        'serving_quantity': '12,5',
+        'serving_quantity_unit': 'g',
+        'product_quantity': '71,4',
+        'product_quantity_unit': 'g',
+      };
+      final model = FoodSearchViewModel(usdaConfigured: false);
+      addTearDown(model.dispose);
+      await model.retry('Nuts');
+      final entry = convertFoodResultToFoodEntry(model.results.single);
+      expect(entry.servingSizeGrams, 12.5);
+      expect(entry.portionReference, '1 scoop');
+      expect(
+        portionOptionsFor(entry).singleWhere((o) => o.unit == 'package').size,
+        71.4,
+      );
+    },
+  );
 
   for (final code in ['de', 'en', 'unsupported']) {
     test('text and barcode requests use $code with English fallback', () async {
@@ -55,7 +107,15 @@ void main() {
         final fields = request['fields']!.split(',');
         expect(
           fields,
-          containsAll(['product_name', 'product_name_en', 'nutrition']),
+          containsAll([
+            'product_name',
+            'product_name_en',
+            'nutrition',
+            'serving_quantity',
+            'serving_quantity_unit',
+            'product_quantity',
+            'product_quantity_unit',
+          ]),
         );
         expect(fields, isNot(contains('nutriments')));
         if (code == 'de') expect(fields, contains('product_name_de'));
@@ -169,6 +229,84 @@ void main() {
         expect(find.text('Apfel'), findsOneWidget);
       },
     );
+  }
+
+  for (final first in ['library', 'database', 'seed']) {
+    testWidgets('a saved portion uses one tray row with $first first', (
+      tester,
+    ) async {
+      final model = TemplateViewModel(
+        userId: 'subject',
+        repository: PreviewNutritionFoodRepository(),
+      );
+      final appState = AppState();
+      addTearDown(model.dispose);
+      addTearDown(appState.dispose);
+      final food =
+          convertOpenFoodFactsToFoodEntry(Product.fromJson(transport.product))
+            ..name = 'Apple copy'
+            ..originalValues[savedPortionKey] = {
+              'basis': 'g',
+              'size': 25,
+              'name': 'Slice',
+              'unit': 'custom:slice',
+            };
+      await model.saveFoodAsTemplate(name: food.name, food: food);
+      final seed = studyu.FoodEntry.fromJson(food.toJson())
+        ..unit = 'custom:slice'
+        ..amount = 1
+        ..servingSizeGrams = 25
+        ..portionReference = 'Slice'
+        ..originalValues = {};
+      await tester.pumpWidget(
+        ChangeNotifierProvider.value(
+          value: appState,
+          child: _app(
+            home: FoodSearchScreen(
+              templateViewModel: model,
+              mealLabel: 'Lunch',
+              initialFoods: [if (first == 'seed') seed],
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).first, 'Apple');
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      if (first != 'seed') {
+        final name = first == 'library' ? food.name : 'Apple';
+        final item = find.descendant(
+          of: find.byType(ListView).first,
+          matching: find.text(name),
+        );
+        await tester.ensureVisible(item);
+        await tester.tap(item);
+        await tester.pumpAndSettle();
+        await tester.tap(find.widgetWithText(FilledButton, 'Add to Lunch'));
+        await tester.pumpAndSettle();
+      }
+      final other = first == 'database' ? food.name : 'Apple';
+      final increment = find.descendant(
+        of: find.byType(ListView).first,
+        matching: find.byTooltip(l10n.food_selection_increment(other)),
+      );
+      await tester.ensureVisible(increment);
+      await tester.tap(increment);
+      await tester.pumpAndSettle();
+      final card = tester.widget<FoodLibraryItemCard>(
+        find.byType(FoodLibraryItemCard),
+      );
+      expect(card.selectedQuantity, 1.5);
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('selection-header-semantics')),
+          matching: find.textContaining(l10n.food_selection_items_count(1)),
+        ),
+        findsOneWidget,
+      );
+    });
   }
 
   testWidgets(
@@ -349,10 +487,11 @@ void main() {
     );
   }
 
-  for (final (per, serving, grams, calories, portion) in [
-    ('100g', '50 g', 50.0, 62.5, '50 g'),
-    ('100g', '1 cup (200 mL)', 100.0, 125.0, null),
-    ('100ml', '1 cup (200 mL)', 0.0, 250.0, '1 cup (200 mL)'),
+  for (final (per, serving, unit, gramsPerUnit, amount, calories, portion) in [
+    ('100g', '50 g', 'serving', 50.0, 1, 62.5, '50 g'),
+    ('100g', '1 cup (200 mL)', 'g', 1.0, 80, 100.0, null),
+    ('100ml', '1 cup (200 mL)', 'serving', 0.0, 1, 250.0, '1 cup (200 mL)'),
+    ('100ml', null, 'ml', 0.0, 80, 100.0, null),
   ]) {
     testWidgets(
       'barcode retains its nutrition basis across selection ($per, $serving)',
@@ -364,6 +503,10 @@ void main() {
           'code': '0123456789012',
           'product_name_en': 'Test drink',
           'serving_size': serving,
+          if (serving != null) ...{
+            'serving_quantity': serving == '50 g' ? 50 : 200,
+            'serving_quantity_unit': serving == '50 g' ? 'g' : 'ml',
+          },
           'nutrition': {
             'aggregated_set': {
               'preparation': 'as_sold',
@@ -421,9 +564,26 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        final metadata = grams > 0
-            ? '${grams.toInt()} g · ${calories.round()} kcal'
-            : '$portion · ${calories.round()} kcal';
+        final sheet = find.byType(BottomSheet);
+        if (unit != 'serving') {
+          expect(find.text('Nutrition per 100 $unit'), findsOneWidget);
+          await tester.enterText(
+            find.descendant(of: sheet, matching: find.byType(TextField)),
+            '$amount',
+          );
+          await tester.pump();
+        }
+        await tester.tap(
+          find.descendant(of: sheet, matching: find.byType(FilledButton)),
+        );
+        await tester.pumpAndSettle();
+        final quantity = switch (unit) {
+          'serving' when gramsPerUnit > 0 =>
+            '1 serving (${gramsPerUnit.toInt()} g)',
+          'serving' => portion!,
+          _ => '$amount $unit',
+        };
+        final metadata = '$quantity · ${calories.round()} kcal';
         expect(find.text('Test drink'), findsOneWidget);
         expect(find.text(metadata), findsOneWidget);
 
@@ -431,7 +591,9 @@ void main() {
           find.widgetWithText(FilledButton, 'Add 1 item to entry'),
         );
         await tester.pumpAndSettle();
-        expect(foods.single.servingSizeGrams, grams);
+        expect(foods.single.unit, unit);
+        expect(foods.single.amount, amount);
+        expect(foods.single.servingSizeGrams, gramsPerUnit);
         expect(foods.single.portionReference, portion);
         expect(foods.single.nutrition.energyKcal, calories);
 

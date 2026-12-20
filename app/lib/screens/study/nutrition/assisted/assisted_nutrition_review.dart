@@ -436,7 +436,10 @@ class _AssistedNutritionReviewState() extends State<AssistedNutritionReview> {
     final textTheme = Theme.of(context).textTheme;
     final reference = food.portionReference?.trim();
     final portion =
-        food.amount == 1 && reference != null && reference.isNotEmpty
+        food.amount == 1 &&
+            reference != null &&
+            reference.isNotEmpty &&
+            portionOptionsFor(food).isEmpty
         ? reference
         : foodTotalPortion(_l10n, food, 1);
     return Row(

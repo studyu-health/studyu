@@ -21,6 +21,27 @@ void main() {
     );
   });
 
+  test('weight units display the logged amount even without a gram value', () {
+    final weighed = _food(amount: 60, servingSizeGrams: 1)..unit = 'g';
+    final drink = _food(amount: 125, servingSizeGrams: 0)..unit = 'ml';
+
+    expect(foodTotalPortion(l10n, weighed, 2), '120 g');
+    expect(foodTotalGrams(weighed, 2), 120);
+    expect(foodTotalPortion(l10n, drink, 2), '250 ml');
+    expect(foodTotalGrams(drink, 2), isNull);
+  });
+
+  test('legacy unit labels do not override the stored gram conversion', () {
+    for (final unit in ['g', 'ml']) {
+      final food = _food(amount: 2)..unit = unit;
+      expect(foodTotalPortion(l10n, food, 1), '200 g');
+    }
+  });
+
+  test('positive weights below display precision do not become zero', () {
+    expect(formatFoodNumber(0.00004), '0.00004');
+  });
+
   test('food metadata localizes the serving fallback', () {
     final food = _food(amount: 2, portionReference: null);
 

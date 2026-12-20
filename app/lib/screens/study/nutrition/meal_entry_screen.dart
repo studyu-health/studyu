@@ -304,7 +304,10 @@ class _MealEntryScreenState() extends State<MealEntryScreen> {
     }
 
     final editableFood = editReusableDefinition || updateLibrary
-        ? await _loadReusableEditorFood(food)
+        ? await _loadReusableEditorFood(
+            food,
+            definitionOnly: editReusableDefinition,
+          )
         : food;
     if (!mounted ||
         editableFood == null ||
@@ -352,6 +355,7 @@ class _MealEntryScreenState() extends State<MealEntryScreen> {
           hasCurrentStudyDayMatches: hasCurrentDayMatches,
           showCurrentMealOnlyNotice: showCurrentMealOnlyNotice,
           saveLibraryCopyOnEdit: createLibraryCopy,
+          updateLibrary: updateLibrary,
           allowPhoto: !widget.draftOnly,
           savePhotoToLibraryOnEdit: !widget.draftOnly,
           repository: widget.foodRepository,
@@ -419,7 +423,7 @@ class _MealEntryScreenState() extends State<MealEntryScreen> {
     final index = _foodIndex(food.id);
     if (index == -1) return;
     final updatedOccurrence = editReusableDefinition
-        ? edited
+        ? applyNutritionFoodSnapshot(food, edited)
         : (_replaceOccurrence(food, edited)
             ..foodId = updateLibrary ? edited.foodId : food.foodId
             ..foodVersionId = updateLibrary
@@ -431,7 +435,10 @@ class _MealEntryScreenState() extends State<MealEntryScreen> {
     });
   }
 
-  Future<FoodEntry?> _loadReusableEditorFood(FoodEntry occurrence) async {
+  Future<FoodEntry?> _loadReusableEditorFood(
+    FoodEntry occurrence, {
+    required bool definitionOnly,
+  }) async {
     final subject = context.read<AppState>().activeSubject;
     if (subject == null) return null;
     final l10n = AppLocalizations.of(context)!;
@@ -440,9 +447,20 @@ class _MealEntryScreenState() extends State<MealEntryScreen> {
         subjectId: subject.id,
         foodId: occurrence.foodId,
       );
-      return definition == null
-          ? occurrence
-          : applyNutritionFoodSnapshot(occurrence, definition);
+      if (definitionOnly && isUnweighedMeasure(occurrence)) {
+        return normalizeNutritionFoodDefinition(definition ?? occurrence)
+          ..id = occurrence.id;
+      }
+      if (definition == null) return occurrence;
+      final editable = applyLibraryEdit(occurrence, definition);
+      final portion = definition.originalValues[savedPortionKey];
+      if (portion != null) {
+        editable.originalValues = {
+          ...editable.originalValues,
+          savedPortionKey: portion,
+        };
+      }
+      return editable;
     } catch (error, stackTrace) {
       StudyULogger.error(
         'Failed to load current nutrition definition: $error\n$stackTrace',
@@ -463,6 +481,7 @@ class _MealEntryScreenState() extends State<MealEntryScreen> {
       ..templateId = existing.templateId
       ..createdAt = existing.createdAt
       ..parentEntryId = existing.parentEntryId;
+    stripSavedPortions(replacement);
     for (final component in replacement.componentFoods ?? <FoodComposition>[]) {
       component.parentEntryId = replacement.id;
     }
@@ -483,6 +502,7 @@ class _MealEntryScreenState() extends State<MealEntryScreen> {
     final edited = await Navigator.of(context).push(
       MealCreatorScreen.route(
         existingMeal: editableDefinition,
+        templateViewModel: widget.templateViewModel,
         showCurrentDayPropagationOption: hasCurrentDayMatches,
         onCurrentDayPropagationChanged: (value) {
           _propagateToCurrentStudyDay = value;
@@ -1501,6 +1521,12 @@ class const _FoodListSection({
     final theme = Theme.of(context);
     final l10n = AppLocalizations.of(context)!;
     final saveToLibrary = onSaveToLibrary;
+    final unknown = meal.foods
+        .where(
+          (food) =>
+              food.portionConversion?.source == PortionConversionSource.none,
+        )
+        .length;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1530,6 +1556,7 @@ class const _FoodListSection({
           ),
         ),
         const SizedBox(height: 8),
+        if (unknown > 0) Text(l10n.food_entries_without_nutrition(unknown)),
         if (meal.foods.isEmpty)
           SizedBox(
             width: double.infinity,

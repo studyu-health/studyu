@@ -534,6 +534,7 @@ class const FoodLibraryItemCard({
           SelectionQuantityControl(
             name: template.name,
             quantity: amount,
+            weightUnit: foodControlUnit(food),
             onIncrement: onIncrement!,
             onDecrement: onDecrement!,
           )

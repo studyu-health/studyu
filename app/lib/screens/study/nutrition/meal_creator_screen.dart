@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import 'package:studyu_app/l10n/app_localizations.dart';
 import 'package:studyu_app/models/app_state.dart';
 import 'package:studyu_app/screens/study/nutrition/food_item_components.dart';
+import 'package:studyu_app/screens/study/nutrition/food_quantity_sheet.dart';
 import 'package:studyu_app/screens/study/nutrition/food_search_screen.dart';
 import 'package:studyu_app/screens/study/nutrition/meal_entry_screen_helper.dart';
 import 'package:studyu_app/screens/study/nutrition/nutrition_add_button.dart';
@@ -325,9 +326,12 @@ class _MealCreatorScreenState() extends State<MealCreatorScreen> {
     });
   }
 
-  void _updateFoodAmount(int index, double amount) {
+  void _updateFoodAmount(int index, FoodEntry edited) {
     setState(() {
-      _foods[index].amount = amount;
+      _componentFoods[index] = edited;
+      _foods[index]
+        ..amount = edited.amount
+        ..unit = edited.unit;
       _cachedNutrition = null;
     });
   }
@@ -850,11 +854,12 @@ class _MealCreatorScreenState() extends State<MealCreatorScreen> {
               children: [
                 for (var index = 0; index < _foods.length; index++)
                   _FoodCard(
+                    templateViewModel: widget.templateViewModel,
                     food: _componentFoods[index],
                     composition: _foods[index],
                     onRemove: () => _removeFood(index),
-                    onUpdateAmount: (amount) =>
-                        _updateFoodAmount(index, amount),
+                    onUpdateAmount: (edited) =>
+                        _updateFoodAmount(index, edited),
                   ),
               ],
             ),
@@ -1158,10 +1163,11 @@ class const _EmptyFoodsState() extends StatelessWidget {
 }
 
 class const _FoodCard({
+  required final TemplateViewModel? templateViewModel,
   required final FoodEntry food,
   required final FoodComposition composition,
   required final VoidCallback onRemove,
-  required final ValueChanged<double> onUpdateAmount,
+  required final ValueChanged<FoodEntry> onUpdateAmount,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -1173,9 +1179,12 @@ class const _FoodCard({
     final energyLabel = food.nutrition.isKnown('energyKcal')
         ? l10n.kcal_value(energy.toStringAsFixed(0))
         : '— kcal';
-    final quantity = composition.unit == 'serving'
+    final unit = foodAmountUnit(food);
+    final quantity = portionOptionsFor(food).length > 1
+        ? foodTotalPortion(l10n, food, composition.amount / food.amount)
+        : unit == 'serving'
         ? l10n.serving_amount(foodServingAmount(composition.amount))
-        : '${composition.amount} ${composition.unit}';
+        : '${formatFoodNumber(composition.amount)} $unit';
 
     return FoodItemCard(
       name: food.name,
@@ -1199,8 +1208,20 @@ class const _FoodCard({
     );
   }
 
-  void _showEditDialog(BuildContext context) {
+  Future<void> _showEditDialog(BuildContext context) async {
+    if (FoodQuantitySheet.canSelectUnit(food)) {
+      final edited = await FoodQuantitySheet.show(
+        context,
+        food: food,
+        initialAmount: composition.amount,
+        templateViewModel: templateViewModel,
+        action: FoodQuantityAction.updateSelection,
+      );
+      if (context.mounted && edited != null) onUpdateAmount(edited);
+      return;
+    }
     final l10n = AppLocalizations.of(context)!;
+    final unit = foodAmountUnit(food);
     final amountController = TextEditingController(
       text: composition.amount.toString(),
     );
@@ -1217,9 +1238,11 @@ class const _FoodCard({
               decoration: nutritionFieldDecoration(
                 l10n.food_quantity_amount,
                 icon: Icons.format_list_numbered,
-                unit: composition.unit == 'serving'
+                unit: unit == 'package'
+                    ? l10n.food_quantity_package
+                    : unit == 'serving'
                     ? l10n.food_quantity_serving_unit(1)
-                    : composition.unit,
+                    : unit,
               ),
               keyboardType: const TextInputType.numberWithOptions(
                 decimal: true,
@@ -1241,7 +1264,7 @@ class const _FoodCard({
                 );
                 return;
               }
-              onUpdateAmount(amount);
+              onUpdateAmount(rescaleFoodAmount(food, amount));
               Navigator.pop(context);
             },
             child: Text(l10n.save),

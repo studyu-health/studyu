@@ -2418,7 +2418,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get food_quantity_amount => 'Amount';
 
   @override
-  String get food_quantity_weight => 'Weight';
+  String get food_quantity_weight => '무게';
 
   @override
   String get food_quantity_custom_weight => 'Custom';
@@ -2466,8 +2466,8 @@ class AppLocalizationsKo extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       amount,
       locale: localeName,
-      other: 'servings',
-      one: 'serving',
+      other: '인분',
+      one: '인분',
     );
     return '$_temp0';
   }
@@ -2850,24 +2850,18 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String nutrition_completed_days(int completed) {
-    String _temp0 = intl.Intl.pluralLogic(
-      completed,
-      locale: localeName,
-      other: '$completed completed days',
-      one: '$completed completed day',
-    );
-    return '$_temp0';
+    return '완료한 일수: $completed일';
   }
 
   @override
-  String get nutrition_daily_average => 'Average across completed days';
+  String get nutrition_daily_average => '값이 있는 완료일의 평균';
 
   @override
   String get nutrition_energy_by_study_day => 'Energy by study day';
 
   @override
   String nutrition_average_value(String value) {
-    return 'Average $value across completed days';
+    return '값이 있는 완료일의 평균: $value';
   }
 
   @override
@@ -2882,7 +2876,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String nutrition_average_per_recorded_day(String value) {
-    return 'Average $value per completed day';
+    return '값이 있는 완료일의 평균: $value';
   }
 
   @override
@@ -2915,7 +2909,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get nutrition_statistics_help_message =>
-      'Averages include only completed study days. Today appears in charts as ‘Today so far’ and is excluded from averages until the diary is complete. Missing days are left blank.';
+      '각 영양소의 평균에는 해당 값이 있는 완료된 연구일만 포함됩니다. 오늘은 차트에 ‘오늘 현재까지’로 표시되며 일지를 완료할 때까지 평균에서 제외됩니다. 기록이 없는 날은 빈칸으로 표시됩니다.';
 
   @override
   String nutrition_kcal_per_day(String value) {
@@ -3044,6 +3038,11 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get food_quantity_edit_amount => '수량 수정';
+
+  @override
+  String food_quantity_nutrition_per_100(Object unit) {
+    return '100 $unit당 영양 정보';
+  }
 
   @override
   String food_quantity_nutrition_for_amount(Object amount, Object unit) {
@@ -3550,4 +3549,74 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get slider_tap_to_answer => '척도를 눌러 응답해 주세요';
+
+  @override
+  String get food_quantity_package => '팩';
+
+  @override
+  String get food_quantity_packages => '팩';
+
+  @override
+  String get food_quantity_volume => '부피';
+
+  @override
+  String get food_quantity_label_info => '포장 정보';
+
+  @override
+  String get food_quantity_choose_unit => '단위 선택';
+
+  @override
+  String get food_quantity_source_fields => '원본 필드';
+
+  @override
+  String get food_quantity_reference_hint => '= 기준량 100?';
+
+  @override
+  String get food_quantity_usda_cup => '컵 (미국)';
+
+  @override
+  String get food_quantity_usda_cups => '컵 (미국)';
+
+  @override
+  String get food_quantity_usda_slice => '조각';
+
+  @override
+  String get food_quantity_usda_slices => '조각';
+
+  @override
+  String get food_quantity_usda_tablespoon => '큰술';
+
+  @override
+  String get food_quantity_usda_teaspoon => '작은술';
+
+  @override
+  String get food_quantity_usda_portions => '분량 · USDA';
+
+  @override
+  String get food_quantity_own_portion => '나만의 분량';
+
+  @override
+  String get food_quantity_portion_name => '분량 이름';
+
+  @override
+  String get food_quantity_remember_portion => '이 식품에 대해 기억하기';
+
+  @override
+  String get food_quantity_use_portion => '분량 사용';
+
+  @override
+  String food_quantity_handful(num amount) {
+    return '한 줌';
+  }
+
+  @override
+  String get food_quantity_weight_unknown => '무게 알 수 없음';
+
+  @override
+  String get food_quantity_measures => '가정용 계량 단위';
+
+  @override
+  String food_entries_without_nutrition(num count) {
+    return '영양 정보가 없는 항목 $count개';
+  }
 }

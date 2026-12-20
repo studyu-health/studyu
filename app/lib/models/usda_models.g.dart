@@ -35,9 +35,11 @@ UsdaFoodItem _$UsdaFoodItemFromJson(Map<String, dynamic> json) => UsdaFoodItem(
   servingSize: (json['servingSize'] as num?)?.toDouble(),
   servingSizeUnit: json['servingSizeUnit'] as String?,
   householdServingFullText: json['householdServingFullText'] as String?,
-  foodNutrients: (json['foodNutrients'] as List<dynamic>)
-      .map((e) => UsdaFoodNutrient.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  foodNutrients:
+      (json['foodNutrients'] as List<dynamic>?)
+          ?.map((e) => UsdaFoodNutrient.fromJson(e as Map<String, dynamic>))
+          .toList() ??
+      const [],
   foodPortions: (json['foodPortions'] as List<dynamic>?)
       ?.map((e) => UsdaFoodPortion.fromJson(e as Map<String, dynamic>))
       .toList(),
@@ -55,8 +57,8 @@ Map<String, dynamic> _$UsdaFoodItemToJson(UsdaFoodItem instance) =>
       'servingSize': instance.servingSize,
       'servingSizeUnit': instance.servingSizeUnit,
       'householdServingFullText': instance.householdServingFullText,
-      'foodNutrients': instance.foodNutrients,
-      'foodPortions': instance.foodPortions,
+      'foodNutrients': instance.foodNutrients.map((e) => e.toJson()).toList(),
+      'foodPortions': instance.foodPortions?.map((e) => e.toJson()).toList(),
     };
 
 UsdaFoodNutrient _$UsdaFoodNutrientFromJson(Map<String, dynamic> json) =>
@@ -83,9 +85,11 @@ Map<String, dynamic> _$UsdaFoodNutrientToJson(UsdaFoodNutrient instance) =>
 
 UsdaFoodPortion _$UsdaFoodPortionFromJson(Map<String, dynamic> json) =>
     UsdaFoodPortion(
-      id: (json['id'] as num).toInt(),
-      amount: (json['amount'] as num).toDouble(),
-      measureUnit: json['measureUnit'] as String?,
+      id: (json['id'] as num?)?.toInt(),
+      sequenceNumber: (json['sequenceNumber'] as num?)?.toInt(),
+      amount: (json['amount'] as num?)?.toDouble(),
+      gramWeight: (json['gramWeight'] as num?)?.toDouble(),
+      measureUnit: _measureUnit(json['measureUnit']),
       portionDescription: json['portionDescription'] as String?,
       modifier: json['modifier'] as String?,
     );
@@ -93,7 +97,9 @@ UsdaFoodPortion _$UsdaFoodPortionFromJson(Map<String, dynamic> json) =>
 Map<String, dynamic> _$UsdaFoodPortionToJson(UsdaFoodPortion instance) =>
     <String, dynamic>{
       'id': instance.id,
+      'sequenceNumber': instance.sequenceNumber,
       'amount': instance.amount,
+      'gramWeight': instance.gramWeight,
       'measureUnit': instance.measureUnit,
       'portionDescription': instance.portionDescription,
       'modifier': instance.modifier,

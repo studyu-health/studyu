@@ -61,6 +61,37 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('ingredient amounts distinguish grams from legacy servings', (
+    tester,
+  ) async {
+    final viewModel = TemplateViewModel(
+      userId: 'subject',
+      repository: FakeNutritionFoodRepository(),
+    );
+    addTearDown(viewModel.dispose);
+    await _pump(
+      tester,
+      () => MealCreatorScreen.route(
+        initialFoods: [
+          _food()
+            ..unit = 'g'
+            ..amount = 2,
+          _food()
+            ..unit = 'g'
+            ..amount = 0.04
+            ..servingSizeGrams = 1,
+        ],
+        templateViewModel: viewModel,
+      ),
+      (_) {},
+      viewModel,
+    );
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('2 servings ·'), findsOneWidget);
+    expect(find.textContaining('0.04 g ·'), findsOneWidget);
+  });
+
   testWidgets('new meal can join a recall without writing to the library', (
     tester,
   ) async {
@@ -191,6 +222,93 @@ void main() {
     expect(edited!.servingSizeGrams, 0);
     expect(edited!.componentSnapshots!.last.servingSizeGrams, 0);
     expect(edited!.componentSnapshots!.last.name, 'Unweighed food');
+  });
+
+  testWidgets(
+    'changing ingredient units updates the composition and snapshot',
+    (tester) async {
+      final ingredient = _food()
+        ..source = FoodSource.openfoodfacts
+        ..unit = 'g'
+        ..amount = 25
+        ..servingSizeGrams = 1
+        ..originalValues = {
+          'product_quantity': 25,
+          'product_quantity_unit': 'g',
+        };
+      final repository = FakeNutritionFoodRepository();
+      final templates = TemplateViewModel(
+        userId: 'subject',
+        repository: repository,
+      );
+      addTearDown(templates.dispose);
+      await _pump(
+        tester,
+        () => MealCreatorScreen.route(
+          initialName: 'Meal',
+          initialFoods: [ingredient],
+          templateViewModel: templates,
+        ),
+        (_) {},
+        templates,
+      );
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+      final edit = find.byTooltip('Edit amount');
+      await tester.ensureVisible(edit);
+      await tester.tap(edit);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('package (25 g)'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Save changes'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(FloatingActionButton));
+      await tester.pumpAndSettle();
+      final recipe = (await repository.loadTemplates('subject'))
+          .single
+          .prototype;
+      expect(recipe.componentFoods!.single.unit, 'package');
+      expect(recipe.componentFoods!.single.amount, 1);
+      expect(recipe.componentSnapshots!.single.unit, 'package');
+      expect(recipe.componentSnapshots!.single.servingSizeGrams, 25);
+      expect(recipe.nutrition.energyKcal, 100);
+    },
+  );
+
+  testWidgets('uncached SR Legacy ingredients reopen the quantity sheet', (
+    tester,
+  ) async {
+    final ingredient = _food()
+      ..source = FoodSource.usda
+      ..unit = 'g'
+      ..amount = 25
+      ..servingSizeGrams = 1
+      ..originalValues = {'dataType': 'SR Legacy', 'fdcId': 1};
+    final templates = TemplateViewModel(
+      userId: 'subject',
+      repository: FakeNutritionFoodRepository(),
+    );
+    addTearDown(templates.dispose);
+    await _pump(
+      tester,
+      () => MealCreatorScreen.route(
+        initialName: 'Meal',
+        initialFoods: [ingredient],
+        templateViewModel: templates,
+      ),
+      (_) {},
+      templates,
+    );
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    final edit = find.byTooltip('Edit amount');
+    await tester.ensureVisible(edit);
+    await tester.tap(edit);
+    await tester.pumpAndSettle();
+    expect(find.text('Nutrition for 25 g'), findsOneWidget);
+    await tester.tap(find.text('Save changes'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('25 g · 100 kcal'), findsOneWidget);
   });
 
   testWidgets('ingredient quantity keeps its unit and scales nutrition', (

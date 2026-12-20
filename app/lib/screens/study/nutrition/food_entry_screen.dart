@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:studyu_app/l10n/app_localizations.dart';
 import 'package:studyu_app/models/app_state.dart';
+import 'package:studyu_app/models/usda_models.dart';
 import 'package:studyu_app/screens/study/nutrition/food_item_components.dart';
+import 'package:studyu_app/screens/study/nutrition/food_quantity_sheet.dart';
 import 'package:studyu_app/screens/study/nutrition/food_search_screen.dart';
 import 'package:studyu_app/screens/study/nutrition/meal_entry_screen_helper.dart';
 import 'package:studyu_app/screens/study/nutrition/nutrition_editor_layout.dart';
@@ -14,6 +16,7 @@ import 'package:studyu_app/screens/study/nutrition/nutrition_recall_records.dart
 import 'package:studyu_app/screens/study/nutrition/nutrition_save_button.dart';
 import 'package:studyu_app/screens/study/nutrition/template_view_model.dart';
 import 'package:studyu_app/services/nutrition_photo_storage.dart';
+import 'package:studyu_app/services/usda_api_service.dart';
 import 'package:studyu_app/util/nutrition_food_snapshots.dart';
 import 'package:studyu_app/util/nutrition_recall_autosave_manager.dart';
 import 'package:studyu_app/util/study_subject_extension.dart';
@@ -32,6 +35,7 @@ class const FoodEntryScreen({
   final bool editLoggedAmount = false,
   final bool isRecipeIngredient = false,
   final bool saveLibraryCopyOnEdit = false,
+  final bool updateLibrary = false,
   final bool historicalMode = false,
   final NutritionRecallPersistenceTarget? historicalTarget,
   final bool editReusableDefinition = false,
@@ -41,6 +45,8 @@ class const FoodEntryScreen({
   final bool selectionOnlyNotice = false,
   final bool isExternalLibraryCopy = false,
   final NutritionFoodRepository? repository,
+  final Future<UsdaFoodItem> Function(int) getFoodDetails =
+      UsdaApiService.getFoodDetails,
   final TemplateViewModel? templateViewModel,
   final bool Function()? canEditRecall,
   final bool allowPhoto = false,
@@ -62,6 +68,7 @@ class const FoodEntryScreen({
     bool editLoggedAmount = false,
     bool isRecipeIngredient = false,
     bool saveLibraryCopyOnEdit = false,
+    bool updateLibrary = false,
     bool historicalMode = false,
     NutritionRecallPersistenceTarget? historicalTarget,
     bool editReusableDefinition = false,
@@ -86,6 +93,7 @@ class const FoodEntryScreen({
       editLoggedAmount: editLoggedAmount,
       isRecipeIngredient: isRecipeIngredient,
       saveLibraryCopyOnEdit: saveLibraryCopyOnEdit,
+      updateLibrary: updateLibrary,
       historicalMode: historicalMode,
       historicalTarget: historicalTarget,
       editReusableDefinition: editReusableDefinition,
@@ -141,6 +149,7 @@ class _FoodEntryScreenState() extends State<FoodEntryScreen> {
   bool _allowPop = false;
   bool _isSaving = false;
   String? _newFoodId;
+  Map<String, dynamic>? _pendingPortion;
   final GlobalKey _saveButtonKey = GlobalKey();
   NutritionPhotoChange? _photoChange;
 
@@ -153,7 +162,7 @@ class _FoodEntryScreenState() extends State<FoodEntryScreen> {
 
   bool get _showServings => widget.editLoggedAmount || widget.mealLabel != null;
 
-  late final FoodEntry? _nutritionBasis = switch (widget.existingFood) {
+  late FoodEntry? _nutritionBasis = switch (widget.existingFood) {
     final food?
         when (_showServings || widget.editReusableDefinition) &&
             food.amount.isFinite &&
@@ -161,6 +170,15 @@ class _FoodEntryScreenState() extends State<FoodEntryScreen> {
       rescaleFoodAmount(food, 1),
     final food => food,
   };
+
+  bool get _editMeasureBasis =>
+      widget.updateLibrary &&
+      _nutritionBasis != null &&
+      isUnweighedMeasure(_nutritionBasis!);
+
+  NutritionProfile? get _editorNutrition => _editMeasureBasis
+      ? normalizeNutritionFoodDefinition(_nutritionBasis!).nutrition
+      : _nutritionBasis?.nutrition;
 
   @override
   void initState() {
@@ -187,7 +205,7 @@ class _FoodEntryScreenState() extends State<FoodEntryScreen> {
         text: food.ediblePortion?.toString() ?? '',
       );
 
-      final nutrition = _nutritionBasis!.nutrition;
+      final nutrition = _editorNutrition!;
       _energyController = TextEditingController(
         text: nutrition.isKnown('energyKcal')
             ? nutrition.energyKcal.toString()
@@ -318,10 +336,7 @@ class _FoodEntryScreenState() extends State<FoodEntryScreen> {
                   : null,
               mutationId: const Uuid().v4(),
             );
-        food = applyNutritionFoodSnapshot(
-          existingFood,
-          result.definition.snapshot,
-        );
+        food = result.definition.snapshot;
         final progress = _reconcileProgress(subject, result.progress);
         final updatedRecall = progress
             .where((item) => item.completedAt == historicalTarget.completedAt)
@@ -378,6 +393,38 @@ class _FoodEntryScreenState() extends State<FoodEntryScreen> {
       }
     }
 
+    final portion = _pendingPortion;
+    if (portion != null &&
+        !widget.updateLibrary &&
+        !widget.saveLibraryCopyOnEdit) {
+      if (!mounted) return;
+      final inherited =
+          widget.templateViewModel ?? context.read<TemplateViewModel?>();
+      final model =
+          inherited ??
+          TemplateViewModel(
+            userId: subject?.id ?? 'anonymous',
+            repository: widget.repository,
+          );
+      try {
+        await model.rememberPortion(
+          food,
+          original: existingFood!,
+          portion: portion,
+        );
+      } catch (_) {
+        if (mounted) {
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text(l10n.could_not_save_results)));
+          setState(() => _isSaving = false);
+        }
+        return;
+      } finally {
+        if (inherited == null) model.dispose();
+      }
+    }
+
     // A current recall saves new food definitions when it syncs.
     final saveToLibrary =
         !widget.isRecipeIngredient &&
@@ -396,6 +443,12 @@ class _FoodEntryScreenState() extends State<FoodEntryScreen> {
         final definition = normalizeNutritionFoodDefinition(
           widget.saveLibraryCopyOnEdit ? duplicateFoodEntry(food) : food,
         );
+        if (portion != null) {
+          definition.originalValues = {
+            ...definition.originalValues,
+            savedPortionKey: portion,
+          };
+        }
         if (widget.saveLibraryCopyOnEdit) {
           definition
             ..foodId = _newFoodId ??= const Uuid().v4()
@@ -441,6 +494,12 @@ class _FoodEntryScreenState() extends State<FoodEntryScreen> {
       );
     }
     if (mounted) {
+      // For a library update the caller saves this definition before logging it.
+      if (widget.updateLibrary && portion != null) {
+        food.originalValues[savedPortionKey] = portion;
+      } else if (_showServings) {
+        stripSavedPortions(food);
+      }
       final savedFood = food;
       final onSavedToSelection =
           widget.existingFood == null && widget.onSavedToSelection != null
@@ -499,19 +558,85 @@ class _FoodEntryScreenState() extends State<FoodEntryScreen> {
     }
   }
 
+  Future<void> _editLibraryPortion(String basis) async {
+    final result = await showCustomPortionDialog(
+      context,
+      basis,
+      libraryOnly: true,
+    );
+    if (result == null || !mounted) return;
+    setState(() {
+      _nutritionBasis = cloneFoodEntry(_nutritionBasis!)
+        ..originalValues = {
+          ..._nutritionBasis!.originalValues,
+          savedPortionKey: result.data,
+        };
+    });
+  }
+
+  Future<void> _editQuantity() async {
+    final food = _buildFoodEntry();
+    if (food == null) return;
+    if (_pendingPortion != null) {
+      food.originalValues[savedPortionKey] = _pendingPortion;
+    }
+    final edited = await FoodQuantitySheet.show(
+      context,
+      food: food,
+      getFoodDetails: widget.getFoodDetails,
+      onRememberPortion: (portion) => _pendingPortion = portion,
+      action: FoodQuantityAction.updateSelection,
+    );
+    if (edited == null || !mounted) return;
+    setState(() {
+      _amountController.text = edited.amount.toString();
+      _unitController.text = edited.unit;
+      _servingSizeController.text = edited.servingSizeGrams > 0
+          ? edited.servingSizeGrams.toString()
+          : '';
+      _portionReferenceController.text = edited.portionReference ?? '';
+      _portionMethod = edited.portionEstimationMethod;
+      _nutritionBasis = rescaleFoodAmount(edited, 1);
+      final nutrition = _editorNutrition!;
+      for (final entry in _nutrientControllers.entries) {
+        entry.value.text = nutrition.isKnown(entry.key)
+            ? nutrition.valueFor(entry.key).toString()
+            : '';
+      }
+    });
+  }
+
+  Map<String, TextEditingController> get _nutrientControllers => {
+    'energyKcal': _energyController,
+    'protein': _proteinController,
+    'carbs': _carbsController,
+    'fat': _fatController,
+    'sugars': _sugarsController,
+    'fiber': _fiberController,
+    'saturatedFat': _saturatedFatController,
+    'sodium': _sodiumController,
+  };
+
   FoodEntry? _buildFoodEntry() {
     if (!_formKey.currentState!.validate()) return null;
+    // The advanced field can be collapsed and absent from the form.
+    final custom = _unitController.text.startsWith('custom:');
+    final reference = custom
+        ? _portionReferenceController.text.trim()
+        : _portionReferenceController.text;
+    if (custom && reference.isEmpty) {
+      final l10n = AppLocalizations.of(context)!;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            '${l10n.food_quantity_portion_name}: ${l10n.required_error}',
+          ),
+        ),
+      );
+      return null;
+    }
 
-    final nutrientControllers = {
-      'energyKcal': _energyController,
-      'protein': _proteinController,
-      'carbs': _carbsController,
-      'fat': _fatController,
-      'sugars': _sugarsController,
-      'fiber': _fiberController,
-      'saturatedFat': _saturatedFatController,
-      'sodium': _sodiumController,
-    };
+    final nutrientControllers = _nutrientControllers;
     final optionalInputs = [
       ...nutrientControllers.values,
       _yieldFactorController,
@@ -528,7 +653,7 @@ class _FoodEntryScreenState() extends State<FoodEntryScreen> {
       return null;
     }
 
-    final existingNutrition = _nutritionBasis?.nutrition;
+    final existingNutrition = _editorNutrition;
     double enteredValue(String key, TextEditingController controller) =>
         parseNutritionAmount(controller.text) ??
         (existingNutrition != null && !existingNutrition.isKnown(key)
@@ -578,10 +703,12 @@ class _FoodEntryScreenState() extends State<FoodEntryScreen> {
         : parseNutritionAmount(_amountController.text)!;
     final servingSizeGrams =
         parseNutritionAmount(_servingSizeController.text) ?? 0;
-    final savedNutrition = _showServings
+    final savedNutrition = _editMeasureBasis
+        ? sumNutritionProfiles([])
+        : _showServings
         ? scaleNutritionProfile(nutrition, amount)
         : nutrition;
-    final existingFood = widget.existingFood;
+    final existingFood = _nutritionBasis;
     if (existingFood == null) {
       return FoodEntry.withId(
         foodId: _newFoodId ??= const Uuid().v4(),
@@ -594,9 +721,11 @@ class _FoodEntryScreenState() extends State<FoodEntryScreen> {
         amount: amount,
         unit: _unitController.text,
         servingSizeGrams: servingSizeGrams,
-        portionReference: _portionReferenceController.text.isEmpty
-            ? null
-            : _portionReferenceController.text,
+        portionConversion: PortionConversion(
+          source: PortionConversionSource.userDefined,
+          gramsPerUnit: servingSizeGrams,
+        ),
+        portionReference: reference.isEmpty ? null : reference,
         portionEstimationMethod: _portionMethod,
         portionState: _portionState,
         yieldFactor: _yieldFactorController.text.isEmpty
@@ -616,6 +745,16 @@ class _FoodEntryScreenState() extends State<FoodEntryScreen> {
       jsonDecode(jsonEncode(existingFood.toJson())) as Map<String, dynamic>,
     );
 
+    if (_editMeasureBasis) {
+      copiedExisting.originalValues[measureBasisKey] = nutrition.toJson();
+    }
+    if (servingSizeGrams != existingFood.servingSizeGrams) {
+      copiedExisting.portionConversion = PortionConversion(
+        source: PortionConversionSource.userDefined,
+        gramsPerUnit: servingSizeGrams,
+      );
+    }
+
     return copiedExisting
       ..entryType = _entryType
       ..name = _nameController.text
@@ -626,9 +765,7 @@ class _FoodEntryScreenState() extends State<FoodEntryScreen> {
       ..amount = amount
       ..unit = _unitController.text
       ..servingSizeGrams = servingSizeGrams
-      ..portionReference = _portionReferenceController.text.isEmpty
-          ? null
-          : _portionReferenceController.text
+      ..portionReference = reference.isEmpty ? null : reference
       ..portionEstimationMethod = _portionMethod
       ..portionState = _portionState
       ..yieldFactor = _yieldFactorController.text.isEmpty
@@ -647,6 +784,8 @@ class _FoodEntryScreenState() extends State<FoodEntryScreen> {
     'description': _descriptionController.text,
     'amount': _amountController.text,
     'unit': _unitController.text,
+    savedPortionKey:
+        _pendingPortion ?? _nutritionBasis?.originalValues[savedPortionKey],
     'servingSize': _servingSizeController.text,
     'portionReference': _portionReferenceController.text,
     'yieldFactor': _yieldFactorController.text,
@@ -673,6 +812,18 @@ class _FoodEntryScreenState() extends State<FoodEntryScreen> {
     final l10n = AppLocalizations.of(context)!;
     final existingFood = widget.existingFood;
     final isEditing = existingFood != null;
+    final weightUnit = foodWeightUnit(_nutritionBasis);
+    final options = _nutritionBasis == null
+        ? <PortionOption>[]
+        : portionOptionsFor(_nutritionBasis!);
+    final basis = options.firstOrNull?.basis;
+    final measure = _nutritionBasis?.unit.startsWith('measure:') == true
+        ? loggedPortionOption(_nutritionBasis!, options)
+        : null;
+    final unweighed = measure?.source == PortionConversionSource.none;
+    final custom =
+        _nutritionBasis != null &&
+        loggedCustomPortionSize(_nutritionBasis!) != null;
     final photoScope = nutritionPhotoScope(context.watch<AppState?>());
     final photoKey = widget.isExternalLibraryCopy
         ? null
@@ -846,78 +997,115 @@ class _FoodEntryScreenState() extends State<FoodEntryScreen> {
               _FoodDetailsSection(
                 nameController: _nameController,
                 amountController: _showServings ? _amountController : null,
+                amountUnit: measure != null
+                    ? measure.label(l10n)
+                    : custom
+                    ? _nutritionBasis!.portionReference
+                    : _nutritionBasis?.unit == 'package'
+                    ? l10n.food_quantity_package
+                    : weightUnit,
               ),
+              if (basis != null && _showServings)
+                TextButton(
+                  onPressed: _isSaving ? null : _editQuantity,
+                  child: Text(l10n.food_quantity_choose_unit),
+                )
+              else if (basis != null && !widget.editReusableDefinition)
+                TextButton(
+                  onPressed: _isSaving
+                      ? null
+                      : () => _editLibraryPortion(basis),
+                  child: Text(
+                    customPortion(
+                          _nutritionBasis!.originalValues[savedPortionKey],
+                          basis,
+                        )?.optionLabel(l10n) ??
+                        l10n.food_quantity_own_portion,
+                  ),
+                ),
             ],
           ),
-          NutritionEditorSection(
-            title: l10n.nutrition_information,
-            icon: Icons.pie_chart_outline,
-            subtitle: l10n.nutrition_known_values_hint,
-            children: [
-              TextFormField(
-                controller: _servingSizeController,
-                decoration: nutritionFieldDecoration(
-                  l10n.nutrition_values_are_for,
-                  icon: Icons.scale_outlined,
-                  unit: 'g',
-                  helper:
-                      widget.existingFood?.servingSizeGrams == 0 &&
-                          _portionReferenceController.text.isNotEmpty
-                      ? _portionReferenceController.text
-                      : null,
+          if (unweighed && !_editMeasureBasis)
+            Text(l10n.food_quantity_nutrition_unavailable)
+          else
+            NutritionEditorSection(
+              title: l10n.nutrition_information,
+              icon: Icons.pie_chart_outline,
+              subtitle: _editMeasureBasis
+                  ? l10n.food_quantity_nutrition_for_amount('1', 'g')
+                  : weightUnit != null
+                  ? l10n.food_quantity_nutrition_for_amount(
+                      formatFoodNumber(_nutritionBasis!.amount),
+                      weightUnit,
+                    )
+                  : l10n.nutrition_known_values_hint,
+              children: [
+                if (weightUnit == null && !custom && measure == null)
+                  TextFormField(
+                    controller: _servingSizeController,
+                    decoration: nutritionFieldDecoration(
+                      l10n.nutrition_values_are_for,
+                      icon: Icons.scale_outlined,
+                      unit: 'g',
+                      helper:
+                          _nutritionBasis?.servingSizeGrams == 0 &&
+                              _portionReferenceController.text.isNotEmpty
+                          ? _portionReferenceController.text
+                          : null,
+                    ),
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    validator: (value) {
+                      if (_nutritionBasis?.servingSizeGrams == 0 &&
+                          (value ?? '').trim().isEmpty) {
+                        return null;
+                      }
+                      final grams = parseNutritionAmount(value ?? '');
+                      return grams == null || grams <= 0
+                          ? l10n.food_quantity_invalid_amount
+                          : null;
+                    },
+                  ),
+                NutritionEditorFields(
+                  minimumFieldWidth: 132,
+                  children: [
+                    _NutrientField(
+                      controller: _energyController,
+                      label: l10n.energy_kcal,
+                      unit: 'kcal',
+                    ),
+                    _NutrientField(
+                      controller: _proteinController,
+                      label: l10n.protein,
+                      unit: 'g',
+                    ),
+                  ],
                 ),
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
+                NutritionEditorFields(
+                  minimumFieldWidth: 132,
+                  children: [
+                    _NutrientField(
+                      controller: _carbsController,
+                      label: l10n.carbohydrate,
+                      unit: 'g',
+                    ),
+                    _NutrientField(
+                      controller: _fatController,
+                      label: l10n.fat,
+                      unit: 'g',
+                    ),
+                  ],
                 ),
-                validator: (value) {
-                  if (widget.existingFood?.servingSizeGrams == 0 &&
-                      (value ?? '').trim().isEmpty) {
-                    return null;
-                  }
-                  final grams = parseNutritionAmount(value ?? '');
-                  return grams == null || grams <= 0
-                      ? l10n.food_quantity_invalid_amount
-                      : null;
-                },
-              ),
-              NutritionEditorFields(
-                minimumFieldWidth: 132,
-                children: [
-                  _NutrientField(
-                    controller: _energyController,
-                    label: l10n.energy_kcal,
-                    unit: 'kcal',
-                  ),
-                  _NutrientField(
-                    controller: _proteinController,
-                    label: l10n.protein,
-                    unit: 'g',
-                  ),
-                ],
-              ),
-              NutritionEditorFields(
-                minimumFieldWidth: 132,
-                children: [
-                  _NutrientField(
-                    controller: _carbsController,
-                    label: l10n.carbohydrate,
-                    unit: 'g',
-                  ),
-                  _NutrientField(
-                    controller: _fatController,
-                    label: l10n.fat,
-                    unit: 'g',
-                  ),
-                ],
-              ),
-            ],
-          ),
-          _DetailedNutritionCard(
-            fiberController: _fiberController,
-            sugarsController: _sugarsController,
-            saturatedFatController: _saturatedFatController,
-            sodiumController: _sodiumController,
-          ),
+              ],
+            ),
+          if (!unweighed)
+            _DetailedNutritionCard(
+              fiberController: _fiberController,
+              sugarsController: _sugarsController,
+              saturatedFatController: _saturatedFatController,
+              sodiumController: _sodiumController,
+            ),
           _AdvancedOptionsCard(
             entryType: _entryType,
             brandController: _brandController,
@@ -1068,6 +1256,7 @@ class const _AiEstimationBanner({
 class const _FoodDetailsSection({
   required final TextEditingController nameController,
   final TextEditingController? amountController,
+  required final String? amountUnit,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -1091,8 +1280,11 @@ class const _FoodDetailsSection({
           TextFormField(
             controller: amountController,
             decoration: nutritionFieldDecoration(
-              l10n.nutrition_servings_required,
+              amountUnit != null
+                  ? l10n.food_quantity_amount
+                  : l10n.nutrition_servings_required,
               icon: Icons.format_list_numbered,
+              unit: amountUnit,
             ),
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             validator: (value) {

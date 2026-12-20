@@ -129,17 +129,196 @@ void main() {
       expect(updated.foodVersionId, 'new-version');
       expect(updated.name, 'New');
       expect(updated.amount, 2);
-      expect(updated.unit, 'new serving');
-      expect(updated.servingSizeGrams, 120);
-      expect(updated.portionReference, 'new reference');
+      expect(updated.unit, logged.unit);
+      expect(updated.servingSizeGrams, logged.servingSizeGrams);
+      expect(updated.portionReference, logged.portionReference);
       expect(updated.originalValues, {'reusable': true});
       expect(updated.templateId, 'template');
       expect(updated.createdAt, logged.createdAt);
       expect(updated.modifiedAt, logged.modifiedAt);
       expect(updated.parentEntryId, 'meal');
-      expect(updated.nutrition.energyKcal, 300);
+      expect(updated.nutrition.energyKcal, 200);
     },
   );
+
+  group('custom volume snapshots', () {
+    FoodEntry glasses() =>
+        _food(
+            id: 'entry',
+            foodId: 'juice',
+            versionId: 'old',
+            name: 'Juice',
+            amount: 2,
+            energy: 50,
+          )
+          ..unit = 'custom:glass'
+          ..servingSizeGrams = 0
+          ..portionReference = 'Glass'
+          ..portionEstimationMethod = PortionEstimationMethod.householdMeasure
+          ..originalValues = const {
+            loggedVolumeKey: 125,
+            savedPortionKey: {'name': 'Private'},
+            'old': true,
+          };
+
+    test('selected and propagated entries use the logged volume', () {
+      final logged = glasses();
+      final definition = normalizeNutritionFoodDefinition(logged)
+        ..foodVersionId = 'new'
+        ..amount = 100
+        ..nutrition.energyKcal = 40
+        ..originalValues = const {
+          loggedVolumeKey: 999,
+          savedPortionKey: {'name': 'Private'},
+          'new': true,
+        };
+      final recall = DailyRecall.withId(
+        date: DateTime(2026),
+        recallMode: RecallMode.realtimeRecord,
+        meals: [
+          MealLog.withId(
+            mealType: MealType.lunch,
+            timestamp: DateTime(2026),
+            timezone: 'UTC',
+            isSkipped: false,
+            foods: [logged],
+          ),
+        ],
+      );
+      final propagated = replaceNutritionFoodSnapshots(recall, definition);
+      for (final updated in [
+        applyNutritionFoodSnapshot(logged, definition),
+        propagated.meals.single.foods.single,
+      ]) {
+        expect(updated.foodVersionId, 'new');
+        expect(updated.amount, 2);
+        expect(updated.unit, logged.unit);
+        expect(updated.portionReference, 'Glass');
+        expect(updated.portionEstimationMethod, logged.portionEstimationMethod);
+        expect(updated.servingSizeGrams, 0);
+        expect(updated.nutrition.energyKcal, 100);
+        expect(updated.originalValues, {loggedVolumeKey: 125, 'new': true});
+      }
+      final reversed = applyNutritionFoodSnapshot(definition, logged);
+      expect(reversed.nutrition.energyKcal, 20);
+      expect(reversed.originalValues, {loggedVolumeKey: 999, 'old': true});
+      expect(applyNutritionFoodSnapshot(logged, glasses()).originalValues, {
+        'old': true,
+      });
+      expect(definition.originalValues, contains(savedPortionKey));
+      expect(logged.originalValues, contains(savedPortionKey));
+    });
+
+    test(
+      'unknown volumes and incompatible bases remove only the preference',
+      () {
+        final definition = normalizeNutritionFoodDefinition(glasses());
+        for (final logged in [
+          glasses()..servingSizeGrams = 50,
+          glasses()..unit = 'serving',
+          for (final size in ['125', 0, -1])
+            glasses()
+              ..originalValues = {
+                loggedVolumeKey: size,
+                savedPortionKey: {'name': 'Private'},
+              },
+        ]) {
+          final expected = FoodEntry.fromJson(logged.toJson())
+            ..originalValues = (Map.of(logged.originalValues)
+              ..remove(savedPortionKey));
+          expect(
+            applyNutritionFoodSnapshot(logged, definition).toJson(),
+            expected.toJson(),
+          );
+        }
+      },
+    );
+
+    test('normalization does not depend on the custom label', () {
+      final logged = glasses()..portionReference = '  ';
+      expect(loggedCustomPortionSize(logged), 125);
+      final normalized = normalizeNutritionFoodDefinition(logged);
+      expect(normalized.unit, 'ml');
+      expect(normalized.nutrition.energyKcal, closeTo(0.2, 1e-10));
+    });
+  });
+
+  group('USDA snapshot replacement', () {
+    final logged =
+        _food(
+            id: 'entry',
+            foodId: 'food',
+            versionId: 'old',
+            name: 'Oil',
+            amount: 2,
+            energy: 150,
+          )
+          ..source = FoodSource.usda
+          ..unit = 'household:1'
+          ..servingSizeGrams = 15
+          ..portionReference = '1 tablespoon'
+          ..portionEstimationMethod = PortionEstimationMethod.householdMeasure
+          ..originalValues = {
+            'foodPortions': [
+              {'sequenceNumber': 1, 'gramWeight': 15, 'modifier': 'tablespoon'},
+            ],
+          };
+
+    for (final grams in [20.0, 0.0]) {
+      test('same household unit takes the definition even at $grams g', () {
+        final definition = normalizeNutritionFoodDefinition(logged)
+          ..servingSizeGrams = grams
+          ..portionReference = '1 spoon'
+          ..portionEstimationMethod = PortionEstimationMethod.userWeighted
+          ..nutrition.energyKcal = 100
+          ..originalValues = {'foodPortions': []};
+
+        final updated = applyNutritionFoodSnapshot(logged, definition);
+
+        expect(updated.unit, 'household:1');
+        expect(updated.amount, 2);
+        expect(updated.servingSizeGrams, grams);
+        expect(updated.portionReference, '1 spoon');
+        expect(
+          updated.portionEstimationMethod,
+          PortionEstimationMethod.userWeighted,
+        );
+        expect(updated.nutrition.energyKcal, 200);
+        expect(updated.originalValues, logged.originalValues);
+      });
+    }
+
+    test('different household units require two known weights', () {
+      final definition = normalizeNutritionFoodDefinition(logged)
+        ..unit = 'household:2'
+        ..servingSizeGrams = 0
+        ..portionReference = '1 teaspoon'
+        ..nutrition.energyKcal = 50;
+      expect(
+        applyNutritionFoodSnapshot(logged, definition).toJson(),
+        logged.toJson(),
+      );
+
+      definition.servingSizeGrams = 5;
+      final updated = applyNutritionFoodSnapshot(logged, definition);
+      expect(updated.unit, logged.unit);
+      expect(updated.servingSizeGrams, 15);
+      expect(updated.portionReference, logged.portionReference);
+      expect(updated.nutrition.energyKcal, 300);
+    });
+
+    test('gram entries keep rows missing from the definition', () {
+      final grams = FoodEntry.fromJson(logged.toJson())
+        ..unit = 'g'
+        ..amount = 30
+        ..servingSizeGrams = 1
+        ..portionReference = null;
+      final definition = normalizeNutritionFoodDefinition(grams)
+        ..originalValues = {'fdcId': 1};
+      final updated = applyNutritionFoodSnapshot(grams, definition);
+      expect(updated.originalValues, {'fdcId': 1, ...logged.originalValues});
+    });
+  });
 
   test('entry-specific replacement leaves same-food siblings unchanged', () {
     final selected = _food(

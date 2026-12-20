@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:studyu_app/screens/study/nutrition/food_search_history.dart';
 import 'package:studyu_app/screens/study/nutrition/meal_entry_screen_helper.dart';
 import 'package:studyu_app/screens/study/nutrition/nutrition_food_repository.dart';
+import 'package:studyu_app/screens/study/nutrition/portion_options.dart';
 import 'package:studyu_app/util/nutrition_food_snapshots.dart';
 import 'package:studyu_core/core.dart';
 import 'package:uuid/uuid.dart';
@@ -151,7 +152,7 @@ class TemplateViewModel({
       ..clear()
       ..addEntries(
         latest.entries.map((entry) {
-          final food = rescaleFoodAmount(entry.value.food, 1);
+          final food = normalizeNutritionFoodDefinition(entry.value.food);
           return MapEntry(
             entry.key,
             SavedFoodTemplate(
@@ -236,6 +237,80 @@ class TemplateViewModel({
     return template.id;
   }
 
+  /// Use the current library portion for new selections.
+  FoodEntry quantityReference(FoodEntry food) {
+    final templates = foodTemplates;
+    final current = templates.firstWhereOrNull((t) => t.id == food.foodId);
+    if (current != null) {
+      if (food.unit.startsWith('custom:') ||
+          food.unit.startsWith('measure:') ||
+          food.originalValues.containsKey(savedPortionKey) ||
+          current.prototype.originalValues.containsKey(savedPortionKey)) {
+        return applyFoodTemplate(current);
+      }
+      return food;
+    }
+    // Search results get new IDs. Do not guess between multiple library copies.
+    final basis = foodSelectionUnit(food);
+    if (basis != null &&
+        food.externalId?.isNotEmpty == true &&
+        food.templateId == null) {
+      final matches = templates
+          .where(
+            (t) =>
+                t.prototype.source == food.source &&
+                t.prototype.externalId == food.externalId &&
+                foodSelectionUnit(t.prototype) == basis,
+          )
+          .take(2)
+          .toList();
+      if (matches.length == 1) {
+        final portion =
+            matches.single.prototype.originalValues[savedPortionKey];
+        if (customPortion(portion, basis) != null) {
+          return applyFoodTemplate(matches.single);
+        }
+      }
+    }
+    return food.unit.startsWith('custom:') || food.unit.startsWith('measure:')
+        ? normalizeNutritionFoodDefinition(food)
+        : food;
+  }
+
+  /// Change only the saved portion, never the nutrients of an edited occurrence.
+  Future<void> rememberPortion(
+    FoodEntry food, {
+    required FoodEntry original,
+    required Map<String, dynamic> portion,
+  }) async {
+    final template = _foodTemplates.firstWhereOrNull(
+      (t) => t.id == food.foodId,
+    );
+    final current =
+        template?.prototype ??
+        await _repository.loadCurrentFoodDefinition(
+          subjectId: userId,
+          foodId: food.foodId,
+        );
+    final definition = normalizeNutritionFoodDefinition(current ?? original);
+    final tags = definition.originalValues['_libraryTags'];
+    definition.originalValues = {
+      ...definition.originalValues,
+      savedPortionKey: portion,
+    };
+    final saved = await _repository.saveTemplate(
+      subjectId: userId,
+      name: definition.name,
+      food: definition,
+      tags: template?.tags ?? (tags is List ? List<String>.from(tags) : null),
+      expectedVersionId: current?.foodVersionId,
+    );
+    food
+      ..foodVersionId = saved.prototype.foodVersionId
+      ..templateId = saved.id;
+    _replaceTemplate(saved);
+  }
+
   Future<SavedFoodTemplate?> updateFoodTemplatePrototype(
     String templateId,
     FoodEntry prototype, {
@@ -252,6 +327,14 @@ class TemplateViewModel({
     }
     if (template == null) return null;
     final updated = _cloneFoodEntry(prototype)..foodId = template.id;
+    final savedPortion = template.prototype.originalValues[savedPortionKey];
+    if (savedPortion != null &&
+        !updated.originalValues.containsKey(savedPortionKey)) {
+      updated.originalValues = {
+        ...updated.originalValues,
+        savedPortionKey: savedPortion,
+      };
+    }
     final result = await _repository.saveTemplate(
       subjectId: userId,
       name: updated.name,

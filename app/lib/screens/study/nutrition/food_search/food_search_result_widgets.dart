@@ -56,8 +56,7 @@ class const FoodSearchResultCard({
           formatFoodMetadata(
             l10n,
             grams: result.servingSizeGrams ?? result.calorieBasisGrams,
-            servingDescription:
-                result.servingVolumeLabel ?? l10n.serving_amount(1),
+            servingDescription: result.servingVolumeLabel ?? '—',
             calories: result.calories,
           ),
     ].join(' · ');

@@ -19,13 +19,31 @@ final class FoodSelectionItem({
 }) {
   String get name => baseFood.name;
   double get amount => baseFood.amount * quantity;
-  bool get canDecrement => amount > baselineFood.amount + 0.000001;
+  double get _amountStep {
+    if (foodWeightUnit(baseFood) != null) return foodWeightAmountStep;
+    if (baseFood.unit == 'package' ||
+        loggedCustomPortionSize(baseFood) != null ||
+        baseFood.unit.startsWith('measure:') ||
+        baseFood.unit.startsWith('household:')) {
+      return 0.5;
+    }
+    if (baseFood.unit != 'serving') return 1;
+    // Legacy servings without a source quantity use whole steps.
+    final serving = servingForFood(
+      baseFood,
+      baseFood.servingSizeGrams == 0 ? 'ml' : 'g',
+    );
+    return serving == null ? 1 : 0.5;
+  }
+
+  bool get canDecrement => amount > _amountStep + 0.000001;
   bool get hasKnownCalories =>
       caloriesKnown && baseFood.nutrition.isKnown('energyKcal');
   bool get hasMissingCalories =>
       !hasKnownCalories || baseFood.nutrition.isPartial('energyKcal');
 
   bool get servingWeightOverridden =>
+      baseFood.unit == baselineFood.unit &&
       gramsKnown &&
       (!baselineGramsKnown ||
           (baseFood.servingSizeGrams - baselineFood.servingSizeGrams).abs() >
@@ -48,10 +66,15 @@ final class FoodSelectionStore() extends ChangeNotifier {
 
   FoodSelectionItem? itemFor(String key) => _items[key];
 
-  String keyForFoodDefinition(String foodId, String preferredKey) {
-    if (_items[preferredKey]?.baseFood.foodId == foodId) return preferredKey;
+  String keyForFoodDefinition(studyu.FoodEntry food, String preferredKey) {
+    if (_items[preferredKey]?.baseFood.foodId == food.foodId) {
+      return preferredKey;
+    }
     for (final item in _items.values) {
-      if (item.baseFood.foodId == foodId) return item.key;
+      if (item.baseFood.foodId == food.foodId &&
+          foodSelectionUnit(item.baseFood) == foodSelectionUnit(food)) {
+        return item.key;
+      }
     }
     return preferredKey;
   }
@@ -105,7 +128,7 @@ final class FoodSelectionStore() extends ChangeNotifier {
         baselineGramsKnown: baselineGramsKnown ?? gramsKnown,
       );
     } else {
-      _setAmount(existing, existing.amount + existing.baselineFood.amount);
+      _setAmount(existing, existing.amount + existing._amountStep);
     }
     notifyListeners();
   }
@@ -127,7 +150,7 @@ final class FoodSelectionStore() extends ChangeNotifier {
   void increment(String key) {
     final item = _items[key];
     if (item == null) return;
-    _setAmount(item, item.amount + item.baselineFood.amount);
+    _setAmount(item, item.amount + item._amountStep);
     notifyListeners();
   }
 
@@ -137,7 +160,7 @@ final class FoodSelectionStore() extends ChangeNotifier {
     if (!item.canDecrement) {
       _items.remove(key);
     } else {
-      _setAmount(item, item.amount - item.baselineFood.amount);
+      _setAmount(item, item.amount - item._amountStep);
     }
     notifyListeners();
   }
@@ -200,8 +223,14 @@ final class FoodSelectionStore() extends ChangeNotifier {
   }
 }
 
-String canonicalFoodSelectionKey(studyu.FoodEntry food) {
-  if (food.templateId case final templateId? when templateId.isNotEmpty) {
+String canonicalFoodSelectionKey(studyu.FoodEntry food, {String? templateId}) {
+  final identity = _foodSelectionIdentity(food, templateId ?? food.templateId);
+  final unit = foodSelectionUnit(food);
+  return unit == null ? identity : '$unit:$identity';
+}
+
+String _foodSelectionIdentity(studyu.FoodEntry food, String? templateId) {
+  if (templateId != null && templateId.isNotEmpty) {
     return 'template:$templateId';
   }
   final source = food.source.name;

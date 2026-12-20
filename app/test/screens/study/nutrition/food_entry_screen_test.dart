@@ -5,7 +5,9 @@ import 'package:studyu_app/l10n/app_localizations.dart';
 import 'package:studyu_app/models/app_state.dart';
 import 'package:studyu_app/screens/study/nutrition/food_entry_screen.dart';
 import 'package:studyu_app/screens/study/nutrition/food_search_screen.dart';
+import 'package:studyu_app/screens/study/nutrition/portion_options.dart';
 import 'package:studyu_app/screens/study/nutrition/template_view_model.dart';
+import 'package:studyu_app/util/nutrition_food_snapshots.dart';
 import 'package:studyu_core/core.dart';
 
 import 'fake_nutrition_food_repository.dart';
@@ -173,6 +175,236 @@ class _TrackingTemplateRepository() extends FakeNutritionFoodRepository {
 
 void main() {
   final l10n = lookupAppLocalizations(const Locale('en'));
+
+  test(
+    'manual servings require a consistent conversion for generic measures',
+    () {
+      final food = existingOffFood({})
+        ..source = FoodSource.manual
+        ..unit = 'serving'
+        ..servingSizeGrams = 100;
+      expect(portionOptionsFor(food), isEmpty);
+      food.portionConversion = const PortionConversion(
+        source: PortionConversionSource.userDefined,
+        mlPerUnit: 200,
+      );
+      expect(portionOptionsFor(food), isEmpty);
+      food.servingSizeGrams = 0;
+      expect(
+        {
+          for (final option in portionOptionsFor(food))
+            option.unit: option.size,
+        },
+        {'ml': 1, 'serving': 200, 'measure:tbsp': 15, 'measure:tsp': 5},
+      );
+    },
+  );
+
+  for (final volume in [false, true]) {
+    testWidgets('weight override replaces conversion (volume: $volume)', (
+      tester,
+    ) async {
+      final food = existingOffFood({})
+        ..unit = 'serving'
+        ..servingSizeGrams = volume ? 0 : 35
+        ..portionConversion = PortionConversion(
+          source: PortionConversionSource.sourceServing,
+          gramsPerUnit: volume ? null : 35,
+          mlPerUnit: volume ? 200 : null,
+        );
+      FoodEntry? result;
+      await openFoodEntry(
+        tester,
+        existingFood: food,
+        onResult: (value) => result = value,
+      );
+      await tester.enterText(
+        inputWithLabel(l10n.nutrition_values_are_for),
+        '40',
+      );
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      final saved = FoodEntry.fromJson(result!.toJson());
+      expect(saved.servingSizeGrams, 40);
+      expect(saved.portionConversion?.toJson(), {
+        'source': 'userDefined',
+        'gramsPerUnit': 40,
+      });
+    });
+  }
+
+  testWidgets(
+    'manual serving labels use the edited weight, not the reference',
+    (tester) async {
+      final food = existingOffFood({})
+        ..source = FoodSource.manual
+        ..unit = 'serving'
+        ..servingSizeGrams = 40
+        ..portionReference = '1 scoop (40 g)'
+        ..portionConversion = const PortionConversion(
+          source: PortionConversionSource.userDefined,
+          gramsPerUnit: 40,
+        );
+      FoodEntry? result;
+      await openFoodEntry(
+        tester,
+        existingFood: food,
+        onResult: (value) => result = value,
+      );
+      await tester.enterText(
+        inputWithLabel(l10n.nutrition_values_are_for),
+        '60',
+      );
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      final serving = defaultPortionOption(portionOptionsFor(result!));
+      expect(serving.optionLabel(l10n), contains('60 g'));
+      expect(serving.totalLabel(l10n, 1), contains('60 g'));
+      expect(serving.totalLabel(l10n, 2), contains('120 g'));
+      expect(serving.optionLabel(l10n), isNot(contains('40 g')));
+      expect(serving.totalLabel(l10n, 2), isNot(contains('40 g')));
+    },
+  );
+
+  testWidgets('legacy gram labels keep the serving conversion editable', (
+    tester,
+  ) async {
+    final food = existingOffFood({})
+      ..unit = 'g'
+      ..amount = 2
+      ..servingSizeGrams = 100;
+    await openFoodEntry(tester, existingFood: food, mealLabel: 'Lunch');
+
+    expect(inputWithLabel(l10n.nutrition_servings_required), findsOneWidget);
+    final grams = tester.widget<TextFormField>(
+      inputWithLabel(l10n.nutrition_values_are_for),
+    );
+    expect(double.parse(grams.controller!.text), 100);
+  });
+
+  testWidgets(
+    'library editor defines a default without changing the nutrient basis',
+    (tester) async {
+      final food = existingOffFood({})
+        ..unit = 'g'
+        ..servingSizeGrams = 1;
+      FoodEntry? result;
+      await openFoodEntry(
+        tester,
+        existingFood: food,
+        onResult: (value) => result = value,
+      );
+      await tester.tap(find.text(l10n.food_quantity_own_portion));
+      await tester.pumpAndSettle();
+      final fields = find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(TextField),
+      );
+      await tester.enterText(fields.first, 'Bowl');
+      await tester.enterText(fields.last, '55');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.food_quantity_use_portion));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      final option = defaultPortionOption(portionOptionsFor(result!));
+      expect(option.reference, 'Bowl');
+      expect(option.size, 55);
+      expect(result!.unit, 'g');
+      expect(result!.nutrition.energyKcal, food.nutrition.energyKcal);
+      expect(food.originalValues, isEmpty);
+    },
+  );
+
+  testWidgets(
+    'remembering a portion before sync saves only the original food',
+    (tester) async {
+      final food = existingOffFood({})
+        ..templateId = null
+        ..unit = 'g'
+        ..servingSizeGrams = 1
+        ..portionReference = null
+        ..amount = 100;
+      final model = TemplateViewModel(
+        userId: 'subject',
+        repository: FakeNutritionFoodRepository(),
+      );
+      addTearDown(model.dispose);
+      FoodEntry? result;
+      await openFoodEntry(
+        tester,
+        existingFood: food,
+        mealLabel: 'Lunch',
+        templateViewModel: model,
+        onResult: (value) => result = value,
+      );
+      await tester.enterText(inputWithLabel(l10n.food_name), 'Selection only');
+      await tester.enterText(inputWithLabel(l10n.energy_kcal), '3');
+      await tester.tap(find.text(l10n.food_quantity_choose_unit));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.food_quantity_own_portion));
+      await tester.pumpAndSettle();
+      final fields = find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(TextField),
+      );
+      await tester.enterText(fields.first, 'Bowl');
+      await tester.enterText(fields.last, '50');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.food_quantity_use_portion));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Save changes'));
+      await tester.pumpAndSettle();
+      expect(model.foodTemplates, isEmpty);
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      final saved = model.foodTemplates.single.prototype;
+      expect(saved.name, food.name);
+      expect(saved.nutrition.energyKcal, 2);
+      expect(defaultPortionOption(portionOptionsFor(saved)).reference, 'Bowl');
+      expect(result!.name, 'Selection only');
+      expect(result!.nutrition.energyKcal, 150);
+      expect(result!.originalValues, isNot(contains(savedPortionKey)));
+    },
+  );
+
+  testWidgets(
+    'a custom portion requires a nonblank name even after collapsing advanced options',
+    (tester) async {
+      final food = existingOffFood({loggedVolumeKey: 125})
+        ..unit = 'custom:glass'
+        ..servingSizeGrams = 0
+        ..portionReference = 'Glass';
+      FoodEntry? result;
+      await openFoodEntry(
+        tester,
+        existingFood: food,
+        mealLabel: 'Lunch',
+        onResult: (value) => result = value,
+      );
+      final advanced = find.text(l10n.advanced_options);
+      await tester.ensureVisible(advanced);
+      await tester.tap(advanced);
+      await tester.pumpAndSettle();
+      final field = inputWithLabel(l10n.portion_reference);
+      await tester.ensureVisible(field);
+      await tester.enterText(field, '  ');
+      await tester.ensureVisible(advanced);
+      await tester.tap(advanced);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(result, isNull);
+      await tester.tap(advanced);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(field);
+      await tester.enterText(field, '  Cup  ');
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(result!.portionReference, 'Cup');
+      expect(loggedCustomPortionSize(result!), 125);
+    },
+  );
 
   testWidgets('name-only edits retain unknown and partial nutrients', (
     tester,
@@ -406,6 +638,20 @@ void main() {
 
       expect(repository.saveCalls, 0);
       expect(result?.name, 'One-off soup');
+      final saved = FoodEntry.fromJson(result!.toJson());
+      final options = portionOptionsFor(saved);
+      expect(saved.unit, 'serving');
+      expect(defaultPortionOption(options).unit, 'serving');
+      expect(
+        {for (final option in options) option.unit: option.size},
+        {
+          'g': 1,
+          'serving': 100,
+          'measure:handful': null,
+          'measure:tbsp': null,
+          'measure:tsp': null,
+        },
+      );
       expect(result?.templateId, isNull);
     },
   );

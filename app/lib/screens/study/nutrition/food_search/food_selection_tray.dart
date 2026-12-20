@@ -427,6 +427,7 @@ class const _SelectionPreviewRow({
               SelectionQuantityControl(
                 name: item.name,
                 quantity: item.amount,
+                weightUnit: foodControlUnit(item.baseFood),
                 quantityAnchorKey: quantityAnchorKey,
                 quantityStyle: theme.textTheme.titleMedium,
                 onDecrement: () => onDecrement(item.key),

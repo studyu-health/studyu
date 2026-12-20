@@ -17,6 +17,7 @@ import 'package:studyu_app/screens/study/nutrition/food_library.dart';
 import 'package:studyu_app/screens/study/nutrition/food_search_screen.dart';
 import 'package:studyu_app/screens/study/nutrition/meal_creator_screen.dart';
 import 'package:studyu_app/screens/study/nutrition/nutrition_photo_widgets.dart';
+import 'package:studyu_app/util/nutrition_food_snapshots.dart';
 import 'package:studyu_core/core.dart' as studyu;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -71,6 +72,148 @@ void main() {
       findsOneWidget,
     );
     expect(create, findsOneWidget);
+  });
+
+  testWidgets(
+    'a fresh weight food enters the basket only with a chosen amount',
+    (tester) async {
+      _setSurfaceSize(tester);
+      FoodSearchSelection? selection;
+      await _pumpSearch(
+        tester,
+        externalFood: UsdaFoodItem(
+          fdcId: 101,
+          description: 'External Apple',
+          foodNutrients: [UsdaFoodNutrient(nutrientId: 1008, value: 52)],
+        ),
+        onResult: (value) => selection = value,
+      );
+      await _addExternalApple(tester);
+
+      expect(find.text('Selected items'), findsNothing);
+      final sheet = find.byType(BottomSheet);
+      final field = find.descendant(
+        of: sheet,
+        matching: find.byType(TextField),
+      );
+      final add = find.descendant(
+        of: sheet,
+        matching: find.byType(FilledButton),
+      );
+      expect(tester.widget<FilledButton>(add).onPressed, isNull);
+      await tester.enterText(field, '50');
+      await tester.pump();
+      await tester.tap(add);
+      await tester.pumpAndSettle();
+
+      await tester.tap(
+        find.widgetWithText(FilledButton, 'Add 1 item to Lunch'),
+      );
+      await tester.pumpAndSettle();
+      final food = selection!.foods.single;
+      expect(food.unit, 'g');
+      expect(food.amount * food.servingSizeGrams, 50);
+      expect(food.nutrition.energyKcal, 26);
+    },
+  );
+
+  for (final action in ['row', 'Add', 'basket row']) {
+    testWidgets('recent drink asks for an amount on $action', (tester) async {
+      final template = _libraryTemplate(name: 'Recent Tea');
+      template.prototype
+        ..unit = 'ml'
+        ..amount = 250
+        ..servingSizeGrams = 0;
+      final singleSelect = action != 'basket row';
+      FoodSearchSelection? selection;
+      await _pumpSearch(
+        tester,
+        query: null,
+        singleSelect: singleSelect,
+        subject: _subjectWithRecentFood(template),
+        repository: FakeNutritionFoodRepository([template]),
+        onResult: (value) => selection = value,
+      );
+      final trigger = action == 'Add'
+          ? find.widgetWithText(TextButton, 'Add')
+          : find.text('Recent Tea');
+      final sheet = find.byType(BottomSheet);
+      final input = find.descendant(
+        of: sheet,
+        matching: find.byType(TextField),
+      );
+      await tester.tap(trigger);
+      await tester.pumpAndSettle();
+      expect(tester.widget<TextField>(input).controller!.text, isEmpty);
+      await tester.tap(
+        find.descendant(of: sheet, matching: find.byTooltip('Close')),
+      );
+      await tester.pumpAndSettle();
+      expect(selection, isNull);
+      expect(find.text('Selected items'), findsNothing);
+
+      await tester.tap(trigger);
+      await tester.pumpAndSettle();
+      await tester.enterText(input, '125');
+      await tester.pump();
+      await tester.tap(
+        find.descendant(of: sheet, matching: find.byType(FilledButton)),
+      );
+      await tester.pumpAndSettle();
+      if (!singleSelect) {
+        await tester.tap(
+          find.widgetWithText(FilledButton, 'Add 1 item to Lunch'),
+        );
+        await tester.pumpAndSettle();
+      }
+      final food = selection!.foods.single;
+      expect(food.unit, 'ml');
+      expect(food.amount, 125);
+      expect(food.nutrition.energyKcal, 40);
+    });
+  }
+
+  testWidgets('a legacy serving cannot absorb a fresh gram selection', (
+    tester,
+  ) async {
+    final legacy = _libraryTemplate(name: 'Legacy Apple').prototype
+      ..source = studyu.FoodSource.usda
+      ..externalId = '101'
+      ..servingSizeGrams = 100;
+    FoodSearchSelection? selection;
+    await _pumpSearch(
+      tester,
+      initialFoods: [legacy],
+      externalFood: UsdaFoodItem(
+        fdcId: 101,
+        description: 'External Apple',
+        foodNutrients: [UsdaFoodNutrient(nutrientId: 1008, value: 52)],
+      ),
+      onResult: (value) => selection = value,
+    );
+    expect(find.byTooltip('Increase External Apple'), findsNothing);
+    await _addExternalApple(tester);
+    final sheet = find.byType(BottomSheet);
+    final input = find.descendant(of: sheet, matching: find.byType(TextField));
+    expect(tester.widget<TextField>(input).controller!.text, isEmpty);
+    await tester.enterText(input, '0,04');
+    await tester.pump();
+    await tester.tap(
+      find.descendant(of: sheet, matching: find.byType(FilledButton)),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('0.04 g ·'), findsWidgets);
+    final l10n = lookupAppLocalizations(const Locale('en'));
+    await tester.tap(
+      find.widgetWithText(FilledButton, l10n.food_selection_update_selection),
+    );
+    await tester.pumpAndSettle();
+    final foods = selection!.foods;
+    expect(foods, hasLength(2));
+    expect(foods.first.amount, 1);
+    expect(foods.first.servingSizeGrams, 100);
+    expect(foods.last.unit, 'g');
+    expect(foods.last.amount, 0.04);
   });
 
   testWidgets('manual entry prompt appears only after an empty search', (
@@ -271,7 +414,8 @@ void main() {
 
     expect(find.widgetWithText(TextButton, 'Add'), findsNothing);
     await tester.tapAt(tester.getRect(card).centerRight.translate(-6, 0));
-    await tester.pump();
+    await tester.pumpAndSettle();
+    await _confirmSourceServing(tester);
     expectSearchUnchanged();
     await tester.pumpAndSettle(const Duration(milliseconds: 500));
     expectSearchUnchanged();
@@ -281,7 +425,7 @@ void main() {
     await tester.tap(find.text('External Apple').first);
     await tester.pumpAndSettle();
 
-    expect(find.text('1 item · 156 kcal'), findsOneWidget);
+    expect(find.text('1 item · 117 kcal'), findsOneWidget);
     await tester.tap(
       find.descendant(
         of: card,
@@ -301,7 +445,7 @@ void main() {
     await tester.pumpAndSettle(const Duration(milliseconds: 500));
 
     expect(find.byType(FoodEntryScreen), findsNothing);
-    expect(find.text('1 item · 156 kcal'), findsOneWidget);
+    expect(find.text('1 item · 117 kcal'), findsOneWidget);
     expectSearchUnchanged();
   });
 
@@ -404,6 +548,39 @@ void main() {
     expectUnderlyingListPreserved();
   });
 
+  testWidgets(
+    'basket editor can change a serving to grams and continue in grams',
+    (tester) async {
+      FoodSearchSelection? selection;
+      await _pumpSearch(tester, onResult: (value) => selection = value);
+      await _addExternalApple(tester);
+      await tester.tap(_basketEdit());
+      await _chooseDatabaseSelectionOnly(tester);
+      await tester.tap(find.text('Choose unit'));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(of: find.byType(BottomSheet), matching: find.text('g')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Save changes'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(find.text('1 item · 78 kcal'), findsOneWidget);
+      await tester.tap(find.byTooltip('Increase External Apple').first);
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.widgetWithText(FilledButton, 'Add 1 item to Lunch'),
+      );
+      await tester.pumpAndSettle();
+      final logged = selection!.foods.single;
+      expect(logged.unit, 'g');
+      expect(logged.amount, 160);
+      expect(logged.servingSizeGrams, 1);
+      expect(logged.nutrition.energyKcal, closeTo(83.2, 0.001));
+    },
+  );
+
   testWidgets('basket opens the full food editor and can discard changes', (
     tester,
   ) async {
@@ -460,7 +637,7 @@ void main() {
 
       expect(servingLabel('1.5'), findsOneWidget);
       for (final (control, amount) in [
-        ('Increase', '2.5'),
+        ('Increase', '2'),
         ('Decrease', '1.5'),
       ]) {
         await tester.tap(
@@ -623,8 +800,7 @@ void main() {
 
   testWidgets('German header uses Lebensmittel count', (tester) async {
     await _pumpSearch(tester, locale: const Locale('de'));
-    await tester.tap(find.text('External Apple'));
-    await tester.pumpAndSettle();
+    await _addExternalApple(tester);
 
     expect(find.text('Ausgewählte Lebensmittel'), findsOneWidget);
     expect(find.text('1 Lebensmittel · 78 kcal'), findsOneWidget);
@@ -743,7 +919,7 @@ void main() {
 
     await tester.tap(find.byTooltip('Increase External Apple').first);
     await tester.pumpAndSettle();
-    expect(find.text('1 item · 156 kcal'), findsOneWidget);
+    expect(find.text('1 item · 117 kcal'), findsOneWidget);
 
     await tester.tap(find.text('Selected items'));
     await tester.pumpAndSettle();
@@ -758,10 +934,13 @@ void main() {
 
     await tester.tap(decrease);
     await tester.pumpAndSettle();
+    expect(find.text('1 item · 39 kcal'), findsOneWidget);
+    await tester.tap(decrease);
+    await tester.pumpAndSettle();
     expect(find.text('Remove External Apple?'), findsOneWidget);
     await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
     await tester.pumpAndSettle();
-    expect(find.text('1 item · 78 kcal'), findsOneWidget);
+    expect(find.text('1 item · 39 kcal'), findsOneWidget);
 
     await tester.tap(decrease);
     await tester.pumpAndSettle();
@@ -971,21 +1150,37 @@ void main() {
     expect(template.prototype.nutrition.energyKcal, 80);
   });
 
-  testWidgets('library basket edits can update the reusable item', (
+  testWidgets('library edits refresh the version and gram basis of a handful', (
     tester,
   ) async {
     await _initializePhotoSupabase(tester);
     final l10n = lookupAppLocalizations(const Locale('en'));
-    final subject = studyu.StudySubject('subject', 'study', 'user', []);
-    final repository = FakeNutritionFoodRepository([_libraryTemplate()]);
-    final selected = studyu.FoodEntry.fromJson(
-      _libraryTemplate().prototype.toJson(),
-    )..templateId = 'library-pear-template';
+    final original = _libraryTemplate();
+    original.prototype
+      ..foodId = original.id
+      ..unit = 'g'
+      ..servingSizeGrams = 1
+      ..nutrition.energyKcal = 2
+      ..foodVersionId = 'current';
+    final repository = _VersionedRepository([original]);
+    final selected = studyu.FoodEntry.fromJson(original.prototype.toJson())
+      ..templateId = original.id
+      ..foodVersionId = 'old'
+      ..unit = 'measure:handful'
+      ..amount = 2
+      ..servingSizeGrams = 0
+      ..portionConversion = const studyu.PortionConversion(
+        source: studyu.PortionConversionSource.none,
+      )
+      ..originalValues = {
+        measureBasisKey: _libraryTemplate().prototype.nutrition.toJson(),
+      }
+      ..nutrition = studyu.sumNutritionProfiles([]);
     FoodSearchSelection? selection;
     await _pumpSearch(
       tester,
       query: null,
-      subject: subject,
+      subject: studyu.StudySubject('subject', 'study', 'user', []),
       repository: repository,
       initialFoods: [selected],
       onResult: (value) => selection = value,
@@ -993,69 +1188,121 @@ void main() {
     await tester.tap(find.text('Selected items'));
     await tester.pumpAndSettle();
     final expandedList = find.byKey(const ValueKey('selection-expanded-list'));
-
+    for (final energy in [2, 3]) {
+      await tester.tap(_basketEdit(expandedList));
+      await _chooseLibraryEditScope(tester, currentOnly: false);
+      final field = find.widgetWithText(TextFormField, l10n.energy_kcal);
+      expect(tester.widget<TextFormField>(field).controller!.text, '$energy.0');
+      await tester.enterText(field, '${energy + 1}');
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+    }
+    expect(repository.versions, ['current', 'saved-1']);
     await tester.tap(_basketEdit(expandedList));
-    await _chooseLibraryEditScope(tester, currentOnly: false);
-
-    expect(find.text(l10n.current_selection_only_banner), findsNothing);
-    expect(find.text(l10n.nutrition_photo_add), findsOneWidget);
+    await _chooseLibraryEditScope(tester, currentOnly: true);
+    expect(find.text(l10n.food_quantity_nutrition_unavailable), findsOneWidget);
+    await tester.ensureVisible(find.text('Choose unit'));
+    await tester.tap(find.text('Choose unit'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('g'));
+    await tester.pumpAndSettle();
     await tester.enterText(
-      find.widgetWithText(TextFormField, l10n.energy_kcal),
-      '160',
+      find.descendant(
+        of: find.byType(BottomSheet),
+        matching: find.byType(TextField),
+      ),
+      '25',
     );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save changes'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
     await tester.tap(
       find.widgetWithText(FilledButton, l10n.food_selection_update_selection),
     );
     await tester.pumpAndSettle();
-
     final food = selection!.foods.single;
-    expect(food.amount, 1);
-    expect(food.nutrition.energyKcal, 160);
-    final template = (await repository.loadTemplates(subject.id)).single;
-    expect(template.id, 'library-pear-template');
-    expect(template.prototype.amount, 1);
-    expect(template.prototype.nutrition.energyKcal, 160);
+    expect(food.foodVersionId, 'saved-2');
+    expect(food.unit, 'g');
+    expect(food.nutrition.energyKcal, 100);
   });
+
+  for (final (unit, before, after, kcalPerUnit) in [
+    ('serving', 2, 3, 160),
+    ('g', 120, 80, 2),
+  ]) {
+    testWidgets('library edits keep the selected amount in $unit', (
+      tester,
+    ) async {
+      await _initializePhotoSupabase(tester);
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      final subject = studyu.StudySubject('subject', 'study', 'user', []);
+      final original = _libraryTemplate();
+      original.prototype
+        ..unit = unit
+        ..servingSizeGrams = unit == 'g' ? 1 : 120;
+      final repository = FakeNutritionFoodRepository([original]);
+      final selected = studyu.FoodEntry.fromJson(original.prototype.toJson())
+        ..templateId = original.id
+        ..amount = before.toDouble()
+        ..nutrition.energyKcal = 80 * before.toDouble();
+      FoodSearchSelection? selection;
+      await _pumpSearch(
+        tester,
+        query: null,
+        subject: subject,
+        repository: repository,
+        initialFoods: [selected],
+        onResult: (value) => selection = value,
+      );
+      await tester.tap(find.text('Selected items'));
+      await tester.pumpAndSettle();
+      final expandedList = find.byKey(
+        const ValueKey('selection-expanded-list'),
+      );
+
+      await tester.tap(_basketEdit(expandedList));
+      await _chooseLibraryEditScope(tester, currentOnly: false);
+
+      expect(find.text(l10n.current_selection_only_banner), findsNothing);
+      expect(find.text(l10n.nutrition_photo_add), findsOneWidget);
+      final amount = unit == 'g'
+          ? find.widgetWithText(TextFormField, l10n.food_quantity_amount)
+          : _amountField();
+      expect(
+        double.parse(tester.widget<TextFormField>(amount).controller!.text),
+        before,
+      );
+      await tester.enterText(amount, after.toString());
+      await tester.enterText(
+        find.widgetWithText(TextFormField, l10n.energy_kcal),
+        kcalPerUnit.toString(),
+      );
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.widgetWithText(FilledButton, l10n.food_selection_update_selection),
+      );
+      await tester.pumpAndSettle();
+
+      final food = selection!.foods.single;
+      expect(food.amount, after);
+      expect(food.unit, unit);
+      expect(food.nutrition.energyKcal, after * kcalPerUnit);
+      final template = (await repository.loadTemplates(subject.id)).single;
+      expect(template.id, 'library-pear-template');
+      expect(template.prototype.amount, 1);
+      expect(template.prototype.nutrition.energyKcal, kcalPerUnit);
+    });
+  }
 
   testWidgets('recent custom items pass their photo key to the card', (
     tester,
   ) async {
     await _initializePhotoSupabase(tester);
-    final subject = studyu.StudySubject('subject', 'study', 'user', []);
     final template = _libraryTemplate(id: 'recent-apple', name: 'Recent Apple');
-    final date = DateTime.utc(2025);
-    subject.progress.add(
-      studyu.SubjectProgress(
-        subjectId: subject.id,
-        interventionId: 'intervention',
-        taskId: 'task',
-        resultType: 'DailyRecall',
-        result: studyu.Result<studyu.DailyRecall>.app(
-          type: 'DailyRecall',
-          periodId: 'period',
-          result: studyu.DailyRecall.withId(
-            date: date,
-            recallMode: studyu.RecallMode.realtimeRecord,
-            meals: [
-              studyu.MealLog.withId(
-                mealType: studyu.MealType.lunch,
-                mealContext: studyu.MealContext.home,
-                timestamp: date,
-                timezone: 'UTC',
-                isSkipped: false,
-                foods: [
-                  template.prototype
-                    ..foodId = template.id
-                    ..templateId = template.id,
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
+    final subject = _subjectWithRecentFood(template);
     await _pumpSearch(
       tester,
       query: null,
@@ -1074,6 +1321,42 @@ void main() {
       'user/subject/item/recent-apple.jpg',
     );
   });
+}
+
+studyu.StudySubject _subjectWithRecentFood(studyu.SavedFoodTemplate template) {
+  final subject = studyu.StudySubject('subject', 'study', 'user', []);
+  final date = DateTime.utc(2025);
+  subject.progress.add(
+    studyu.SubjectProgress(
+      subjectId: subject.id,
+      interventionId: 'intervention',
+      taskId: 'task',
+      resultType: 'DailyRecall',
+      result: studyu.Result<studyu.DailyRecall>.app(
+        type: 'DailyRecall',
+        periodId: 'period',
+        result: studyu.DailyRecall.withId(
+          date: date,
+          recallMode: studyu.RecallMode.realtimeRecord,
+          meals: [
+            studyu.MealLog.withId(
+              mealType: studyu.MealType.lunch,
+              mealContext: studyu.MealContext.home,
+              timestamp: date,
+              timezone: 'UTC',
+              isSkipped: false,
+              foods: [
+                template.prototype
+                  ..foodId = template.id
+                  ..templateId = template.id,
+              ],
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+  return subject;
 }
 
 Future<void> _chooseDatabaseSelectionOnly(WidgetTester tester) async {
@@ -1150,6 +1433,19 @@ void _setSurfaceSize(WidgetTester tester) {
 Future<void> _addExternalApple(WidgetTester tester) async {
   await tester.tap(find.text('External Apple'));
   await tester.pumpAndSettle();
+  await _confirmSourceServing(tester);
+}
+
+Future<void> _confirmSourceServing(WidgetTester tester) async {
+  final add = find.descendant(
+    of: find.byType(BottomSheet),
+    matching: find.byType(FilledButton),
+  );
+  if (add.evaluate().isNotEmpty &&
+      tester.widget<FilledButton>(add).onPressed != null) {
+    await tester.tap(add);
+    await tester.pumpAndSettle();
+  }
 }
 
 Future<void> _pumpLibrarySelection(
@@ -1199,6 +1495,7 @@ Future<void> _pumpLibrarySelection(
 Future<void> _pumpSearch(
   WidgetTester tester, {
   String? query = 'apple',
+  bool singleSelect = false,
   studyu.StudySubject? subject,
   TextScaler? textScaler,
   FakeNutritionFoodRepository? repository,
@@ -1248,6 +1545,14 @@ Future<void> _pumpSearch(
           builder: (context) => Scaffold(
             body: FilledButton(
               onPressed: () async {
+                if (singleSelect) {
+                  final food = await Navigator.of(context)
+                      .push(FoodSearchScreen.route(repository: repository));
+                  onResult?.call(
+                    food == null ? null : FoodSearchSelection.single(food),
+                  );
+                  return;
+                }
                 final result = await FoodSearchScreen.show(
                   context,
                   mealLabel: 'Lunch',
@@ -1323,3 +1628,26 @@ studyu.SavedFoodTemplate _libraryTemplate({
     originalValues: const {},
   ),
 );
+
+class _VersionedRepository(super.templates)
+    extends FakeNutritionFoodRepository {
+  final versions = <String?>[];
+
+  @override
+  Future<studyu.SavedFoodTemplate> saveTemplate({
+    required String subjectId,
+    required String name,
+    required studyu.FoodEntry food,
+    List<String>? tags,
+    String? expectedVersionId,
+  }) {
+    versions.add(expectedVersionId);
+    return super.saveTemplate(
+      subjectId: subjectId,
+      name: name,
+      food: food..foodVersionId = 'saved-${versions.length}',
+      expectedVersionId: expectedVersionId,
+      tags: tags,
+    );
+  }
+}

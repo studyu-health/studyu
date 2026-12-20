@@ -9,6 +9,7 @@ import 'package:studyu_app/l10n/app_localizations.dart';
 import 'package:studyu_app/models/app_state.dart';
 import 'package:studyu_app/models/usda_models.dart';
 import 'package:studyu_app/screens/study/nutrition/food_library.dart';
+import 'package:studyu_app/screens/study/nutrition/food_search/food_search_requests.dart';
 import 'package:studyu_app/screens/study/nutrition/food_search_screen.dart';
 import 'package:studyu_app/screens/study/nutrition/meal_creator_screen.dart';
 import 'package:studyu_app/screens/study/nutrition/nutrition_food_repository.dart';
@@ -572,19 +573,23 @@ void main() {
           ({required query, required page, required pageSize}) async =>
               SearchResult(
                 products: [
-                  Product.fromJson({
-                    'product_name': 'Orange drink',
-                    'serving_size': '200 mL',
-                    'nutrition': {
-                      'aggregated_set': {
-                        'preparation': 'as_sold',
-                        'per': '100ml',
-                        'nutrients': {
-                          'energy-kcal': {'unit': 'kcal', 'value': 50},
+                  withQuantityUnits(
+                    Product.fromJson({
+                      'serving_quantity': 200,
+                      'product_name': 'Orange drink',
+                      'serving_size': '200 mL',
+                      'nutrition': {
+                        'aggregated_set': {
+                          'preparation': 'as_sold',
+                          'per': '100ml',
+                          'nutrients': {
+                            'energy-kcal': {'unit': 'kcal', 'value': 50},
+                          },
                         },
                       },
-                    },
-                  }),
+                    }),
+                    {'serving_quantity_unit': 'ml'},
+                  ),
                 ],
               ),
       usdaConfigured: false,

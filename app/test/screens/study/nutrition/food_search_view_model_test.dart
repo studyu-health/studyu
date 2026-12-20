@@ -4,8 +4,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:openfoodfacts/openfoodfacts.dart';
 import 'package:studyu_app/models/unified_food_result.dart';
 import 'package:studyu_app/models/usda_models.dart';
+import 'package:studyu_app/screens/study/nutrition/food_search/food_search_requests.dart';
 import 'package:studyu_app/screens/study/nutrition/food_search_screen.dart';
 import 'package:studyu_core/core.dart' as studyu;
+
+Product _offProduct(Map<String, dynamic> raw) =>
+    withQuantityUnits(Product.fromJson(raw), raw);
 
 void main() {
   test(
@@ -47,7 +51,25 @@ void main() {
     },
   );
 
-  test('USDA mapping uses a 100 g basis for a non-gram serving', () {
+  test('USDA without a serving keeps the nutrition per 100 g', () {
+    final food = convertUsdaToFoodEntry(
+      UsdaFoodItem(
+        fdcId: 1,
+        foodNutrients: [UsdaFoodNutrient(nutrientId: 1008, value: 125)],
+      ),
+    );
+    expect(food.unit, 'g');
+    expect(food.amount, 100);
+    expect(food.servingSizeGrams, 1);
+    expect(food.portionReference, isNull);
+    expect(
+      food.portionEstimationMethod,
+      studyu.PortionEstimationMethod.userWeighted,
+    );
+    expect(food.nutrition.energyKcal, 125);
+  });
+
+  test('USDA uses grams when the serving has no known gram weight', () {
     final food = convertUsdaToFoodEntry(
       UsdaFoodItem(
         fdcId: 1,
@@ -57,8 +79,13 @@ void main() {
         foodNutrients: [UsdaFoodNutrient(nutrientId: 1008, value: 125.5)],
       ),
     );
-    expect(food.unit, 'serving');
-    expect(food.servingSizeGrams, 100);
+    expect(food.unit, 'g');
+    expect(food.amount, 100);
+    expect(food.servingSizeGrams, 1);
+    expect(
+      food.portionEstimationMethod,
+      studyu.PortionEstimationMethod.userWeighted,
+    );
     expect(food.portionReference, isNull);
     expect(food.originalValues['householdServingFullText'], '1 cup (240 mL)');
     expect(food.nutrition.energyKcal, 125.5);
@@ -91,7 +118,9 @@ void main() {
   );
 
   test('OFF preview and conversion agree on comma-decimal servings', () async {
-    final product = Product.fromJson({
+    final product = _offProduct({
+      'serving_quantity_unit': 'g',
+      'serving_quantity': 12.5,
       'code': '123',
       'product_name': 'Food',
       'serving_size': '1 portion (12,5 g)',
@@ -119,12 +148,16 @@ void main() {
     final food = convertFoodResultToFoodEntry(result);
 
     expect(result.servingSizeGrams, 12.5);
+    expect(food.unit, 'serving');
+    expect(food.amount, 1);
     expect(food.servingSizeGrams, result.servingSizeGrams);
     expect(food.nutrition.energyKcal, result.calories);
   });
 
   test('OFF mapping preserves null versus zero and sodium units', () {
-    final product = Product.fromJson({
+    final product = _offProduct({
+      'serving_quantity_unit': 'g',
+      'serving_quantity': 50,
       'code': '123',
       'product_name': 'Zero product',
       'serving_size': '50 g',
@@ -172,7 +205,9 @@ void main() {
   });
 
   test('OFF prefers as-sold mass data over a prepared or volume basis', () {
-    final product = Product.fromJson({
+    final product = _offProduct({
+      'serving_quantity_unit': 'g',
+      'serving_quantity': 25,
       'product_name': 'Food',
       'serving_size': '25 g',
       'nutrition': {
@@ -214,8 +249,40 @@ void main() {
     expect(food.nutrition.isKnown('sodium'), isTrue);
   });
 
+  for (final (basis, unit, grams) in [('100g', 'g', 1), ('100ml', 'ml', 0)]) {
+    test('OFF without a serving keeps the nutrition per $basis', () {
+      final product = Product.fromJson({
+        'product_name': 'Food',
+        'nutrition': {
+          'aggregated_set': {
+            'preparation': 'as_sold',
+            'per': basis,
+            'nutrients': {
+              'energy-kcal': {'unit': 'kcal', 'value': 60},
+            },
+          },
+        },
+      });
+      final result = openFoodFactsSearchResult(product);
+      final food = convertFoodResultToFoodEntry(result);
+      expect(food.unit, unit);
+      expect(food.amount, 100);
+      expect(food.servingSizeGrams, grams);
+      expect(food.portionReference, isNull);
+      expect(
+        food.portionEstimationMethod,
+        studyu.PortionEstimationMethod.userWeighted,
+      );
+      expect(food.nutrition.energyKcal, 60);
+      expect(result.servingVolumeLabel, unit == 'ml' ? '100 ml' : null);
+      expect(result.servingSizeGrams, isNull);
+    });
+  }
+
   test('OFF volume-only data retains the source volume and calories', () {
-    final product = Product.fromJson({
+    final product = _offProduct({
+      'serving_quantity_unit': 'ml',
+      'serving_quantity': 200,
       'product_name': 'Drink',
       'serving_size': '200 mL',
       'nutrition': {
@@ -243,7 +310,9 @@ void main() {
   });
 
   test('OFF source serving basis works without a free-text label', () {
-    final product = Product.fromJson({
+    final product = _offProduct({
+      'serving_quantity_unit': 'ml',
+      'serving_quantity': 330,
       'product_name': 'Drink',
       'nutrition': {
         'aggregated_set': {
@@ -259,12 +328,12 @@ void main() {
     });
 
     final food = convertOpenFoodFactsToFoodEntry(product);
-    expect(food.portionReference, '330 mL');
+    expect(food.portionReference, '330 ml');
     expect(food.servingSizeGrams, 0);
     expect(food.nutrition.energyKcal, 80);
   });
 
-  test('OFF combines both known measures for the same serving', () {
+  test('OFF does not infer a density from a free-text label', () {
     final product = Product.fromJson({
       'product_name': 'Drink',
       'serving_size': '1 cup (240 mL, 250 g)',
@@ -290,15 +359,15 @@ void main() {
 
     final result = openFoodFactsSearchResult(product);
     final food = convertFoodResultToFoodEntry(result);
-    expect(result.servingSizeGrams, 250);
-    expect(result.calories, 120);
-    expect(food.servingSizeGrams, 250);
-    expect(food.portionReference, '1 cup (240 mL, 250 g)');
-    expect(food.nutrition.energyKcal, 120);
-    expect(food.nutrition.fat, 10);
+    expect(result.servingSizeGrams, isNull);
+    expect(result.calories, isNull);
+    expect(food.unit, 'g');
+    expect(food.portionReference, isNull);
+    expect(food.nutrition.isKnown('energyKcal'), isFalse);
+    expect(food.nutrition.fat, 4);
   });
 
-  test('OFF keeps measured mass when all nutrients are volume-based', () {
+  test('OFF keeps the volume basis when only free text mentions mass', () {
     final food = convertOpenFoodFactsToFoodEntry(
       Product.fromJson({
         'product_name': 'Drink',
@@ -315,8 +384,9 @@ void main() {
       }),
     );
 
-    expect(food.servingSizeGrams, 250);
-    expect(food.nutrition.energyKcal, 120);
+    expect(food.unit, 'ml');
+    expect(food.servingSizeGrams, 0);
+    expect(food.nutrition.energyKcal, 50);
   });
 
   test('OFF preserves nutrient limits without treating them as exact', () {

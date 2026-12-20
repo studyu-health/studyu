@@ -2,8 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:studyu_app/l10n/app_localizations.dart';
 import 'package:studyu_app/screens/study/nutrition/nutrition_photo_widgets.dart';
+import 'package:studyu_app/screens/study/nutrition/portion_options.dart';
 import 'package:studyu_app/services/nutrition_photo_storage.dart';
 import 'package:studyu_core/core.dart' as studyu;
+
+export 'portion_options.dart';
 
 Duration selectionAnimationDuration(BuildContext context) =>
     MediaQuery.disableAnimationsOf(context)
@@ -163,6 +166,7 @@ class const SelectionFeedbackCard({
 class const SelectionQuantityText({
   required final num quantity,
   final TextStyle? style,
+  final String? unit,
   super.key,
 }) extends StatefulWidget {
   @override
@@ -182,6 +186,12 @@ class _SelectionQuantityTextState() extends State<SelectionQuantityText> {
 
   @override
   Widget build(BuildContext context) {
+    final quantity = widget.quantity;
+    final amount = quantity > 0 && quantity < 0.001
+        ? quantity.toString()
+        : NumberFormat.decimalPattern(
+            Localizations.localeOf(context).toLanguageTag(),
+          ).format(quantity);
     return ClipRect(
       child: AnimatedSwitcher(
         duration: selectionAnimationDuration(context),
@@ -203,9 +213,7 @@ class _SelectionQuantityTextState() extends State<SelectionQuantityText> {
           );
         },
         child: Text(
-          NumberFormat.decimalPattern(
-            Localizations.localeOf(context).toLanguageTag(),
-          ).format(widget.quantity),
+          widget.unit == null ? amount : '$amount ${widget.unit}',
           key: ValueKey(widget.quantity),
           style: widget.style,
         ),
@@ -307,6 +315,7 @@ class _SelectionQuantityButtonState() extends State<SelectionQuantityButton> {
 class const SelectionQuantityControl({
   required final String name,
   required final num quantity,
+  required final String? weightUnit,
   required final ValueChanged<Offset?> onIncrement,
   required final VoidCallback onDecrement,
   final GlobalKey? quantityAnchorKey,
@@ -316,11 +325,17 @@ class const SelectionQuantityControl({
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final amount = foodServingAmount(quantity.toDouble());
+    final unit = weightUnit == 'package'
+        ? (amount == 1
+              ? l10n.food_quantity_package
+              : l10n.food_quantity_packages)
+        : weightUnit;
+    final label = unit == null ? l10n.serving_amount(amount) : '$amount $unit';
     return Semantics(
       container: true,
       selected: true,
-      label:
-          '$name, ${l10n.serving_amount(foodServingAmount(quantity.toDouble()))}',
+      label: '$name, $label',
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -333,6 +348,7 @@ class const SelectionQuantityControl({
           SelectionQuantityText(
             key: quantityAnchorKey,
             quantity: quantity,
+            unit: weightUnit == 'package' ? null : unit,
             style: quantityStyle,
           ),
           Builder(
@@ -349,9 +365,13 @@ class const SelectionQuantityControl({
   }
 }
 
-String formatFoodNumber(double value) => value == value.roundToDouble()
-    ? value.round().toString()
-    : value.toStringAsFixed(1);
+String? foodControlUnit(studyu.FoodEntry food) =>
+    food.unit == 'package' ? 'package' : foodWeightUnit(food);
+
+String foodAmountUnit(studyu.FoodEntry food) => switch (food.unit) {
+  'g' || 'ml' => foodWeightUnit(food) ?? 'serving',
+  _ => food.unit,
+};
 
 num foodServingAmount(double value) =>
     value == value.roundToDouble() ? value.round() : value;
@@ -386,6 +406,11 @@ String foodTotalPortion(
   bool gramsKnown = true,
 }) {
   final totalAmount = food.amount * quantity;
+  if (foodWeightUnit(food) != null) {
+    return '${formatFoodNumber(totalAmount)} ${food.unit}';
+  }
+  final option = loggedPortionOption(food, portionOptionsFor(food));
+  if (option != null) return option.totalLabel(l10n, totalAmount);
   final portionReference = food.portionReference?.trim();
   final servingDescription =
       portionReference != null && portionReference.isNotEmpty

@@ -5254,7 +5254,7 @@ abstract class AppLocalizations {
   /// No description provided for @nutrition_daily_average.
   ///
   /// In en, this message translates to:
-  /// **'Average across completed days'**
+  /// **'Average across completed days with known values'**
   String get nutrition_daily_average;
 
   /// No description provided for @nutrition_energy_by_study_day.
@@ -5266,7 +5266,7 @@ abstract class AppLocalizations {
   /// No description provided for @nutrition_average_value.
   ///
   /// In en, this message translates to:
-  /// **'Average {value} across completed days'**
+  /// **'Average {value} across completed days with known values'**
   String nutrition_average_value(String value);
 
   /// No description provided for @nutrition_tap_bar_hint.
@@ -5290,7 +5290,7 @@ abstract class AppLocalizations {
   /// No description provided for @nutrition_average_per_recorded_day.
   ///
   /// In en, this message translates to:
-  /// **'Average {value} per completed day'**
+  /// **'Average {value} across completed days with known values'**
   String nutrition_average_per_recorded_day(String value);
 
   /// No description provided for @nutrition_compared_previous_days.
@@ -5338,7 +5338,7 @@ abstract class AppLocalizations {
   /// No description provided for @nutrition_statistics_help_message.
   ///
   /// In en, this message translates to:
-  /// **'Averages include only completed study days. Today appears in charts as ‘Today so far’ and is excluded from averages until the diary is complete. Missing days are left blank.'**
+  /// **'Averages include only completed study days with a known value for the nutrient. Today appears in charts as ‘Today so far’ and is excluded from averages until the diary is complete. Missing days are left blank.'**
   String get nutrition_statistics_help_message;
 
   /// No description provided for @nutrition_kcal_per_day.
@@ -5556,6 +5556,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Edit amount'**
   String get food_quantity_edit_amount;
+
+  /// No description provided for @food_quantity_nutrition_per_100.
+  ///
+  /// In en, this message translates to:
+  /// **'Nutrition per 100 {unit}'**
+  String food_quantity_nutrition_per_100(Object unit);
 
   /// No description provided for @food_quantity_nutrition_for_amount.
   ///
@@ -6444,6 +6450,138 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Tap the scale to answer'**
   String get slider_tap_to_answer;
+
+  /// No description provided for @food_quantity_package.
+  ///
+  /// In en, this message translates to:
+  /// **'package'**
+  String get food_quantity_package;
+
+  /// No description provided for @food_quantity_packages.
+  ///
+  /// In en, this message translates to:
+  /// **'packages'**
+  String get food_quantity_packages;
+
+  /// No description provided for @food_quantity_volume.
+  ///
+  /// In en, this message translates to:
+  /// **'Volume'**
+  String get food_quantity_volume;
+
+  /// No description provided for @food_quantity_label_info.
+  ///
+  /// In en, this message translates to:
+  /// **'Package information'**
+  String get food_quantity_label_info;
+
+  /// No description provided for @food_quantity_choose_unit.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose unit'**
+  String get food_quantity_choose_unit;
+
+  /// No description provided for @food_quantity_source_fields.
+  ///
+  /// In en, this message translates to:
+  /// **'Source fields'**
+  String get food_quantity_source_fields;
+
+  /// No description provided for @food_quantity_reference_hint.
+  ///
+  /// In en, this message translates to:
+  /// **'= reference 100?'**
+  String get food_quantity_reference_hint;
+
+  /// No description provided for @food_quantity_usda_cup.
+  ///
+  /// In en, this message translates to:
+  /// **'cup (US)'**
+  String get food_quantity_usda_cup;
+
+  /// No description provided for @food_quantity_usda_cups.
+  ///
+  /// In en, this message translates to:
+  /// **'cups (US)'**
+  String get food_quantity_usda_cups;
+
+  /// No description provided for @food_quantity_usda_slice.
+  ///
+  /// In en, this message translates to:
+  /// **'slice'**
+  String get food_quantity_usda_slice;
+
+  /// No description provided for @food_quantity_usda_slices.
+  ///
+  /// In en, this message translates to:
+  /// **'slices'**
+  String get food_quantity_usda_slices;
+
+  /// No description provided for @food_quantity_usda_tablespoon.
+  ///
+  /// In en, this message translates to:
+  /// **'tbsp'**
+  String get food_quantity_usda_tablespoon;
+
+  /// No description provided for @food_quantity_usda_teaspoon.
+  ///
+  /// In en, this message translates to:
+  /// **'tsp'**
+  String get food_quantity_usda_teaspoon;
+
+  /// No description provided for @food_quantity_usda_portions.
+  ///
+  /// In en, this message translates to:
+  /// **'Portions · USDA'**
+  String get food_quantity_usda_portions;
+
+  /// No description provided for @food_quantity_own_portion.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom portion'**
+  String get food_quantity_own_portion;
+
+  /// No description provided for @food_quantity_portion_name.
+  ///
+  /// In en, this message translates to:
+  /// **'Portion name'**
+  String get food_quantity_portion_name;
+
+  /// No description provided for @food_quantity_remember_portion.
+  ///
+  /// In en, this message translates to:
+  /// **'Remember for this food'**
+  String get food_quantity_remember_portion;
+
+  /// No description provided for @food_quantity_use_portion.
+  ///
+  /// In en, this message translates to:
+  /// **'Use portion'**
+  String get food_quantity_use_portion;
+
+  /// No description provided for @food_quantity_handful.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount, plural, =1 {handful} other {handfuls}}'**
+  String food_quantity_handful(num amount);
+
+  /// No description provided for @food_quantity_weight_unknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Weight unknown'**
+  String get food_quantity_weight_unknown;
+
+  /// No description provided for @food_quantity_measures.
+  ///
+  /// In en, this message translates to:
+  /// **'Household measures'**
+  String get food_quantity_measures;
+
+  /// No description provided for @food_entries_without_nutrition.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1 {1 entry without nutrition data} other {{count} entries without nutrition data}}'**
+  String food_entries_without_nutrition(num count);
 }
 
 class _AppLocalizationsDelegate

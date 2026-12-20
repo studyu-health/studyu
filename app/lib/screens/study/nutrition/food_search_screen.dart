@@ -573,8 +573,8 @@ class _FoodSearchScreenContentState()
     FoodSearchHistoryItem item,
     Offset? source,
   ) async {
-    if (_selectionStore != null) {
-      _addHistoryItem(item, source);
+    if (_selectionStore != null || foodSelectionUnit(item.food) != null) {
+      await _addHistoryItem(item, source);
       return;
     }
     if (!_isAllowedFood(item.food)) return;
@@ -585,33 +585,31 @@ class _FoodSearchScreenContentState()
     if (result != null && mounted) _completeSingleSelection(result);
   }
 
-  void _addHistoryItem(FoodSearchHistoryItem item, Offset? source) {
-    if (!_isAllowedFood(item.food)) return;
-    final food = item.createSelection();
-    _addToSelection(food, key: _selectionKeyForHistory(item), source: source);
-  }
+  Future<void> _addHistoryItem(FoodSearchHistoryItem item, Offset? source) =>
+      _addSearchFood(item.createSelection(), source);
 
   studyu.FoodEntry _foodEntryForResult(UnifiedFoodResult result) =>
       convertFoodResultToFoodEntry(result);
 
   void _selectResult(UnifiedFoodResult result, Offset? source) {
-    if (_selectionStore != null) {
-      _addResult(result, source);
-      return;
-    }
-    final food = _foodEntryForResult(result);
-    if (_isAllowedFood(food)) _navigateToEdit(food);
-  }
-
-  void _addResult(UnifiedFoodResult result, Offset? source) {
     final food = _foodEntryForResult(result);
     if (!_isAllowedFood(food)) return;
-    _addToSelection(
-      food,
-      key: canonicalFoodSelectionKey(food),
+    if (_selectionStore != null || foodSelectionUnit(food) != null) {
+      _addResult(result, source, food: food);
+    } else {
+      _navigateToEdit(food);
+    }
+  }
+
+  Future<void> _addResult(
+    UnifiedFoodResult result,
+    Offset? source, {
+    studyu.FoodEntry? food,
+  }) {
+    return _addSearchFood(
+      food ?? _foodEntryForResult(result),
+      source,
       caloriesKnown: result.calories != null,
-      gramsKnown: food.servingSizeGrams > 0,
-      source: source,
       imageUrl: result.imageUrl,
     );
   }
@@ -623,34 +621,62 @@ class _FoodSearchScreenContentState()
     ).applyFoodTemplate(template);
   }
 
-  void _addFoodTemplate(studyu.SavedFoodTemplate template, Offset? source) {
-    if (!_isAllowedFood(template.prototype)) return;
-    final food = _foodEntryForTemplate(template);
+  Future<void> _addFoodTemplate(
+    studyu.SavedFoodTemplate template,
+    Offset? source,
+  ) => _addSearchFood(_foodEntryForTemplate(template), source);
+
+  Future<void> _addSearchFood(
+    studyu.FoodEntry food,
+    Offset? source, {
+    bool caloriesKnown = true,
+    String? imageUrl,
+  }) async {
+    if (!_isAllowedFood(food)) return;
+    final reference = context.read<TemplateViewModel>().quantityReference(food);
+    final key = _selectionKey(reference);
+    final selection = _needsQuantity(reference, key)
+        ? await _pickQuantity(reference, caloriesKnown: caloriesKnown)
+        : reference;
+    if (!mounted || selection == null) return;
+    stripSavedPortions(selection);
     _addToSelection(
-      food,
-      key: _selectionKeyForTemplate(template),
+      selection,
+      key: key,
+      caloriesKnown: caloriesKnown,
+      gramsKnown: selection.servingSizeGrams > 0,
       source: source,
+      imageUrl: imageUrl,
     );
   }
+
+  bool _needsQuantity(studyu.FoodEntry food, String key) =>
+      foodSelectionUnit(food) != null && _selectionStore?.itemFor(key) == null;
+
+  Future<studyu.FoodEntry?> _pickQuantity(
+    studyu.FoodEntry food, {
+    bool caloriesKnown = true,
+  }) => FoodQuantitySheet.show(
+    context,
+    food: food,
+    mealLabel: widget.mealLabel,
+    caloriesKnown: caloriesKnown,
+    gramsKnown: food.servingSizeGrams > 0,
+  );
 
   String _selectionKeyForTemplate(studyu.SavedFoodTemplate template) {
     final templateId = context.read<TemplateViewModel>().foodTemplateId(
       template,
     );
-    final key = templateId != null && templateId.isNotEmpty
-        ? 'template:$templateId'
-        : canonicalFoodSelectionKey(template.prototype);
-    return _selectionStore?.keyForFoodDefinition(
-          template.prototype.foodId,
-          key,
-        ) ??
-        key;
+    return _selectionKey(template.prototype, templateId: templateId);
   }
 
-  String _selectionKeyForHistory(FoodSearchHistoryItem item) {
-    final food = item.food;
-    final key = canonicalFoodSelectionKey(food);
-    return _selectionStore?.keyForFoodDefinition(food.foodId, key) ?? key;
+  String _selectionKeyForFood(studyu.FoodEntry food) =>
+      _selectionKey(context.read<TemplateViewModel>().quantityReference(food));
+
+  String _selectionKey(studyu.FoodEntry food, {String? templateId}) {
+    final key = canonicalFoodSelectionKey(food, templateId: templateId);
+    return _selectionStore?.keyForFoodDefinition(food, key) ?? key;
   }
 
   void _confirmSelection(FoodSelectionStore store) {
@@ -758,9 +784,17 @@ class _FoodSearchScreenContentState()
       }
     }
 
-    final editorFood = updateLibrary
-        ? cloneFoodEntry(item.baseFood)
-        : rescaleFoodAmount(item.baseFood, item.amount);
+    var editorFood = rescaleFoodAmount(item.baseFood, item.amount);
+    if (updateLibrary && isUnweighedMeasure(editorFood)) {
+      final template = context
+          .read<TemplateViewModel>()
+          .foodTemplates
+          .where((template) => template.id == item.baseFood.templateId)
+          .firstOrNull;
+      if (template != null) {
+        editorFood = applyLibraryEdit(editorFood, template.prototype);
+      }
+    }
     final result = await Navigator.of(context).push(
       editorFood.entryType == studyu.FoodEntryType.meal
           ? MealCreatorScreen.route(
@@ -779,6 +813,7 @@ class _FoodSearchScreenContentState()
               showCurrentMealOnlyNotice: !updateLibrary && !createLibraryCopy,
               selectionOnlyNotice: true,
               saveLibraryCopyOnEdit: createLibraryCopy,
+              updateLibrary: updateLibrary,
               templateViewModel: context.read<TemplateViewModel>(),
               allowPhoto: true,
               savePhotoToLibraryOnEdit: true,
@@ -786,14 +821,10 @@ class _FoodSearchScreenContentState()
     );
     if (result == null || !mounted) return;
 
-    final replacement = updateLibrary
-        ? await _updatedLibrarySelectionFood(item, result)
-        : result;
-    if (replacement == null) return;
-
     final selectionFood = updateLibrary
-        ? rescaleFoodAmount(replacement, item.amount)
-        : replacement;
+        ? await _updatedLibrarySelectionFood(editorFood, result)
+        : result;
+    if (selectionFood == null || !mounted) return;
     final weightChanged =
         (selectionFood.servingSizeGrams - item.baseFood.servingSizeGrams)
             .abs() >
@@ -807,7 +838,7 @@ class _FoodSearchScreenContentState()
   }
 
   Future<studyu.FoodEntry?> _updatedLibrarySelectionFood(
-    FoodSelectionItem item,
+    studyu.FoodEntry editorFood,
     studyu.FoodEntry edited,
   ) async {
     try {
@@ -817,14 +848,14 @@ class _FoodSearchScreenContentState()
       final template = await context
           .read<TemplateViewModel>()
           .updateFoodTemplatePrototype(
-            item.baseFood.templateId!,
+            editorFood.templateId!,
             definition,
-            expectedVersionId: item.baseFood.foodVersionId,
+            expectedVersionId: editorFood.foodVersionId,
           );
       if (template == null) {
         throw StateError('Nutrition item is unavailable.');
       }
-      return cloneFoodEntry(template.prototype)..templateId = template.id;
+      return applyLibraryEdit(edited, template.prototype);
     } catch (error, stackTrace) {
       studyu.StudyULogger.error(
         'Failed to update reusable nutrition item: $error\n$stackTrace',
@@ -1192,11 +1223,10 @@ class _FoodSearchScreenContentState()
                         allowMeals: widget.allowMeals,
                         selectionStore: _selectionStore,
                         selectionKeyForTemplate: _selectionKeyForTemplate,
-                        selectionKeyForHistory: _selectionKeyForHistory,
+                        selectionKeyForHistory: (item) =>
+                            _selectionKeyForFood(item.food),
                         selectionKeyForResult: (result) =>
-                            canonicalFoodSelectionKey(
-                              _foodEntryForResult(result),
-                            ),
+                            _selectionKeyForFood(_foodEntryForResult(result)),
                         onDecrementSelection: _decrementSelection,
                       ),
                     ),

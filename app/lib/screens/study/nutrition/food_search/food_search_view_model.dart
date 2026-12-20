@@ -6,6 +6,7 @@ import 'package:openfoodfacts/openfoodfacts.dart';
 import 'package:studyu_app/models/unified_food_result.dart';
 import 'package:studyu_app/models/usda_models.dart';
 import 'package:studyu_app/screens/study/nutrition/food_search/food_search_requests.dart';
+import 'package:studyu_app/screens/study/nutrition/portion_options.dart';
 import 'package:studyu_app/services/usda_api_service.dart';
 import 'package:studyu_core/core.dart' as studyu;
 
@@ -183,19 +184,7 @@ final class FoodSearchViewModel({
       return search(query: query, page: page, pageSize: _pageSize);
     }
 
-    return OpenFoodAPIClient.searchProducts(
-      null,
-      ProductSearchQueryConfiguration(
-        parametersList: [
-          SearchTerms(terms: [query]),
-          PageNumber(page: page),
-          const PageSize(size: _pageSize),
-        ],
-        languages: openFoodFactsLanguages(_languageCode),
-        fields: openFoodFactsSearchFields,
-        version: ProductQueryVersion.v3_5,
-      ),
-    );
+    return fetchOpenFoodFactsSearch(_languageCode, query, page, _pageSize);
   }
 
   Future<UsdaSearchResponse> _fetchUsda({
@@ -328,9 +317,11 @@ UnifiedFoodResult openFoodFactsSearchResult(Product product) {
     calories: nutrients['energyKcal'],
     calorieBasisGrams: basis.grams,
     servingSizeGrams: basis.portionReference != null ? basis.grams : null,
-    servingVolumeLabel: basis.milliliters != null
-        ? basis.portionReference
-        : null,
+    servingVolumeLabel: switch (basis.milliliters) {
+      final volume? =>
+        basis.portionReference ?? '${_formatReferenceQuantity(volume)} ml',
+      null => null,
+    },
     source: studyu.FoodSource.openfoodfacts,
     originalData: product,
   );
@@ -338,7 +329,7 @@ UnifiedFoodResult openFoodFactsSearchResult(Product product) {
 
 UnifiedFoodResult usdaFoodSearchResult(UsdaFoodItem food) {
   final caloriesPer100g = food.energyKcal100g;
-  final servingSizeGrams = _usdaServingGrams(food);
+  final servingSizeGrams = _usdaServing(food)?.size;
   final calorieBasisGrams = servingSizeGrams ?? defaultFoodReferenceGrams;
 
   return UnifiedFoodResult(
@@ -355,13 +346,9 @@ UnifiedFoodResult usdaFoodSearchResult(UsdaFoodItem food) {
   );
 }
 
-double? _usdaServingGrams(UsdaFoodItem food) {
-  final size = food.servingSize;
-  final isGramUnit = switch (food.servingSizeUnit?.trim().toLowerCase()) {
-    'g' || 'gram' || 'grams' => true,
-    _ => false,
-  };
-  return isGramUnit && size != null && size.isFinite && size > 0 ? size : null;
+PortionOption? _usdaServing(UsdaFoodItem food) {
+  final serving = sourceServing(food.toJson(), studyu.FoodSource.usda, 'g');
+  return serving?.suspicious == true ? null : serving;
 }
 
 List<UnifiedFoodResult> rankFoodSearchResults(
@@ -407,23 +394,6 @@ int _foodSearchScore(UnifiedFoodResult result, String normalizedQuery) {
 String normalizeFoodSearchText(String value) =>
     value.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
 
-double? _quantityFromMetadata(String? value, String units) {
-  if (value == null) return null;
-  final match = RegExp(
-    r'(?:^|[^0-9.,+-])(\d+(?:[.,]\d+)?)\s*'
-    '(?:$units)'
-    r'\b',
-    caseSensitive: false,
-  ).firstMatch(value);
-  if (match == null) return null;
-  return _positiveQuantity(
-    double.tryParse(match.group(1)!.replaceAll(',', '.')),
-  );
-}
-
-double? _positiveQuantity(Object? value) =>
-    value is num && value.isFinite && value > 0 ? value.toDouble() : null;
-
 studyu.FoodEntry convertFoodResultToFoodEntry(UnifiedFoodResult result) {
   return switch (result.originalData) {
     final UsdaFoodItem food => convertUsdaToFoodEntry(food),
@@ -435,9 +405,10 @@ studyu.FoodEntry convertFoodResultToFoodEntry(UnifiedFoodResult result) {
 }
 
 studyu.FoodEntry convertUsdaToFoodEntry(UsdaFoodItem food) {
-  final sourceServingGrams = _usdaServingGrams(food);
-  final servingSizeGrams = sourceServingGrams ?? defaultFoodReferenceGrams;
-  final scale = servingSizeGrams / 100.0;
+  final serving = _usdaServing(food);
+  final sourceServingGrams = serving?.size;
+  final hasServing = sourceServingGrams != null;
+  final scale = (sourceServingGrams ?? defaultFoodReferenceGrams) / 100.0;
   final calories = food.energyKcal100g;
 
   return studyu.FoodEntry.withId(
@@ -445,13 +416,13 @@ studyu.FoodEntry convertUsdaToFoodEntry(UsdaFoodItem food) {
     name: food.description ?? 'Unknown Food',
     brandName: food.brandOwner ?? food.brandName,
     description: food.ingredients,
-    amount: 1,
-    unit: 'serving',
-    servingSizeGrams: servingSizeGrams,
-    portionReference: sourceServingGrams == null
-        ? null
-        : food.householdServingFullText,
-    portionEstimationMethod: studyu.PortionEstimationMethod.standardUnit,
+    amount: hasServing ? 1 : defaultFoodReferenceGrams,
+    unit: hasServing ? 'serving' : 'g',
+    servingSizeGrams: sourceServingGrams ?? 1,
+    portionReference: serving?.reference,
+    portionEstimationMethod: hasServing
+        ? studyu.PortionEstimationMethod.standardUnit
+        : studyu.PortionEstimationMethod.userWeighted,
     portionState: studyu.PortionState.asServed,
     yieldFactor: 1.0,
     nutrition: studyu.NutritionProfile(
@@ -504,14 +475,7 @@ typedef _FoodBasis = ({
   ];
 
   final sourceSets =
-      <
-        ({
-          Map<String, dynamic> nutrients,
-          Unit unit,
-          double quantity,
-          bool serving,
-        })
-      >[];
+      <({Map<String, dynamic> nutrients, Unit unit, double quantity})>[];
   for (final set in sets) {
     if (set case {
       'preparation': NutritionSetKey.preparationAsSold,
@@ -525,65 +489,30 @@ typedef _FoodBasis = ({
         _ => (null, null),
       };
       if (unit != null && quantity != null) {
-        sourceSets.add((
-          nutrients: nutrients,
-          unit: unit,
-          quantity: quantity,
-          serving: per == 'serving',
-        ));
+        sourceSets.add((nutrients: nutrients, unit: unit, quantity: quantity));
       }
     }
   }
 
-  final metadataGrams = _quantityFromMetadata(
-    product.servingSize,
-    'g(?:rams?)?',
+  final raw = openFoodFactsValues(product);
+  final hasGrams = sourceSets.any((set) => set.unit == Unit.G);
+  final hasVolume = sourceSets.any((set) => set.unit == Unit.MILLI_L);
+  final volumeLabel =
+      raw['product_quantity_unit'] == 'ml' ||
+      raw['serving_quantity_unit'] == 'ml';
+  final volume = hasVolume
+      ? !hasGrams || volumeLabel
+      : !hasGrams && volumeLabel;
+  final serving = sourceServing(
+    raw,
+    studyu.FoodSource.openfoodfacts,
+    volume ? 'ml' : 'g',
   );
-  final metadataMl =
-      _quantityFromMetadata(product.servingSize, 'ml|millilit(?:er|re)s?') ??
-      (_quantityFromMetadata(product.servingSize, 'cl') ?? 0) * 10 +
-          (_quantityFromMetadata(product.servingSize, 'dl') ?? 0) * 100 +
-          (_quantityFromMetadata(product.servingSize, 'l|lit(?:er|re)s?') ??
-                  0) *
-              1000;
-  final sourceGramServing = sourceSets
-      .where((set) => set.unit == Unit.G && set.serving)
-      .firstOrNull
-      ?.quantity;
-  final sourceMlServing = sourceSets
-      .where((set) => set.unit == Unit.MILLI_L && set.serving)
-      .firstOrNull
-      ?.quantity;
-  final grams = metadataGrams ?? sourceGramServing;
-  final milliliters = _positiveQuantity(metadataMl) ?? sourceMlServing;
-  final hasGramData = sourceSets.any((set) => set.unit == Unit.G);
-  final hasVolumeData = sourceSets.any((set) => set.unit == Unit.MILLI_L);
-  final hasPairedServing = grams != null && milliliters != null;
-  final useVolume =
-      (hasVolumeData &&
-          (!hasGramData || grams == null && milliliters != null)) ||
-      (!hasGramData && grams == null && milliliters != null);
-  final referenceGrams = hasPairedServing || !useVolume
-      ? grams ?? (hasGramData ? defaultFoodReferenceGrams : null)
-      : null;
-  final referenceMl = hasPairedServing || useVolume
-      ? milliliters ?? 100.0
-      : null;
-  final portionReference = switch ((referenceGrams, referenceMl)) {
-    (final weight?, final volume?) =>
-      metadataGrams != null && metadataMl > 0
-          ? product.servingSize
-          : '${_formatReferenceQuantity(volume)} mL (${_formatReferenceQuantity(weight)} g)',
-    (_, final volume?) =>
-      metadataMl > 0
-          ? product.servingSize
-          : '${_formatReferenceQuantity(volume)} mL',
-    (final weight?, _) when grams != null =>
-      metadataGrams != null
-          ? product.servingSize
-          : '${_formatReferenceQuantity(weight)} g',
-    _ => null,
-  };
+  final useServing = serving != null && !serving.suspicious;
+  final reference = useServing ? serving.size! : defaultFoodReferenceGrams;
+  final referenceGrams = volume ? null : reference;
+  final referenceMl = volume ? reference : null;
+  final portionReference = useServing ? serving.reference : null;
   final basis = (
     grams: referenceGrams,
     milliliters: referenceMl,
@@ -650,7 +579,7 @@ String _formatReferenceQuantity(double quantity) =>
     : quantity.toString();
 
 (Unit?, double?) _servingSetBasis(Map<Object?, Object?> set) {
-  final quantity = _positiveQuantity(set['per_quantity']);
+  final quantity = positiveQuantity(set['per_quantity']);
   final unitTag = set['per_unit'];
   final unit = unitTag is String ? UnitHelper.stringToUnit(unitTag) : null;
   return switch (unit) {
@@ -663,17 +592,21 @@ String _formatReferenceQuantity(double quantity) =>
 
 studyu.FoodEntry convertOpenFoodFactsToFoodEntry(Product product) {
   final (basis, nutrients) = _openFoodFactsNutrition(product);
+  final hasServing = basis.portionReference != null;
+  final isVolume = basis.milliliters != null;
 
   return studyu.FoodEntry.withId(
     entryType: studyu.FoodEntryType.brandedProduct,
     name: product.productName ?? 'Unknown Product',
     brandName: product.brands,
     description: product.genericName,
-    amount: 1,
-    unit: 'serving',
-    servingSizeGrams: basis.grams ?? 0,
+    amount: hasServing ? 1 : basis.milliliters ?? defaultFoodReferenceGrams,
+    unit: hasServing ? 'serving' : (isVolume ? 'ml' : 'g'),
+    servingSizeGrams: hasServing ? basis.grams ?? 0 : (isVolume ? 0 : 1),
     portionReference: basis.portionReference,
-    portionEstimationMethod: studyu.PortionEstimationMethod.standardUnit,
+    portionEstimationMethod: hasServing
+        ? studyu.PortionEstimationMethod.standardUnit
+        : studyu.PortionEstimationMethod.userWeighted,
     portionState: studyu.PortionState.asServed,
     yieldFactor: 1.0,
     nutrition: studyu.NutritionProfile(
@@ -698,6 +631,6 @@ studyu.FoodEntry convertOpenFoodFactsToFoodEntry(Product product) {
     externalId: product.barcode,
     source: studyu.FoodSource.openfoodfacts,
     confidenceScore: 1.0,
-    originalValues: product.toJson(),
+    originalValues: openFoodFactsValues(product),
   );
 }

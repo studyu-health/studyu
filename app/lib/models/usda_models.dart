@@ -17,7 +17,7 @@ class UsdaSearchResponse({
 }
 
 /// USDA Food Item Model
-@JsonSerializable()
+@JsonSerializable(explicitToJson: true)
 class UsdaFoodItem({
   required final int fdcId,
   final String? description,
@@ -29,7 +29,7 @@ class UsdaFoodItem({
   final double? servingSize,
   final String? servingSizeUnit,
   final String? householdServingFullText,
-  required final List<UsdaFoodNutrient> foodNutrients,
+  final List<UsdaFoodNutrient> foodNutrients = const [],
   final List<UsdaFoodPortion>? foodPortions,
 }) {
   // Foundation, SR Legacy, etc.
@@ -107,8 +107,16 @@ class UsdaFoodNutrient({
   final int? derivationId,
   final String? derivationDescription,
 }) {
-  factory fromJson(Map<String, dynamic> json) =>
-      _$UsdaFoodNutrientFromJson(json);
+  factory fromJson(Map<String, dynamic> json) {
+    // Detail responses nest the nutrient and call its value amount.
+    if (json case {'nutrient': {'id': final num id}}) {
+      return UsdaFoodNutrient(
+        nutrientId: id.toInt(),
+        value: (json['amount'] as num?)?.toDouble(),
+      );
+    }
+    return _$UsdaFoodNutrientFromJson(json);
+  }
 
   Map<String, dynamic> toJson() => _$UsdaFoodNutrientToJson(this);
 }
@@ -116,9 +124,11 @@ class UsdaFoodNutrient({
 /// USDA Food Portion Model
 @JsonSerializable()
 class UsdaFoodPortion({
-  required final int id,
-  required final double amount,
-  final String? measureUnit,
+  final int? id,
+  final int? sequenceNumber,
+  final double? amount,
+  final double? gramWeight,
+  @JsonKey(fromJson: _measureUnit) final String? measureUnit,
   final String? portionDescription,
   final String? modifier,
 }) {
@@ -127,3 +137,10 @@ class UsdaFoodPortion({
 
   Map<String, dynamic> toJson() => _$UsdaFoodPortionToJson(this);
 }
+
+String? _measureUnit(Object? value) => switch (value) {
+  final String name ||
+  {'name': final String name} ||
+  {'abbreviation': final String name} => name,
+  _ => null,
+};

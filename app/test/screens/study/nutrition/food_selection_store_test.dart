@@ -52,6 +52,90 @@ void main() {
     expect(store.isEmpty, isTrue);
   });
 
+  for (final (unit, gramsPerUnit) in [('g', 1.0), ('ml', 0.0)]) {
+    for (final seeded in [false, true]) {
+      test('steps by 10 $unit for ${seeded ? 'seeded' : 'fresh'} items', () {
+        final store = FoodSelectionStore();
+        final entry = food(id: 'apple', calories: 60)
+          ..unit = unit
+          ..amount = 120
+          ..servingSizeGrams = gramsPerUnit;
+        final key = canonicalFoodSelectionKey(entry);
+        if (seeded) {
+          store.seed([entry]);
+        } else {
+          store.addOrIncrement(key, entry);
+        }
+        store.increment(key);
+        expect(store.materialize().single.amount, 130);
+        expect(store.knownCalories(), closeTo(65, 0.000001));
+        store.decrement(key);
+        expect(store.materialize().single.amount, 120);
+        store.addOrIncrement(key, entry);
+        expect(store.materialize().single.amount, 130);
+
+        store.replaceBase(
+          key,
+          rescaleFoodAmount(entry, 20),
+          caloriesKnown: true,
+        );
+        store.decrement(key);
+        expect(store.materialize().single.amount, 10);
+        expect(store.itemFor(key)!.canDecrement, isFalse);
+        store.decrement(key);
+        expect(store.isEmpty, isTrue);
+      });
+    }
+  }
+
+  test('only validated manual servings use half steps', () {
+    for (final size in [null, 50.0, 100.0]) {
+      final entry = food(id: 'apple');
+      if (size != null) {
+        entry.portionConversion = studyu.PortionConversion(
+          source: studyu.PortionConversionSource.userDefined,
+          gramsPerUnit: size,
+        );
+      }
+      final store = FoodSelectionStore()
+        ..addOrIncrement('apple', entry)
+        ..increment('apple');
+      expect(store.materialize().single.amount, size == 100 ? 1.5 : 2);
+      store.decrement('apple');
+      expect(store.materialize().single.amount, 1);
+      expect(store.itemFor('apple')!.canDecrement, size == 100);
+    }
+  });
+
+  for (final unit in ['package', 'serving']) {
+    test('increments a renamed $unit after switching from grams', () {
+      final entry = food(id: 'bar', source: studyu.FoodSource.openfoodfacts)
+        ..unit = 'g'
+        ..amount = 70
+        ..servingSizeGrams = 1
+        ..originalValues = {
+          'serving_quantity': 35,
+          'serving_quantity_unit': 'g',
+          'product_quantity': 70,
+          'product_quantity_unit': 'g',
+        };
+      final store = FoodSelectionStore()..addOrIncrement('bar', entry);
+      final switched = cloneFoodEntry(entry)
+        ..unit = unit
+        ..amount = unit == 'package' ? 1 : 2
+        ..servingSizeGrams = unit == 'package' ? 70 : 35;
+      store.replaceBase('bar', switched, caloriesKnown: true);
+      switched.portionReference = 'My $unit';
+      store
+        ..replaceBase('bar', switched, caloriesKnown: true)
+        ..increment('bar');
+      final result = store.materialize().single;
+      expect(result.unit, unit);
+      expect(result.amount, switched.amount + 0.5);
+      expect(result.nutrition.energyKcal, unit == 'package' ? 150 : 125);
+    });
+  }
+
   test('selection weight override retains baseline, scales, and resets', () {
     final store = FoodSelectionStore();
     final entry = food(id: 'apple', calories: 95);
@@ -135,6 +219,28 @@ void main() {
         food(id: 'local', source: studyu.FoodSource.usda, externalId: '123'),
       ),
       'usda:id:123',
+    );
+  });
+
+  test('template lookup only shares a compatible unit basis', () {
+    final serving = food(id: 'apple', templateId: 'apple');
+    final store = FoodSelectionStore()..seed([serving]);
+    final weighed = duplicateFoodEntry(serving)
+      ..unit = 'g'
+      ..servingSizeGrams = 1;
+    final weighedKey = canonicalFoodSelectionKey(weighed);
+    expect(
+      store.itemFor(store.keyForFoodDefinition(weighed, weighedKey)),
+      isNull,
+    );
+    store.addOrIncrement(weighedKey, weighed);
+    final volume = duplicateFoodEntry(serving)
+      ..unit = 'ml'
+      ..servingSizeGrams = 0;
+    final volumeKey = canonicalFoodSelectionKey(volume);
+    expect(
+      store.itemFor(store.keyForFoodDefinition(volume, volumeKey)),
+      isNull,
     );
   });
 

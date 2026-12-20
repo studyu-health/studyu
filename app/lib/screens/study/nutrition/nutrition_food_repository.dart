@@ -128,10 +128,9 @@ class NutritionFoodRepository({final SupabaseClient? _client}) {
     required DailyRecall recall,
   }) async {
     final prepared = DailyRecall.fromJson(recall.toJson());
-    await ensureDefinitions(
-      subjectId: subjectId,
-      foods: prepared.meals.expand((meal) => meal.foods),
-    );
+    final foods = prepared.meals.expand((meal) => meal.foods);
+    foods.forEach(stripSavedPortions);
+    await ensureDefinitions(subjectId: subjectId, foods: foods);
     return prepared;
   }
 

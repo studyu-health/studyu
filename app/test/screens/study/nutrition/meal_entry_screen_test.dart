@@ -471,6 +471,25 @@ Finder findMealDetailsText(String label) =>
 
 void main() {
   setUp(() => mockNutritionDraftStorage());
+  testWidgets('meal counts unweighed entries and keeps known subtotals', (
+    tester,
+  ) async {
+    final meal = editableMeal();
+    meal.foods.add(
+      testFood()
+        ..id = 'unweighed'
+        ..unit = 'measure:tsp'
+        ..servingSizeGrams = 0
+        ..portionConversion = const PortionConversion(
+          source: PortionConversionSource.none,
+        )
+        ..nutrition = sumNutritionProfiles([]),
+    );
+    await openMealEntry(tester, meal);
+    expect(find.text('1 entry without nutrition data'), findsOneWidget);
+    expect(meal.totalNutrition.energyKcal, 52);
+    expect(meal.totalNutrition.isPartial('energyKcal'), isTrue);
+  });
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
   for (final (precision, back) in [
@@ -1812,6 +1831,65 @@ void main() {
       );
     },
   );
+
+  testWidgets('reusable edits of a historical handful use the latest version', (
+    tester,
+  ) async {
+    final setup = _historicalEditingSetup();
+    final meal = editableMeal();
+    meal.foods.single
+      ..amount = 2
+      ..unit = 'measure:handful'
+      ..servingSizeGrams = 0
+      ..portionConversion = const PortionConversion(
+        source: PortionConversionSource.none,
+      )
+      ..originalValues[measureBasisKey] = testFood().nutrition.toJson()
+      ..nutrition = sumNutritionProfiles([]);
+    final repository = _TrackingNutritionFoodRepository(todayUpdateCount: 0)
+      ..currentDefinition = (testFood()
+        ..id = 'definition'
+        ..unit = 'g'
+        ..servingSizeGrams = 1
+        ..foodVersionId = 'newer-version'
+        ..nutrition.energyKcal = 2);
+    MealLog? result;
+    await openMealEntry(
+      tester,
+      meal,
+      historicalTarget: setup.target,
+      foodRepository: repository,
+      appState: setup.appState,
+      onResult: (meal) => result = meal,
+    );
+    final l10n = lookupAppLocalizations(const Locale('en'));
+    for (final energy in [2, 3]) {
+      await tester.tap(find.byTooltip('More options').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Edit reusable food'));
+      await tester.pumpAndSettle();
+      final field = foodEditorInput(l10n.energy_kcal);
+      expect(tester.widget<TextField>(field).controller!.text, '$energy.0');
+      await tester.enterText(field, '${energy + 1}');
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(repository.submittedSnapshot!.id, 'food');
+      expect(repository.submittedSnapshot!.unit, 'g');
+      expect(repository.submittedSnapshot!.nutrition.energyKcal, energy + 1);
+      repository.currentDefinition = repository.submittedSnapshot!
+        ..foodVersionId = 'updated-food-version';
+    }
+    expect(repository.expectedVersions, [
+      'newer-version',
+      'updated-food-version',
+    ]);
+    await tester.tap(find.text('Save diary entry'));
+    await tester.pumpAndSettle();
+    final logged = result!.foods.single;
+    expect(logged.unit, 'measure:handful');
+    expect(logged.amount, 2);
+    expect(logged.nutrition.isKnown('energyKcal'), isFalse);
+  });
 
   for (final version in ['food-version', 'newer-version']) {
     testWidgets(

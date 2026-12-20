@@ -5,13 +5,58 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:studyu_app/screens/study/nutrition/daily_recall_entry_view_model.dart';
 import 'package:studyu_app/screens/study/nutrition/nutrition_food_repository.dart';
+import 'package:studyu_app/util/nutrition_food_snapshots.dart';
 import 'package:studyu_app/util/nutrition_recall_autosave_manager.dart';
 import 'package:studyu_core/core.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../util/mock_nutrition_draft_storage.dart';
+import 'fake_nutrition_food_repository.dart';
 
 void main() {
+  test(
+    'upload removes saved portions from meals and ingredient snapshots',
+    () async {
+      final ingredient = _food()
+        ..unit = 'custom:glass'
+        ..servingSizeGrams = 0
+        ..portionReference = 'Glass'
+        ..originalValues = const {
+          savedPortionKey: {'name': 'Private'},
+          loggedVolumeKey: 125,
+        };
+      final meal = _food()
+        ..entryType = FoodEntryType.meal
+        ..originalValues = const {
+          savedPortionKey: {'name': 'Private'},
+        }
+        ..componentSnapshots = [ingredient];
+      final recall = DailyRecall.withId(
+        date: DateTime(2026),
+        recallMode: RecallMode.realtimeRecord,
+        meals: [
+          MealLog.withId(
+            mealType: MealType.lunch,
+            timestamp: DateTime(2026),
+            timezone: 'UTC',
+            isSkipped: false,
+            foods: [meal],
+          ),
+        ],
+      );
+      final prepared = await FakeNutritionFoodRepository()
+          .prepareRecallForUpload(subjectId: 'subject', recall: recall);
+      final uploaded = prepared.meals.single.foods.single;
+      expect(uploaded.originalValues, isEmpty);
+      expect(uploaded.componentSnapshots!.single.originalValues, {
+        loggedVolumeKey: 125,
+      });
+      expect(uploaded.componentSnapshots!.single.portionReference, 'Glass');
+      expect(meal.originalValues, contains(savedPortionKey));
+      expect(ingredient.originalValues, contains(savedPortionKey));
+    },
+  );
+
   test(
     'repository mutation and library hydration preserve availability',
     () async {

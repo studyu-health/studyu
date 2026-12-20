@@ -2958,14 +2958,15 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get nutrition_daily_average => 'Durchschnitt abgeschlossener Tage';
+  String get nutrition_daily_average =>
+      'Durchschnitt für abgeschlossene Tage mit bekannten Werten';
 
   @override
   String get nutrition_energy_by_study_day => 'Energie pro Studientag';
 
   @override
   String nutrition_average_value(String value) {
-    return 'Durchschnitt $value über abgeschlossene Tage';
+    return 'Durchschnitt $value für abgeschlossene Tage mit bekannten Werten';
   }
 
   @override
@@ -2980,7 +2981,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String nutrition_average_per_recorded_day(String value) {
-    return 'Durchschnitt $value pro abgeschlossenem Tag';
+    return 'Durchschnitt $value für abgeschlossene Tage mit bekannten Werten';
   }
 
   @override
@@ -3014,7 +3015,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get nutrition_statistics_help_message =>
-      'Durchschnittswerte berücksichtigen nur abgeschlossene Studientage. Der heutige Tag erscheint in Diagrammen als ‚Heute bisher‘ und wird erst nach Abschluss des Tagebuchs in Durchschnittswerte einbezogen. Fehlende Tage bleiben leer.';
+      'Für jeden Nährstoff zählen nur abgeschlossene Studientage mit einem bekannten Wert. Der heutige Tag erscheint in Diagrammen als ‚Heute bisher‘ und wird erst nach Abschluss des Tagebuchs in Durchschnittswerte einbezogen. Fehlende Tage bleiben leer.';
 
   @override
   String nutrition_kcal_per_day(String value) {
@@ -3148,6 +3149,11 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get food_quantity_edit_amount => 'Menge bearbeiten';
+
+  @override
+  String food_quantity_nutrition_per_100(Object unit) {
+    return 'Nährwerte pro 100 $unit';
+  }
 
   @override
   String food_quantity_nutrition_for_amount(Object amount, Object unit) {
@@ -3686,4 +3692,80 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get slider_tap_to_answer => 'Tippe auf die Skala, um zu antworten';
+
+  @override
+  String get food_quantity_package => 'Packung';
+
+  @override
+  String get food_quantity_packages => 'Packungen';
+
+  @override
+  String get food_quantity_volume => 'Volumen';
+
+  @override
+  String get food_quantity_label_info => 'Packungsangabe';
+
+  @override
+  String get food_quantity_choose_unit => 'Einheit wählen';
+
+  @override
+  String get food_quantity_source_fields => 'Quellfelder';
+
+  @override
+  String get food_quantity_reference_hint => '= Bezugsgröße 100?';
+
+  @override
+  String get food_quantity_usda_cup => 'Cup (US)';
+
+  @override
+  String get food_quantity_usda_cups => 'Cups (US)';
+
+  @override
+  String get food_quantity_usda_slice => 'Scheibe';
+
+  @override
+  String get food_quantity_usda_slices => 'Scheiben';
+
+  @override
+  String get food_quantity_usda_tablespoon => 'EL';
+
+  @override
+  String get food_quantity_usda_teaspoon => 'TL';
+
+  @override
+  String get food_quantity_usda_portions => 'Portionen · USDA';
+
+  @override
+  String get food_quantity_own_portion => 'Eigene Portion';
+
+  @override
+  String get food_quantity_portion_name => 'Name der Portion';
+
+  @override
+  String get food_quantity_remember_portion => 'Für dieses Lebensmittel merken';
+
+  @override
+  String get food_quantity_use_portion => 'Portion übernehmen';
+
+  @override
+  String food_quantity_handful(num amount) {
+    return 'Handvoll';
+  }
+
+  @override
+  String get food_quantity_weight_unknown => 'Gewicht unbekannt';
+
+  @override
+  String get food_quantity_measures => 'Haushaltsmaße';
+
+  @override
+  String food_entries_without_nutrition(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Einträge ohne Nährwerte',
+      one: '1 Eintrag ohne Nährwerte',
+    );
+    return '$_temp0';
+  }
 }
