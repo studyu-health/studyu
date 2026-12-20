@@ -378,7 +378,7 @@ class StudyUApiClient({
 
   @override
   Future<StudyInvite> fetchStudyInvite(String code) async {
-    final cleanCode = code.trim().toLowerCase();
+    final cleanCode = StudyInvite.normalizeCode(code);
     await _testDelay();
     final request = getByColumn<StudyInvite>('code', cleanCode);
     return await _awaitGuarded(
@@ -431,7 +431,7 @@ class StudyUApiClient({
 
   @override
   Future<Study> fetchStudyFromInvite(String code) async {
-    final cleanCode = code.trim().toLowerCase();
+    final cleanCode = StudyInvite.normalizeCode(code);
     await _testDelay();
     try {
       final request = await executeRpc(

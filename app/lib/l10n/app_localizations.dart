@@ -6468,6 +6468,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Move later'**
   String get nutrition_assisted_move_photo_later;
+
+  /// No description provided for @slider_click_to_answer.
+  ///
+  /// In en, this message translates to:
+  /// **'Click the scale to answer'**
+  String get slider_click_to_answer;
+
+  /// No description provided for @slider_tap_to_answer.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap the scale to answer'**
+  String get slider_tap_to_answer;
 }
 
 class _AppLocalizationsDelegate

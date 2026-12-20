@@ -3648,4 +3648,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get nutrition_assisted_move_photo_later => 'Move later';
+
+  @override
+  String get slider_click_to_answer => 'Click the scale to answer';
+
+  @override
+  String get slider_tap_to_answer => 'Tap the scale to answer';
 }

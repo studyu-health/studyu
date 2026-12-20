@@ -3563,4 +3563,10 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get nutrition_assisted_move_photo_later => '뒤로 이동';
+
+  @override
+  String get slider_click_to_answer => '척도를 클릭해 응답해 주세요';
+
+  @override
+  String get slider_tap_to_answer => '척도를 눌러 응답해 주세요';
 }

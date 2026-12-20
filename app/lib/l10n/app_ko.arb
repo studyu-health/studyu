@@ -716,5 +716,7 @@
   "nutrition_assisted_reorder_photo_help": "사진을 길게 눌러 드래그하세요.\n사진을 누르면 아래 버튼으로 옮길 수 있어요.",
   "nutrition_assisted_photo_selected": "사진 {number} 선택됨",
   "nutrition_assisted_move_photo_earlier": "앞으로 이동",
-  "nutrition_assisted_move_photo_later": "뒤로 이동"
+  "nutrition_assisted_move_photo_later": "뒤로 이동",
+  "slider_click_to_answer": "척도를 클릭해 응답해 주세요",
+  "slider_tap_to_answer": "척도를 눌러 응답해 주세요"
 }

@@ -1386,5 +1386,7 @@
   "nutrition_assisted_reorder_photo_help": "Halten Sie ein Foto gedrückt, um es zu ziehen.\nTippen Sie auf ein Foto, um es mit den Tasten unten zu verschieben.",
   "nutrition_assisted_photo_selected": "Foto {number} ausgewählt",
   "nutrition_assisted_move_photo_earlier": "Nach vorn",
-  "nutrition_assisted_move_photo_later": "Nach hinten"
+  "nutrition_assisted_move_photo_later": "Nach hinten",
+  "slider_click_to_answer": "Klicke auf die Skala, um zu antworten",
+  "slider_tap_to_answer": "Tippe auf die Skala, um zu antworten"
 }

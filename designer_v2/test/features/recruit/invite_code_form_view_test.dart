@@ -109,13 +109,26 @@ void main() {
     await tester.enterText(codeField, ' New-Code ');
     await tester.pump(const Duration(milliseconds: 250));
 
-    const expectedLink = 'https://app.studyu.health/invite/new-code';
+    expect(find.text(' NEW-CODE '), findsOneWidget);
+    expect(viewModel.codeControl.value, ' NEW-CODE ');
+    tester.testTextInput.updateEditingValue(
+      const TextEditingValue(
+        text: 'New-Code',
+        selection: TextSelection.collapsed(offset: 3),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 250));
+    final field = tester.widget<TextField>(find.byType(TextField).first);
+    expect(field.controller!.text, 'NEW-CODE');
+    expect(field.controller!.selection.baseOffset, 3);
+
+    const expectedLink = 'https://app.studyu.health/invite/NEW-CODE';
     expect(find.text(expectedLink), findsOneWidget);
     final qrCodePreview = tester.widget<QrCodePreview>(
       find.byType(QrCodePreview),
     );
     expect(qrCodePreview.data, expectedLink);
-    expect(qrCodePreview.downloadFilename, 'studyu-invite-new-code');
+    expect(qrCodePreview.downloadFilename, 'studyu-invite-NEW-CODE');
 
     final downloadButton = tester.widget<PrimaryButton>(
       find.byType(PrimaryButton),
@@ -136,7 +149,7 @@ void main() {
       '',
       tr.invitation_message_install_app,
       tr.invitation_message_android(
-        'https://play.google.com/store/apps/details?id=com.example.studyu&referrer=invite%3Dnew-code',
+        'https://play.google.com/store/apps/details?id=com.example.studyu&referrer=invite%3DNEW-CODE',
       ),
       tr.invitation_message_ios('https://apps.apple.com/app/id123456789'),
       '',
@@ -144,7 +157,7 @@ void main() {
       expectedLink,
       '',
       tr.invitation_message_alternative,
-      'new-code',
+      'NEW-CODE',
     ].join('\n');
     expect(invitationMessage.data, expectedInvitationMessage);
 
@@ -157,6 +170,6 @@ void main() {
     await tester.tap(copyInviteCodeButton);
     await tester.pump();
 
-    expect(clipboard.copiedText, 'new-code');
+    expect(clipboard.copiedText, 'NEW-CODE');
   });
 }

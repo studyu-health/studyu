@@ -1566,5 +1566,7 @@
   "nutrition_assisted_reorder_photo_help": "Touch and hold a photo to drag it.\nTap a photo to use the move buttons below.",
   "nutrition_assisted_photo_selected": "Photo {number} selected",
   "nutrition_assisted_move_photo_earlier": "Move earlier",
-  "nutrition_assisted_move_photo_later": "Move later"
+  "nutrition_assisted_move_photo_later": "Move later",
+  "slider_click_to_answer": "Click the scale to answer",
+  "slider_tap_to_answer": "Tap the scale to answer"
 }
