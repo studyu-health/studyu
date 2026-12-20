@@ -2873,4 +2873,14 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get form_field_report_data_source_empty => '설정된 척도형 설문 문항이 없습니다';
+
+  @override
+  String get blind_interventions => '중재 눈가림';
+
+  @override
+  String get blind_interventions_label => '각 단계가 시작될 때 해당 중재를 공개합니다.';
+
+  @override
+  String get blind_interventions_tooltip =>
+      '앱에서 향후 중재 배정을 숨깁니다. 연구 데이터에는 전체 일정이 포함됩니다. 참여자가 반복되는 순서를 추측할 수 있습니다.';
 }

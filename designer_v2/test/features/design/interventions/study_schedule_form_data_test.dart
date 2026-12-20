@@ -13,6 +13,7 @@ void main() {
           numCycles: 2,
           phaseDuration: 7,
           includeBaseline: true,
+          blindInterventions: false,
         );
 
         expect(data.toStudySchedule().sequenceCustom, 'ABBA');

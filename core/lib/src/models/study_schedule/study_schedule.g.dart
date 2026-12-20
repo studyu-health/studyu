@@ -7,7 +7,10 @@ part of 'study_schedule.dart';
 // **************************************************************************
 
 StudySchedule _$StudyScheduleFromJson(Map<String, dynamic> json) =>
-    StudySchedule(sequenceCustom: json['sequenceCustom'] as String? ?? 'ABAB')
+    StudySchedule(
+        sequenceCustom: json['sequenceCustom'] as String? ?? 'ABAB',
+        blindInterventions: json['blindInterventions'] as bool? ?? false,
+      )
       ..numberOfCycles = (json['numberOfCycles'] as num).toInt()
       ..phaseDuration = (json['phaseDuration'] as num).toInt()
       ..includeBaseline = json['includeBaseline'] as bool
@@ -16,6 +19,7 @@ StudySchedule _$StudyScheduleFromJson(Map<String, dynamic> json) =>
 Map<String, dynamic> _$StudyScheduleToJson(StudySchedule instance) =>
     <String, dynamic>{
       'sequenceCustom': instance.sequenceCustom,
+      'blindInterventions': instance.blindInterventions,
       'numberOfCycles': instance.numberOfCycles,
       'phaseDuration': instance.phaseDuration,
       'includeBaseline': instance.includeBaseline,
