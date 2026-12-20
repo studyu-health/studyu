@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:studyu_core/core.dart';
 import 'package:studyu_flutter_common/studyu_flutter_common.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -37,7 +38,8 @@ Future<bool> signInParticipant() async {
 Future<bool>? _participantSignIn;
 
 /// Concurrent callers share one in-flight attempt, so a double tap cannot
-/// create two anonymous accounts.
+/// create two anonymous accounts. While a call is in flight, the injected
+/// [isSignedIn], [signIn] and [signUp] of later callers are ignored.
 Future<bool> ensureParticipantSignedIn({
   bool Function()? isSignedIn,
   Future<bool> Function()? signIn,
@@ -52,6 +54,11 @@ Future<bool> ensureParticipantSignedIn({
   return _participantSignIn ??= authenticate().whenComplete(() {
     _participantSignIn = null;
   });
+}
+
+@visibleForTesting
+void resetParticipantSignInForTesting() {
+  _participantSignIn = null;
 }
 
 // Using a fake user email to enable anonymous users, while working with row-level security on postgres

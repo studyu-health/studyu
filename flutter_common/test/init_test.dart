@@ -277,4 +277,45 @@ void main() {
       expect(signUpCalls, 1);
     },
   );
+
+  group('shared participant sign-in', () {
+    tearDown(resetParticipantSignInForTesting);
+
+    test(
+      'a throwing signUp reaches both callers, clears state, allows retry',
+      () async {
+        final gate = Completer<void>();
+        var signUpCalls = 0;
+        Future<bool> failing() async {
+          signUpCalls++;
+          await gate.future;
+          throw StateError('signup failed');
+        }
+
+        final first = ensureParticipantSignedIn(
+          isSignedIn: () => false,
+          signIn: () async => false,
+          signUp: failing,
+        );
+        final second = ensureParticipantSignedIn(
+          isSignedIn: () => false,
+          signIn: () async => false,
+          signUp: failing,
+        );
+        final expectFirst = expectLater(first, throwsStateError);
+        final expectSecond = expectLater(second, throwsStateError);
+        gate.complete();
+        await expectFirst;
+        await expectSecond;
+        expect(signUpCalls, 1);
+
+        final retry = await ensureParticipantSignedIn(
+          isSignedIn: () => false,
+          signIn: () async => false,
+          signUp: () async => true,
+        );
+        expect(retry, isTrue);
+      },
+    );
+  });
 }

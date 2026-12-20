@@ -70,9 +70,10 @@ void main() {
                 currentUserId: () => userId,
                 fetchSubject: (id) async {
                   savedIds.add(id);
-                  // A failed refresh must not undo the successful save.
+                  // A failed refresh falls back to the saved row.
                   return null;
                 },
+                initState: (_, _) {},
               );
             },
           ),
@@ -96,11 +97,10 @@ void main() {
     expect(savedIds, [subjects.single.id]);
     expect(subjects.single.attempts, 1);
     expect(subjects.single.startedAt, isNotNull);
+    expect(state.activeSubject, same(subjects.single));
   });
 
-  testWidgets('a changed session cannot save another participant draft', (
-    tester,
-  ) async {
+  testWidgets('no auth session fails without saving', (tester) async {
     final subject = _TestSubject(Study.withId('owner'), 'original');
     final state = AppState()..activeSubject = subject;
     await tester.pumpWidget(
@@ -111,13 +111,39 @@ void main() {
       await StudyStartService.startStudy(
         context,
         subject,
-        currentUserId: () => 'different',
+        currentUserId: () => null,
+        fetchSubject: (_) async => null,
       ),
       isFalse,
     );
     expect(subject.attempts, 0);
-    expect(subject.startedAt, isNull);
     expect(subject.userId, 'original');
+  });
+
+  testWidgets('a never-saved draft is re-stamped to the current session', (
+    tester,
+  ) async {
+    final subject = _TestSubject(Study.withId('owner'), 'original');
+    final state = AppState()..activeSubject = subject;
+    await tester.pumpWidget(
+      ChangeNotifierProvider.value(value: state, child: const SizedBox()),
+    );
+    final context = tester.element(find.byType(SizedBox));
+    // Later steps persist to platform storage, which never completes in a
+    // widget test, so only drive the start up to the save.
+    unawaited(
+      StudyStartService.startStudy(
+        context,
+        subject,
+        currentUserId: () => 'different',
+        fetchSubject: (_) async => null,
+        initState: (_, _) {},
+      ),
+    );
+    await tester.pump();
+    expect(subject.userId, 'different');
+    expect(subject.attempts, 1);
+    expect(subject.startedAt, isNotNull);
   });
 
   testWidgets('a failed save lets the participant retry consent', (
@@ -137,6 +163,8 @@ void main() {
       context,
       subject,
       currentUserId: () => 'user',
+      fetchSubject: (_) async => null,
+      initState: (_, _) {},
     );
 
     expect(await start(), isFalse);

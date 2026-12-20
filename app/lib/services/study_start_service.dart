@@ -24,6 +24,7 @@ class const StudyStartService._() {
     @visibleForTesting String? Function()? currentUserId,
     @visibleForTesting
     Future<StudySubject?> Function(String) fetchSubject = _fetchRemoteSubject,
+    @visibleForTesting void Function(AppState, BuildContext)? initState,
   }) async {
     final state = context.read<AppState>();
     final expectedPhase = subject.study.hasConsentCheck
@@ -42,15 +43,25 @@ class const StudyStartService._() {
     }
 
     try {
-      // A draft from another auth session would fail RLS on insert.
       final userId = currentUserId == null
           ? client.auth.currentUser?.id
           : currentUserId();
-      if (subject.userId != userId) {
-        StudyULogger.warning(
-          'Study start skipped: participant session changed',
-        );
+      if (userId == null) {
+        StudyULogger.warning('Study start skipped: no auth session');
         return false;
+      }
+      if (subject.userId != userId) {
+        // A draft stamped for another auth session would fail RLS on insert.
+        // Subjects are only inserted here, together with startedAt, so a draft
+        // without startedAt was never persisted and can be re-stamped safely.
+        if (subject.startedAt != null) {
+          StudyULogger.warning(
+            'Study start skipped: participant session changed',
+          );
+          return false;
+        }
+        StudyULogger.warning('Re-stamping unsaved draft with current user');
+        subject.userId = userId;
       }
       // Start study at the next day
       final now = DateTime.now();
@@ -64,14 +75,19 @@ class const StudyStartService._() {
         subject.startedAt = previousStartedAt;
         rethrow;
       }
-      final updated = await fetchSubject(saved.id);
-      if (updated == null) {
-        throw StateError('Could not re-fetch subject ${saved.id} after saving');
+      // The save succeeded, so the enrollment exists remotely. If the
+      // re-fetch (which loads relations) fails, fall back to the saved row.
+      StudySubject? refetched;
+      try {
+        refetched = await fetchSubject(saved.id);
+      } catch (e) {
+        StudyULogger.warning('Re-fetch after save failed: $e');
       }
+      final updated = refetched ?? saved;
       if (!context.mounted) return false;
       final state = context.read<AppState>();
       state.activeSubject = updated;
-      state.init(context);
+      (initState ?? (s, c) => s.init(c))(state, context);
       await Cache.storeSubject(state.activeSubject);
       await storeActiveSubjectId(updated.id);
       await PendingDeepLinkService.clearStorage();
