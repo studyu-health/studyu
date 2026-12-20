@@ -28,6 +28,7 @@ mixin StudyScheduleControls {
     value: defaultNumCycles,
   );
   final FormControl<bool> includeBaselineControl = FormControl(value: true);
+  final FormControl<bool> blindInterventionsControl = FormControl(value: false);
 
   List<FormControlOption<PhaseSequence>> get sequenceTypeControlOptions =>
       PhaseSequence.values.map((v) => FormControlOption(v, v.string)).toList();
@@ -38,6 +39,7 @@ mixin StudyScheduleControls {
     'numCycles': numCyclesControl,
     'phaseDuration': phaseDurationControl,
     'includeBaseline': includeBaselineControl,
+    'blindInterventions': blindInterventionsControl,
   };
 
   FormValidationConfigSet get studyScheduleValidationConfig => {
@@ -144,6 +146,7 @@ mixin StudyScheduleControls {
     numCyclesControl.value = data.numCycles;
     phaseDurationControl.value = data.phaseDuration;
     includeBaselineControl.value = data.includeBaseline;
+    blindInterventionsControl.value = data.blindInterventions;
   }
 
   StudyScheduleFormData buildStudyScheduleFormData() {
@@ -155,6 +158,7 @@ mixin StudyScheduleControls {
       numCycles: numCyclesControl.value!, // required
       phaseDuration: phaseDurationControl.value!, // required
       includeBaseline: includeBaselineControl.value!, // required
+      blindInterventions: blindInterventionsControl.value!,
     );
   }
 

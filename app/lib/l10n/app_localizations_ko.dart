@@ -3619,4 +3619,14 @@ class AppLocalizationsKo extends AppLocalizations {
   String food_entries_without_nutrition(num count) {
     return '영양 정보가 없는 항목 $count개';
   }
+
+  @override
+  String journey_blind_summary(num days, num phases) {
+    return '총 $phases단계 · 단계당 $days일. 각 단계가 시작되면 해당 중재를 확인할 수 있습니다.';
+  }
+
+  @override
+  String journey_phase_number(Object number) {
+    return '$number단계';
+  }
 }

@@ -1292,5 +1292,8 @@
   "form_survey_template_day_outside_study": "Außerhalb der Studiendauer",
   "form_field_nutrition_completion_window_error": "Jedes Zeitfenster für die Ernährungserfassung muss vor oder zur Endzeit beginnen.",
   "form_field_nutrition_show_statistics": "Ernährungsstatistiken anzeigen",
-  "form_field_nutrition_show_statistics_help": "Zeigt Teilnehmenden ihre täglichen Nährstoffsummen und Trends. Diese Rückmeldung kann beeinflussen, was sie essen oder dokumentieren, und spätere Einträge verzerren."
+  "form_field_nutrition_show_statistics_help": "Zeigt Teilnehmenden ihre täglichen Nährstoffsummen und Trends. Diese Rückmeldung kann beeinflussen, was sie essen oder dokumentieren, und spätere Einträge verzerren.",
+  "blind_interventions": "Interventionen verblinden",
+  "blind_interventions_label": "Jede Intervention erst zu Beginn ihrer Phase anzeigen.",
+  "blind_interventions_tooltip": "Die App blendet künftige Zuweisungen aus. Die Studiendaten enthalten weiterhin den vollständigen Ablauf. Teilnehmende können wiederkehrende Muster erkennen."
 }

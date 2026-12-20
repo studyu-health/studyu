@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:reactive_forms/reactive_forms.dart';
 import 'package:studyu_core/core.dart';
 import 'package:studyu_designer_v2/common_views/form_control_label.dart';
 import 'package:studyu_designer_v2/common_views/form_table_layout.dart';
@@ -221,6 +222,21 @@ class _StudyScheduleFormViewState() extends State<StudyScheduleFormView> {
                         tr.form_field_crossover_schedule_include_baseline_label,
                   ),
                 ],
+              ),
+            ),
+            FormTableRow(
+              control: widget.formViewModel.blindInterventionsControl,
+              label: tr.blind_interventions,
+              labelHelpText: tr.blind_interventions_tooltip,
+              input: ReactiveSwitchListTile(
+                key: ObjectKey(widget.formViewModel.blindInterventionsControl),
+                formControl: widget.formViewModel.blindInterventionsControl,
+                controlAffinity: ListTileControlAffinity.leading,
+                contentPadding: EdgeInsets.zero,
+                title: Text(
+                  tr.blind_interventions_label,
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
               ),
             ),
             // TODO washout

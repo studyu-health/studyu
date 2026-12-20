@@ -3275,4 +3275,15 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get form_field_nutrition_show_statistics_help =>
       'Shows participants their daily nutrition totals and trends. This feedback can change what participants eat or record and bias later entries.';
+
+  @override
+  String get blind_interventions => 'Blind interventions';
+
+  @override
+  String get blind_interventions_label =>
+      'Show each intervention only when its phase starts.';
+
+  @override
+  String get blind_interventions_tooltip =>
+      'This hides future assignments in the app. The study data still contains the full schedule. Participants may guess a repeating sequence.';
 }

@@ -5570,6 +5570,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Shows participants their daily nutrition totals and trends. This feedback can change what participants eat or record and bias later entries.'**
   String get form_field_nutrition_show_statistics_help;
+
+  /// No description provided for @blind_interventions.
+  ///
+  /// In en, this message translates to:
+  /// **'Blind interventions'**
+  String get blind_interventions;
+
+  /// No description provided for @blind_interventions_label.
+  ///
+  /// In en, this message translates to:
+  /// **'Show each intervention only when its phase starts.'**
+  String get blind_interventions_label;
+
+  /// No description provided for @blind_interventions_tooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'This hides future assignments in the app. The study data still contains the full schedule. Participants may guess a repeating sequence.'**
+  String get blind_interventions_tooltip;
 }
 
 class _AppLocalizationsDelegate

@@ -3305,4 +3305,15 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get form_field_nutrition_show_statistics_help =>
       'Zeigt Teilnehmenden ihre täglichen Nährstoffsummen und Trends. Diese Rückmeldung kann beeinflussen, was sie essen oder dokumentieren, und spätere Einträge verzerren.';
+
+  @override
+  String get blind_interventions => 'Interventionen verblinden';
+
+  @override
+  String get blind_interventions_label =>
+      'Jede Intervention erst zu Beginn ihrer Phase anzeigen.';
+
+  @override
+  String get blind_interventions_tooltip =>
+      'Die App blendet künftige Zuweisungen aus. Die Studiendaten enthalten weiterhin den vollständigen Ablauf. Teilnehmende können wiederkehrende Muster erkennen.';
 }

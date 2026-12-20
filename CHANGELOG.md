@@ -3,6 +3,119 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## 2026-12-20
+
+### Changes
+
+---
+
+Packages with breaking changes:
+
+ - There are no breaking changes in this release.
+
+Packages with other changes:
+
+ - [`studyu_app` - `v2.16.0`](#studyu_app---v2160)
+ - [`studyu_core` - `v4.11.0`](#studyu_core---v4110)
+ - [`studyu_designer_v2` - `v1.20.0`](#studyu_designer_v2---v1200)
+ - [`studyu_flutter_common` - `v1.12.0`](#studyu_flutter_common---v1120)
+
+---
+
+#### `studyu_app` - `v2.16.0`
+
+ - **REFACTOR**(questionnaire): remove time format preset.
+ - **FIX**(app): remove unused review messages.
+ - **FIX**(app): show keyboard focus on unanswered scale sliders.
+ - **FIX**(app): show an answer hint on unanswered scale sliders.
+ - **FIX**(app): keep unanswered questionnaire sliders neutral.
+ - **FIX**(app): remove scale answer preselection.
+ - **FIX**: make study invite codes case-insensitive.
+ - **FIX**(app): guard startup preview notification.
+ - **FIX**(app): drop unused Korean-only review keys.
+ - **FIX**(app): improve review accessibility.
+ - **FIX**(app): defer questionnaire outro.
+ - **FIX**(app): date the journey from the real study start.
+ - **FIX**(app): add Korean review translations.
+ - **FIX**(app): scope review to shown questions.
+ - **FIX**(app): preserve questionnaire review flags.
+ - **FIX**(app): localize questionnaire review strings.
+ - **FIX**: serialize preference synchronization.
+ - **FIX**: use informal German.
+ - **FIX**(app): stop disposed preference updates.
+ - **FIX**(app): handle unavailable preferences.
+ - **FIX**: align regional preference behavior.
+ - **FIX**(designer): remove date format preset.
+ - **FIX**: stabilize date and time preferences.
+ - **FIX**(app): use one scroll for study list.
+ - **FIX**(app): use full height for study list.
+ - **FIX**(app): raise Android compile SDK floor.
+ - **FIX**: harden date time preferences.
+ - **FIX**(app): hide the reminder log for blinded studies.
+ - **FIX**(app): use locale-aware time formatting.
+ - **FIX**(app): use locale-aware date formatting.
+ - **FEAT**(app): add date and time preferences.
+ - **FEAT**: persist date and time preferences.
+ - **FEAT**(designer): open study preview in new tab.
+ - **FEAT**: let researchers hide future intervention assignments.
+ - **FEAT**(app): aggregate questionnaire review gate.
+
+#### `studyu_core` - `v4.11.0`
+
+ - **REFACTOR**(questionnaire): remove time format preset.
+ - **REFACTOR**(core): remove date format preset.
+ - **FIX**: make study invite codes case-insensitive.
+ - **FIX**(app): stop disposed preference updates.
+ - **FIX**(designer): remove date format preset.
+ - **FEAT**: let researchers hide future intervention assignments.
+ - **FEAT**: persist date and time preferences.
+
+#### `studyu_designer_v2` - `v1.20.0`
+
+ - **REFACTOR**(designer): Narrowed copied study return contract to study repository.
+ - **REFACTOR**(questionnaire): remove time format preset.
+ - **FIX**(designer): retain earlier copied drafts during reload failures and update tests.
+ - **FIX**: make study invite codes case-insensitive.
+ - **FIX**(designer): restrict icon removal and align title controls.
+ - **FIX**(designer): preserve icon picker search state.
+ - **FIX**(designer): update Material 3 navigation drawer.
+ - **FIX**(designer): remove redundant icon action tooltips.
+ - **FIX**(designer): await study publish completion.
+ - **FIX**(e2e): wait for publish follow-up dialog.
+ - **FIX**(ci): resolve e2e and analyzer failures.
+ - **FIX**(ci): stabilize designer e2e startup.
+ - **FIX**(designer): preserve newly added interventions when enabling blinding.
+ - **FIX**(designer): merge copied draft and pagination fixes.
+ - **FIX**(designer): Separated copied draft pagination and unified copy actions.
+ - **FIX**(designer): aligned copied rows with table interactions.
+ - **FIX**(designer): toggle intervention blinding from the label.
+ - **FIX**(designer): keep draft highlight out of pagination offset.
+ - **FIX**(designer): preserve draft highlight timer on reload failure.
+ - **FIX**(designer): highlight copied public study draft.
+ - **FIX**(designer): refine study icon picker action.
+ - **FIX**(designer): improve study title icon action.
+ - **FIX**(designer): remove date format preset.
+ - **FIX**(designer): correct Client Secret gender.
+ - **FIX**: use informal German.
+ - **FIX**(app): stop disposed preference updates.
+ - **FIX**: align regional preference behavior.
+ - **FIX**: serialize preference synchronization.
+ - **FIX**: stabilize date and time preferences.
+ - **FIX**(app): use locale-aware date formatting.
+ - **FIX**(designer): stabilize study title icon input.
+ - **FIX**: harden date time preferences.
+ - **FEAT**(designer): open study preview in new tab.
+ - **FEAT**: let researchers hide future intervention assignments.
+ - **FEAT**: persist date and time preferences.
+
+#### `studyu_flutter_common` - `v1.12.0`
+
+ - **FIX**(app): stop disposed preference updates.
+ - **FIX**: stabilize date and time preferences.
+ - **FIX**: harden date time preferences.
+ - **FEAT**: persist date and time preferences.
+
+
 ## 2026-09-17
 
 ### Changes

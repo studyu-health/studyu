@@ -7,7 +7,10 @@ import 'package:studyu_core/core.dart';
 part 'study_schedule.g.dart';
 
 @JsonSerializable()
-class StudySchedule({var String sequenceCustom = 'ABAB'}) {
+class StudySchedule({
+  var String sequenceCustom = 'ABAB',
+  var bool blindInterventions = false,
+}) {
   static const int numberOfInterventions = 2;
 
   int numberOfCycles = 2;

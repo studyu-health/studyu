@@ -1405,5 +1405,7 @@
   "food_quantity_handful": "Handvoll",
   "food_quantity_weight_unknown": "Gewicht unbekannt",
   "food_quantity_measures": "Haushaltsmaße",
-  "food_entries_without_nutrition": "{count, plural, =1 {1 Eintrag ohne Nährwerte} other {{count} Einträge ohne Nährwerte}}"
+  "food_entries_without_nutrition": "{count, plural, =1 {1 Eintrag ohne Nährwerte} other {{count} Einträge ohne Nährwerte}}",
+  "journey_blind_summary": "{phases, plural, =1{1 Phase} other{{phases} Phasen}} · {days, plural, =1{1 Tag} other{{days} Tage}} pro Phase. Du siehst die jeweilige Intervention zu Beginn der Phase.",
+  "journey_phase_number": "Phase {number}"
 }

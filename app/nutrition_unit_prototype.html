@@ -1,0 +1,821 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Unit selection prototype</title>
+<meta name="claude:search" content="Clickable prototype of the StudyU nutrition quantity sheet built only from real Open Food Facts products and USDA SR Legacy foods. Units, labels and weights come mechanically from the source fields; the raw record and the stored FoodEntry show next to a phone frame.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: phone frame left, reviewer panel right (data sources, raw record, FoodEntry, rules); stacks under 900px. */
+:root {
+  --bg: #eef2f2; --surface: #ffffff; --fg: #172022; --muted: #56656a; --line: #d6dfe0;
+  --accent: #0c6a70; --accent-soft: #dcefef; --warn: #8a5200; --warn-soft: #fbefd9; --bad: #b3261e;
+  --ph-bg: #f7fafa; --ph-sheet: #ffffff; --ph-field: #e6eded; --ph-fg: #182124; --ph-muted: #5a696e;
+  --ph-primary: #0c6a70; --ph-on-primary: #ffffff; --ph-sel: #cde8e9; --ph-scrim: rgba(23, 32, 34, 0.36); --frame: #1b2426;
+  --font-display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0d1314; --surface: #162022; --fg: #e3eced; --muted: #9db0b4; --line: #2a393c;
+    --accent: #6fd0d6; --accent-soft: #163a3c; --warn: #f0b860; --warn-soft: #3a2c12; --bad: #f2a29b;
+    --ph-bg: #111a1b; --ph-sheet: #1b2628; --ph-field: #263335; --ph-fg: #e3eced; --ph-muted: #9db0b4;
+    --ph-primary: #6fd0d6; --ph-on-primary: #003739; --ph-sel: #1f4f52; --ph-scrim: rgba(0,0,0,0.55); --frame: #39494c;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0d1314; --surface: #162022; --fg: #e3eced; --muted: #9db0b4; --line: #2a393c;
+  --accent: #6fd0d6; --accent-soft: #163a3c; --warn: #f0b860; --warn-soft: #3a2c12; --bad: #f2a29b;
+  --ph-bg: #111a1b; --ph-sheet: #1b2628; --ph-field: #263335; --ph-fg: #e3eced; --ph-muted: #9db0b4;
+  --ph-primary: #6fd0d6; --ph-on-primary: #003739; --ph-sel: #1f4f52; --ph-scrim: rgba(0,0,0,0.55); --frame: #39494c;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--fg); font: 14px/1.55 var(--font-body);
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 28px 56px;
+}
+.page { max-width: 1180px; margin: 0 auto; display: grid; gap: 22px; }
+.intro { display: grid; gap: 6px; max-width: 78ch; }
+.eyebrow { font: 500 0.72rem/1 var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
+h1, h2 { font-family: var(--font-display); margin: 0; line-height: 1.2; text-wrap: balance; }
+h1 { font-size: clamp(1.6rem, 3.4vw, 2.2rem); font-weight: 700; }
+h2 { font-size: 1.05rem; font-weight: 600; }
+.intro p { margin: 0; color: var(--muted); }
+.layout { display: grid; grid-template-columns: 390px minmax(0, 1fr); gap: 28px; align-items: start; }
+@media (max-width: 900px) { .layout { grid-template-columns: minmax(0, 1fr); } }
+button { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+code { font-family: var(--font-mono); font-size: 0.85em; background: var(--accent-soft); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+
+/* device */
+.device { width: 380px; max-width: 100%; height: 780px; border: 9px solid var(--frame); border-radius: 40px; background: var(--ph-bg); position: relative; overflow: hidden; color: var(--ph-fg); font: 14px/1.4 var(--font-body); justify-self: center; position: sticky; top: 16px; }
+@media (max-width: 900px) { .device { position: relative; top: 0; } }
+@media (max-width: 420px) { .device { border-width: 0; border-radius: 16px; height: 720px; } }
+.screen { position: absolute; inset: 0; display: flex; flex-direction: column; }
+.appbar { display: flex; align-items: center; gap: 8px; padding: 26px 12px 10px; min-height: 72px; }
+.appbar h3 { font: 600 19px/1.2 var(--font-display); margin: 0; flex: 1; }
+.iconbtn { width: 40px; height: 40px; border-radius: 50%; border: 0; background: transparent; display: grid; place-items: center; cursor: pointer; color: var(--ph-fg); font-size: 18px; flex: none; }
+.iconbtn:hover { background: var(--ph-field); }
+.iconbtn:disabled { opacity: 0.35; cursor: default; background: transparent; }
+.scroll { flex: 1; overflow-y: auto; padding: 4px 16px 90px; display: grid; gap: 8px; align-content: start; }
+.mealhead { display: grid; gap: 2px; padding-bottom: 6px; }
+.mealhead .kc { font: 700 30px/1.1 var(--font-display); font-variant-numeric: tabular-nums; }
+.mealhead .sub { color: var(--ph-muted); font-size: 12.5px; }
+.item { display: grid; grid-template-columns: 38px minmax(0, 1fr) auto; gap: 10px; align-items: center; text-align: left; width: 100%; background: var(--ph-sheet); border: 1px solid var(--line); border-radius: 14px; padding: 9px 12px; cursor: pointer; }
+.item:hover { border-color: var(--ph-primary); }
+.item b { display: block; font-weight: 600; font-size: 13.5px; overflow-wrap: anywhere; }
+.item .q { color: var(--ph-muted); font-size: 12px; font-variant-numeric: tabular-nums; display: block; overflow-wrap: anywhere; }
+.item .kcal { font-variant-numeric: tabular-nums; font-size: 12.5px; color: var(--ph-muted); white-space: nowrap; }
+.thumb { width: 38px; height: 38px; border-radius: 10px; background: var(--ph-field) center/cover no-repeat; display: grid; place-items: center; font: 600 13px/1 var(--font-display); color: var(--ph-muted); overflow: hidden; }
+.badge { display: inline-block; font: 600 9.5px/1 var(--font-mono); letter-spacing: .05em; padding: 3px 5px; border-radius: 4px; background: var(--ph-field); color: var(--ph-muted); margin-right: 4px; vertical-align: 1px; }
+.fab { position: absolute; right: 16px; bottom: 18px; border: 0; border-radius: 16px; background: var(--ph-primary); color: var(--ph-on-primary); padding: 14px 18px; font-weight: 600; cursor: pointer; box-shadow: 0 4px 14px rgba(0,0,0,0.2); }
+.empty { color: var(--ph-muted); font-size: 13px; padding: 12px 2px; margin: 0; }
+.search { display: flex; align-items: center; gap: 8px; margin: 0 16px 8px; background: var(--ph-field); border-radius: 28px; padding: 0 14px; height: 46px; }
+.search input { flex: 1; border: 0; background: transparent; font: inherit; color: var(--ph-fg); outline: none; min-width: 0; }
+.search:focus-within { outline: 2px solid var(--ph-primary); }
+.termrow { display: flex; gap: 6px; flex-wrap: wrap; padding: 0 16px 8px; }
+.src { font-size: 11px; color: var(--ph-muted); }
+
+/* sheet */
+.scrim { position: absolute; inset: 0; background: var(--ph-scrim); border: 0; cursor: pointer; width: 100%; }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; max-height: 92%; overflow-y: auto; background: var(--ph-sheet); border-radius: 24px 24px 0 0; padding: 8px 18px 18px; display: grid; gap: 12px; animation: up .18s ease-out; }
+@keyframes up { from { transform: translateY(24px); opacity: .6; } to { transform: none; opacity: 1; } }
+.handle { width: 32px; height: 4px; border-radius: 2px; background: var(--ph-muted); opacity: .45; justify-self: center; }
+.fhead { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; gap: 12px; align-items: start; }
+.fhead .thumb { width: 48px; height: 48px; border-radius: 12px; font-size: 15px; }
+.fname { font: 600 17px/1.25 var(--font-display); overflow-wrap: anywhere; }
+.lbl { font-weight: 600; font-size: 13px; }
+.qrow { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.field { background: var(--ph-field); border-radius: 14px; min-height: 46px; display: flex; align-items: center; min-width: 0; }
+.field input { flex: 1; min-width: 0; width: 100%; border: 0; background: transparent; text-align: center; font: 600 16px/1 var(--font-body); color: var(--ph-fg); font-variant-numeric: tabular-nums; outline: none; padding: 0; }
+.field input::placeholder { color: var(--ph-muted); font-weight: 400; font-size: 13px; }
+.field:focus-within { outline: 2px solid var(--ph-primary); outline-offset: -2px; }
+.field .iconbtn { width: 36px; height: 36px; }
+.unitbtn { justify-content: space-between; padding: 0 12px; border: 0; cursor: pointer; text-align: left; gap: 6px; }
+.unitbtn span:first-child { font-size: 13px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.menu { border: 1px solid var(--line); border-radius: 14px; padding: 4px 0; display: grid; background: var(--ph-sheet); box-shadow: 0 6px 20px rgba(0,0,0,0.12); }
+.mgroup { padding: 8px 14px 3px; font: 600 9.5px/1 var(--font-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--ph-muted); }
+.mi { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 8px 14px; border: 0; background: transparent; text-align: left; cursor: pointer; font-size: 13px; width: 100%; }
+.mi:hover { background: var(--ph-field); }
+.mi[aria-selected="true"] { background: var(--ph-sel); font-weight: 600; }
+.mi .lab { overflow-wrap: anywhere; }
+.mi .org { display: block; font: 400 10px/1.35 var(--font-mono); color: var(--ph-muted); margin-top: 2px; }
+.mi .w { color: var(--ph-muted); font-variant-numeric: tabular-nums; font-weight: 400; font-size: 12px; text-align: right; }
+.mi .w.unk { color: var(--ph-muted); opacity: .7; }
+.radio { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--ph-muted); }
+.mi[aria-selected="true"] .radio { border-color: var(--ph-primary); background: radial-gradient(var(--ph-primary) 38%, transparent 44%); }
+.mi.add { color: var(--ph-primary); font-weight: 600; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { border: 1px solid var(--line); background: var(--ph-sheet); border-radius: 9px; padding: 6px 10px; font-size: 12px; cursor: pointer; max-width: 100%; text-align: left; overflow-wrap: anywhere; }
+.chip:hover { border-color: var(--ph-primary); }
+.chip[aria-pressed="true"] { background: var(--ph-sel); border-color: transparent; font-weight: 600; }
+.chip .w { color: var(--ph-muted); font-weight: 400; }
+.chip.add { border-style: dashed; color: var(--ph-primary); font-weight: 600; }
+.hint { color: var(--ph-muted); font-size: 12px; margin: -4px 0 0; }
+.hint.err { color: var(--bad); }
+.nutri { background: var(--ph-field); border-radius: 14px; padding: 10px 12px; display: grid; gap: 8px; }
+.nutri .h { display: flex; justify-content: space-between; gap: 12px; color: var(--ph-muted); font-size: 12.5px; }
+.nutri .h b { color: var(--ph-fg); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.g3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; font-size: 11px; color: var(--ph-muted); }
+.g3 b { display: block; color: var(--ph-fg); font-size: 14px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.primary { border: 0; border-radius: 999px; background: var(--ph-primary); color: var(--ph-on-primary); padding: 13px; font-weight: 600; cursor: pointer; width: 100%; }
+.primary:disabled { opacity: .38; cursor: default; }
+.textbtn { border: 0; background: transparent; color: var(--ph-primary); font-weight: 600; padding: 8px 12px; border-radius: 999px; cursor: pointer; }
+.textbtn:hover { background: var(--ph-field); }
+.textbtn:disabled { opacity: .38; cursor: default; background: transparent; }
+.textbtn.danger { color: var(--bad); }
+.dialog { position: absolute; left: 20px; right: 20px; top: 50%; transform: translateY(-50%); background: var(--ph-sheet); border-radius: 26px; padding: 22px 20px 12px; display: grid; gap: 14px; }
+.dialog h4 { margin: 0; font: 600 19px/1.25 var(--font-display); }
+.tf { display: grid; gap: 4px; }
+.tf label { font-size: 12px; color: var(--ph-muted); }
+.tf .box { display: flex; align-items: center; border: 1px solid var(--ph-muted); border-radius: 8px; padding: 0 12px; height: 46px; }
+.tf .box:focus-within { border: 2px solid var(--ph-primary); }
+.tf input { flex: 1; border: 0; background: transparent; font: inherit; font-size: 15px; color: var(--ph-fg); outline: none; min-width: 0; }
+.tf .suf { color: var(--ph-muted); }
+.check { display: flex; gap: 10px; align-items: flex-start; font-size: 13px; cursor: pointer; }
+.check input { width: 18px; height: 18px; margin: 1px 0 0; accent-color: var(--ph-primary); }
+.note { font-size: 12px; color: var(--warn); background: var(--warn-soft); border-radius: 8px; padding: 6px 9px; }
+.dactions { display: flex; justify-content: flex-end; gap: 4px; }
+.toast { position: absolute; left: 16px; right: 16px; bottom: 84px; background: var(--ph-fg); color: var(--ph-bg); border-radius: 10px; padding: 11px 14px; font-size: 13px; }
+
+/* panel */
+.panel { display: grid; gap: 16px; min-width: 0; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px; display: grid; gap: 10px; min-width: 0; }
+.card p { margin: 0; color: var(--muted); font-size: 13px; }
+.card ul, .card ol { margin: 0; padding-left: 1.2em; display: grid; gap: 5px; color: var(--muted); font-size: 13px; }
+.card li b { color: var(--fg); font-weight: 600; }
+.kv { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 14px; font: 12px/1.5 var(--font-mono); margin: 0; }
+.kv dt { color: var(--muted); }
+.kv dd { margin: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.kv dd.changed { color: var(--accent); font-weight: 500; }
+.kv .sep { grid-column: 1 / -1; height: 1px; background: var(--line); margin: 4px 0; }
+pre.raw { margin: 0; max-height: 280px; overflow: auto; font: 11.5px/1.5 var(--font-mono); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.status { font-size: 12.5px; color: var(--muted); }
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; justify-content: space-between; }
+.reset { border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 6px 12px; cursor: pointer; }
+.reset:hover { border-color: var(--accent); }
+.debug { display: flex; gap: 10px; align-items: flex-start; font-size: 13px; color: var(--muted); cursor: pointer; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+.debug input { width: 18px; height: 18px; margin: 1px 0 0; accent-color: var(--accent); flex: none; }
+.debug b { color: var(--fg); }
+.link { border: 0; background: none; padding: 0; color: var(--accent); cursor: pointer; text-decoration: underline; text-underline-offset: 2px; font: inherit; text-align: left; }
+@media (prefers-reduced-motion: reduce) { .sheet { animation: none; } }
+</style>
+
+<div class="page">
+  <header class="intro">
+    <div class="eyebrow">StudyU app · nutrition · prototype on real data</div>
+    <h1>Unit selection prototype</h1>
+    <p>Alle Produkte, Portionstexte, Gewichte und Nährwerte kommen unverändert aus Open Food Facts und USDA SR Legacy. Die Einheiten entstehen mechanisch aus diesen Feldern. Die App ergänzt nur feste Definitionen (EL = 15 ml, TL = 5 ml) und eigene Portionen, die Sie selbst eingeben. Rechts sehen Sie den Rohdatensatz und den <code>FoodEntry</code>.</p>
+  </header>
+
+  <div class="layout">
+    <div class="device" id="device" aria-label="App-Prototyp"></div>
+
+    <aside class="panel">
+      <div class="card">
+        <div class="row"><h2>Datenquellen</h2><button class="reset" id="reset" type="button">Zurücksetzen</button></div>
+        <label class="debug"><input type="checkbox" id="debug-toggle"><span><b>Debug-Modus:</b> Quellfelder im Einheiten-Menü anzeigen. Ohne Debug-Modus sieht das Menü so aus wie für Teilnehmende. Direktlink: <code>#debug</code></span></label>
+        <ul id="sources"></ul>
+      </div>
+
+      <div class="card">
+        <h2>Fälle aus den echten Daten</h2>
+        <ol id="cases"></ol>
+      </div>
+
+      <div class="card" aria-live="polite">
+        <div class="row"><h2>FoodEntry</h2><span class="status" id="entry-status">Kein Eintrag ausgewählt</span></div>
+        <dl class="kv" id="entry"></dl>
+      </div>
+
+      <div class="card">
+        <div class="row"><h2>Rohdatensatz</h2><span class="status" id="raw-status">—</span></div>
+        <pre class="raw" id="raw">Öffnen Sie ein Lebensmittel.</pre>
+      </div>
+
+      <div class="card">
+        <h2>Regeln, die der Prototyp anwendet</h2>
+        <ul>
+          <li><b>Basis:</b> OFF-Produkte mit <code>ml</code> in <code>product_quantity_unit</code> oder <code>serving_quantity_unit</code> rechnen in ml, alle anderen in g. USDA rechnet immer in g. Ohne Dichte gibt es keine Umrechnung zwischen g und ml.</li>
+          <li><b>OFF-Portion:</b> <code>serving_quantity</code> (von OFF geparst) gibt das Gewicht. Ist <code>serving_size</code> nur eine Menge, heißt die Einheit „Portion“. Sonst zeigt die App den Text unverändert. Eine Portion von genau 100 ist verdächtig und nicht Standard.</li>
+          <li><b>OFF-Packung:</b> <code>product_quantity</code> wird zur Einheit „Packung“, wenn sie von der Portion abweicht.</li>
+          <li><b>USDA-Portionen:</b> <code>measureUnit</code> ist in SR Legacy immer „undetermined“. Der Text steht im <code>modifier</code>. Nur das erste Wort wird übersetzt, wenn es in einer festen Liste steht (tablespoon, teaspoon, cup, slice). Der Rest bleibt Rohtext.</li>
+          <li><b>Allgemeine Maße:</b> EL und TL sind bei ml-Produkten exakt. In allen anderen Fällen ist das Gewicht unbekannt, weil es noch keine Gruppentabelle gibt (Teil B). „Handvoll“ fehlt bei Flüssigkeiten: OFF-Produkte in ml und USDA-Lebensmittel mit einer Portion in „fl oz“.</li>
+          <li><b>Standard-Einheit:</b> eigene Portion → OFF-Portion (wenn nicht verdächtig) → g/ml mit leerem Feld.</li>
+        </ul>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<script id="food-data" type="application/json">{"generated":"2026-12-20","usda":[{"source":"usda","dataType":"SR Legacy","fdcId":169098,"description":"Orange juice, raw (Includes foods for USDA's Food Distribution Program)","foodCategory":"Fruits and Fruit Juices","per100g":{"p":0.7,"f":0.2,"c":10.4,"kcal":45.0},"foodPortions":[{"seq":1,"amount":1.0,"measureUnit":"undetermined","portionDescription":"","modifier":"cup","gramWeight":248.0},{"seq":2,"amount":1.0,"measureUnit":"undetermined","portionDescription":"","modifier":"fl oz","gramWeight":31.0},{"seq":3,"amount":1.0,"measureUnit":"undetermined","portionDescription":"","modifier":"fruit yields","gramWeight":86.0}]},{"source":"usda","dataType":"SR Legacy","fdcId":170187,"description":"Nuts, walnuts, english","foodCategory":"Nut and Seed Products","per100g":{"c":13.71,"kcal":654.0,"p":15.23,"f":65.21},"foodPortions":[{"seq":1,"amount":1.0,"measureUnit":"undetermined","portionDescription":"","modifier":"cup, chopped","gramWeight":117.0},{"seq":2,"amount":1.0,"measureUnit":"undetermined","portionDescription":"","modifier":"cup, ground","gramWeight":80.0},{"seq":3,"amount":1.0,"measureUnit":"undetermined","portionDescription":"","modifier":"cup, in shell, edible yield (7 nuts)","gramWeight":28.0},{"seq":4,"amount":1.0,"measureUnit":"undetermined","portionDescription":"","modifier":"cup shelled (50 halves)","gramWeight":100.0},{"seq":5,"amount":1.0,"measureUnit":"undetermined","portionDescription":"","modifier":"cup pieces or chips","gramWeight":120.0},{"seq":6,"amount":1.0,"measureUnit":"undetermined","portionDescription":"","modifier":"oz (14 halves)","gramWeight":28.35}]},{"source":"usda","dataType":"SR Legacy","fdcId":171241,"description":"Cheese, gouda","foodCategory":"Dairy and Egg Products","per100g":{"kcal":356.0,"p":24.94,"f":27.44,"c":2.22},"foodPortions":[{"seq":1,"amount":1.0,"measureUnit":"undetermined","portionDescription":"","modifier":"oz","gramWeight":28.35},{"seq":2,"amount":1.0,"measureUnit":"undetermined","portionDescription":"","modifier":"package (7 oz)","gramWeight":198.0}]},{"source":"usda","dataType":"SR Legacy","fdcId":171267,"description":"Milk, reduced fat, fluid, 2% milkfat, with added vitamin A and vitamin D","foodCategory":"Dairy and Egg Products","per100g":{"p":3.3,"c":4.8,"kcal":50.0,"f":1.98},"foodPortions":[{"seq":1,"amount":1.0,"measureUnit":"undetermined","portionDescription":"","modifier":"cup","gramWeight":244.0},{"seq":2,"amount":1.0,"measureUnit":"undetermined","portionDescription":"","modifier":"fl oz","gramWeight":30.5},{"seq":3,"amount":1.0,"measureUnit":"undetermined","portionDescription":"","modifier":"quart","gramWeight":976.0}]},{"source":"usda","dataType":"SR Legacy","fdcId":171284,"description":"Yogurt, plain, whole milk","foodCategory":"Dairy and Egg Products","per100g":{"kcal":61.0,"p":3.47,"f":3.25,"c":4.66},"foodPortions":[{"seq":1,"amount":1.0,"measureUnit":"undetermined","portionDescription":"","modifier":"container (6 oz)","gramWeight":170.0},{"seq":2,"amount":1.0,"measureUnit":"undetermined","portionDescription":"","modifier":"container (8 oz)","gramWeight":227.0},{"seq":3,"amount":0.5,"measureUnit":"undetermined","portionDescription":"","modifier":"container (4 oz)","gramWeight":113.0},{"seq":4,"amount":1.0,"measureUnit":"undetermined","portionDescription":"","modifier":"cup (8 fl oz)","gramWeight":245.0}]},{"source":"usda","dataType":"SR Legacy","fdcId":171413,"description":"Oil, olive, salad or cooking","foodCategory":"Fats and Oils","per100g":{"f":100.0,"c":0.0,"kcal":884.0,"p":0.0},"foodPortions":[{"seq":1,"amount":1.0,"measureUnit":"undetermined","portionDescription":"","modifier":"tablespoon","gramWeight":13.5},{"seq":2,"amount":1.0,"measureUnit":"undetermined","portionDescription":"","modifier":"cup","gramWeight":216.0},{"seq":3,"amount":1.0,"measureUnit":"undetermined","portionDescription":"","modifier":"tsp","gramWeight":4.5}]},{"source":"usda","dataType":"SR Legacy","fdcId":171688,"description":"Apples, raw, with skin (Includes foods for USDA's Food Distribution Program)","foodCategory":"Fruits and Fruit Juices","per100g":{"c":13.81,"kcal":52.0,"f":0.17,"p":0.26},"foodPortions":[{"seq":1,"amount":1.0,"measureUnit":"undetermined","portionDescription":"","modifier":"cup, quartered or chopped","gramWeight":125.0},{"seq":2,"amount":1.0,"measureUnit":"undetermined","portionDescription":"","modifier":"cup slices","gramWeight":109.0},{"seq":3,"amount":1.0,"measureUnit":"undetermined","portionDescription":"","modifier":"large (3-1/4\" dia)","gramWeight":223.0},{"seq":4,"amount":1.0,"measureUnit":"undetermined","portionDescription":"","modifier":"medium (3\" dia)","gramWeight":182.0},{"seq":5,"amount":1.0,"measureUnit":"undetermined","portionDescription":"","modifier":"small (2-3/4\" dia)","gramWeight":149.0},{"seq":6,"amount":1.0,"measureUnit":"undetermined","portionDescription":"","modifier":"extra small (2-1/2\" dia)","gramWeight":101.0},{"seq":7,"amount":1.0,"measureUnit":"undetermined","portionDescription":"","modifier":"NLEA serving","gramWeight":242.0}]},{"source":"usda","dataType":"SR Legacy","fdcId":172688,"description":"Bread, whole-wheat, commercially prepared","foodCategory":"Baked Products","per100g":{"f":3.5,"c":42.71,"kcal":252.0,"p":12.45},"foodPortions":[{"seq":1,"amount":1.0,"measureUnit":"undetermined","portionDescription":"","modifier":"slice","gramWeight":32.0},{"seq":2,"amount":1.0,"measureUnit":"undetermined","portionDescription":"","modifier":"oz","gramWeight":28.35}]},{"source":"usda","dataType":"SR Legacy","fdcId":173904,"description":"Cereals, oats, regular and quick, not fortified, dry","foodCategory":"Breakfast Cereals","per100g":{"f":6.52,"c":67.7,"kcal":379.0,"p":13.15},"foodPortions":[{"seq":1,"amount":1.0,"measureUnit":"undetermined","portionDescription":"","modifier":"cup","gramWeight":81.0},{"seq":2,"amount":0.33,"measureUnit":"undetermined","portionDescription":"","modifier":"cup","gramWeight":27.0}]},{"source":"usda","dataType":"SR Legacy","fdcId":173944,"description":"Bananas, raw","foodCategory":"Fruits and Fruit Juices","per100g":{"c":22.84,"kcal":89.0,"p":1.09,"f":0.33},"foodPortions":[{"seq":1,"amount":1.0,"measureUnit":"undetermined","portionDescription":"","modifier":"cup, mashed","gramWeight":225.0},{"seq":2,"amount":1.0,"measureUnit":"undetermined","portionDescription":"","modifier":"cup, sliced","gramWeight":150.0},{"seq":3,"amount":1.0,"measureUnit":"undetermined","portionDescription":"","modifier":"extra small (less than 6\" long)","gramWeight":81.0},{"seq":4,"amount":1.0,"measureUnit":"undetermined","portionDescription":"","modifier":"small (6\" to 6-7/8\" long)","gramWeight":101.0},{"seq":5,"amount":1.0,"measureUnit":"undetermined","portionDescription":"","modifier":"medium (7\" to 7-7/8\" long)","gramWeight":118.0},{"seq":6,"amount":1.0,"measureUnit":"undetermined","portionDescription":"","modifier":"large (8\" to 8-7/8\" long)","gramWeight":136.0},{"seq":7,"amount":1.0,"measureUnit":"undetermined","portionDescription":"","modifier":"extra large (9\" or longer)","gramWeight":152.0},{"seq":8,"amount":1.0,"measureUnit":"undetermined","portionDescription":"","modifier":"NLEA serving","gramWeight":126.0}]}],"off":[{"source":"off","searchTerm":"müsliriegel","code":"9100000779935","product_name":"Müsliriegel Schoko","brands":"SPAR - sBudget","quantity":"25g","product_quantity":25,"product_quantity_unit":"g","serving_size":null,"serving_quantity":null,"serving_quantity_unit":null,"nutrition_data_per":"100g","per100":{"kcal":423,"p":6.8,"c":68,"f":13},"categories_tags":["en:snacks","en:sweet-snacks","en:bars","en:cereal-bars"],"image_front_small_url":"https://images.openfoodfacts.org/images/products/910/000/077/9935/front_en.5.200.jpg"},{"source":"off","searchTerm":"müsliriegel","code":"4011800000578","product_name":"Nuts & Protein Chocolate","brands":"Corny","quantity":"3 x 35 g","product_quantity":105,"product_quantity_unit":"g","serving_size":"35g","serving_quantity":35,"serving_quantity_unit":"g","nutrition_data_per":"100g","per100":{"kcal":460,"p":27,"c":24,"f":28},"categories_tags":["en:snacks","en:sweet-snacks","en:bars","en:protein-bars","en:Müsliriegel mit Schokolade"],"image_front_small_url":"https://images.openfoodfacts.org/images/products/401/180/000/0578/front_en.5.200.jpg"},{"source":"off","searchTerm":"müsliriegel","code":"8003170041356","product_name":"Müsliriegel","brands":"Conad","quantity":"138g","product_quantity":138,"product_quantity_unit":"g","serving_size":null,"serving_quantity":null,"serving_quantity_unit":null,"nutrition_data_per":"100g","per100":{"kcal":387,"p":6,"c":81,"f":3.8},"categories_tags":["en:snacks","en:sweet-snacks","en:bars","en:cereal-bars","en:fruits-cereal-bars"],"image_front_small_url":"https://images.openfoodfacts.org/images/products/800/317/004/1356/front_it.3.200.jpg"},{"source":"off","searchTerm":"müsliriegel","code":"4061459728705","product_name":"Müsliriegel Schoko","brands":"Golden Bridge","quantity":"8pcs","product_quantity":null,"product_quantity_unit":null,"serving_size":null,"serving_quantity":null,"serving_quantity_unit":null,"nutrition_data_per":"100g","per100":{"kcal":437,"p":8.3,"c":60,"f":17},"categories_tags":["en:snacks","en:sweet-snacks","en:bars","en:cereal-bars","en:chocolate-cereal-bars"],"image_front_small_url":"https://images.openfoodfacts.org/images/products/406/145/972/8705/front_fr.3.200.jpg"},{"source":"off","searchTerm":"müsliriegel","code":"20841423","product_name":"Müsliriegel","brands":"saveurs de nos régions","quantity":"200g","product_quantity":200,"product_quantity_unit":"g","serving_size":null,"serving_quantity":null,"serving_quantity_unit":null,"nutrition_data_per":"100g","per100":{"kcal":150,"p":8,"c":4.4,"f":10},"categories_tags":["en:dairies","en:fermented-foods","en:fermented-milk-products","en:cheeses"],"image_front_small_url":"https://images.openfoodfacts.org/images/products/000/002/084/1423/front_fr.25.200.jpg"},{"source":"off","searchTerm":"naturjoghurt","code":"4061458028820","product_name":"Milsani Joghurt mild 3,5 % Fett 4061458028820","brands":"Milsani","quantity":"150g","product_quantity":150,"product_quantity_unit":"g","serving_size":"150.0g","serving_quantity":150,"serving_quantity_unit":"g","nutrition_data_per":"100g","per100":{"kcal":70,"p":4.3,"c":4.8,"f":3.5},"categories_tags":["en:dairies","en:fermented-foods","en:fermented-milk-products","en:desserts","en:dairy-desserts","en:fermented-dairy-desserts"],"image_front_small_url":"https://images.openfoodfacts.org/images/products/406/145/802/8820/front_de.111.200.jpg"},{"source":"off","searchTerm":"naturjoghurt","code":"4056489014003","product_name":"Bio Fettarmer Joghurt mild","brands":"Bayern Bio","quantity":"500 g","product_quantity":500,"product_quantity_unit":"g","serving_size":"125g","serving_quantity":125,"serving_quantity_unit":"g","nutrition_data_per":"100g","per100":{"kcal":54.4,"p":4.8,"c":3.8,"f":1.8},"categories_tags":["en:dairies","en:fermented-foods","en:desserts","en:fermented-milk-products","en:dairy-desserts","en:fermented-dairy-desserts"],"image_front_small_url":"https://images.openfoodfacts.org/images/products/405/648/901/4003/front_de.62.200.jpg"},{"source":"off","searchTerm":"naturjoghurt","code":"4061461873769","product_name":"Cremiger Jogurt - 3,8 % Fett","brands":"Bio, Aldi_bio, Milchfrischprodukte SBA","quantity":"500g","product_quantity":500,"product_quantity_unit":"g","serving_size":null,"serving_quantity":null,"serving_quantity_unit":null,"nutrition_data_per":"100g","per100":{"kcal":73,"p":4.5,"c":4.6,"f":3.8},"categories_tags":["en:dairies","en:fermented-foods","en:desserts","en:fermented-milk-products","en:dairy-desserts","en:fermented-dairy-desserts"],"image_front_small_url":"https://images.openfoodfacts.org/images/products/406/146/187/3769/front_de.36.200.jpg"},{"source":"off","searchTerm":"naturjoghurt","code":"4008452011007","product_name":"Joghurt Natur 3,5 % Fett","brands":"Weihenstephan","quantity":"500g","product_quantity":500,"product_quantity_unit":"g","serving_size":"100 g","serving_quantity":100,"serving_quantity_unit":"g","nutrition_data_per":"100g","per100":{"kcal":72,"p":4.4,"c":5.1,"f":3.5},"categories_tags":["en:dairies","en:fermented-foods","en:fermented-milk-products","en:desserts","en:dairy-desserts","en:fermented-dairy-desserts"],"image_front_small_url":"https://images.openfoodfacts.org/images/products/400/845/201/1007/front_de.195.200.jpg"},{"source":"off","searchTerm":"naturjoghurt","code":"4061458244404","product_name":"Griechischer Joghurt","brands":"Aldi, Lyttos","quantity":"150g","product_quantity":150,"product_quantity_unit":"g","serving_size":"150 g","serving_quantity":150,"serving_quantity_unit":"g","nutrition_data_per":"100g","per100":{"kcal":115,"p":3.3,"c":3.5,"f":9.4},"categories_tags":["en:dairies","en:fermented-foods","en:fermented-milk-products","en:desserts","en:dairy-desserts","en:fermented-dairy-desserts"],"image_front_small_url":"https://images.openfoodfacts.org/images/products/406/145/824/4404/front_de.61.200.jpg"},{"source":"off","searchTerm":"haferflocken","code":"20003166","product_name":"Haferflocken","brands":"Crownfield","quantity":"500 g","product_quantity":500,"product_quantity_unit":"g","serving_size":"100.0g","serving_quantity":100,"serving_quantity_unit":"g","nutrition_data_per":"100g","per100":{"kcal":372,"p":13.5,"c":58.7,"f":7},"categories_tags":["en:plant-based-foods-and-beverages","en:plant-based-foods","en:breakfasts","en:cereals-and-potatoes","en:cereals-and-their-products","en:breakfast-cereals"],"image_front_small_url":"https://images.openfoodfacts.org/images/products/000/002/000/3166/front_en.478.200.jpg"},{"source":"off","searchTerm":"haferflocken","code":"40897677","product_name":"Hafer Flocken Zart","brands":"","quantity":"500 gram","product_quantity":500,"product_quantity_unit":"g","serving_size":"40 gram","serving_quantity":40,"serving_quantity_unit":"g","nutrition_data_per":"100g","per100":{"kcal":372.5,"p":13.2,"c":59.5,"f":6.7},"categories_tags":["en:plant-based-foods-and-beverages","en:plant-based-foods","en:breakfasts","en:cereals-and-potatoes","en:cereals-and-their-products","en:breakfast-cereals"],"image_front_small_url":"https://images.openfoodfacts.org/images/products/000/004/089/7677/front_de.225.200.jpg"},{"source":"off","searchTerm":"haferflocken","code":"4000540000108","product_name":"Blütenzarte Haferflocken","brands":"Kölln, EDEKA Kölln, Peter Kölln GmbH & Co. KGaA","quantity":"500g","product_quantity":500,"product_quantity_unit":"g","serving_size":"40.0g","serving_quantity":40,"serving_quantity_unit":"g","nutrition_data_per":"100g","per100":{"kcal":361,"p":14,"c":56,"f":6.7},"categories_tags":["en:plant-based-foods-and-beverages","en:plant-based-foods","en:breakfasts","en:cereals-and-potatoes","en:cereals-and-their-products","en:breakfast-cereals"],"image_front_small_url":"https://images.openfoodfacts.org/images/products/400/054/000/0108/front_de.345.200.jpg"},{"source":"off","searchTerm":"haferflocken","code":"4337256415965","product_name":"Zarte Haferflocken","brands":"ja!","quantity":"500 g","product_quantity":500,"product_quantity_unit":"g","serving_size":null,"serving_quantity":null,"serving_quantity_unit":null,"nutrition_data_per":"100g","per100":{"kcal":373.09,"p":13.2,"c":59.5,"f":6.7},"categories_tags":["en:plant-based-foods-and-beverages","en:plant-based-foods","en:breakfasts","en:cereals-and-potatoes","en:cereals-and-their-products","en:breakfast-cereals"],"image_front_small_url":"https://images.openfoodfacts.org/images/products/433/725/641/5965/front_de.53.200.jpg"},{"source":"off","searchTerm":"haferflocken","code":"4000540000306","product_name":"Kernige Haferflocken","brands":"Kölln","quantity":"500g","product_quantity":500,"product_quantity_unit":"g","serving_size":"40 g","serving_quantity":40,"serving_quantity_unit":"g","nutrition_data_per":"100g","per100":{"kcal":361,"p":14,"c":56,"f":6.7},"categories_tags":["en:plant-based-foods-and-beverages","en:plant-based-foods","en:breakfasts","en:cereals-and-potatoes","en:cereals-and-their-products","en:breakfast-cereals"],"image_front_small_url":"https://images.openfoodfacts.org/images/products/400/054/000/0306/front_de.127.200.jpg"},{"source":"off","searchTerm":"vollmilch","code":"4008452027602","product_name":"Haltbare Milch 3,5% Fett","brands":"Weihenstephan","quantity":"1 l","product_quantity":1000,"product_quantity_unit":"ml","serving_size":"1 serving (100 ml)","serving_quantity":100,"serving_quantity_unit":"ml","nutrition_data_per":"100g","per100":{"kcal":64,"p":3.5,"c":4.7,"f":3.5},"categories_tags":["en:beverages-and-beverages-preparations","en:beverages","en:dairies","en:milks-liquid-and-powder","en:milks","en:homogenized-milks"],"image_front_small_url":"https://images.openfoodfacts.org/images/products/400/845/202/7602/front_en.166.200.jpg"},{"source":"off","searchTerm":"vollmilch","code":"4061462842986","product_name":"Milsani H-Vollmilch 3,5 % Fett 4061462842986 H-Vollmilch","brands":"Milsani","quantity":"1000ml","product_quantity":1000,"product_quantity_unit":"ml","serving_size":"250 ml","serving_quantity":250,"serving_quantity_unit":"ml","nutrition_data_per":"100g","per100":{"kcal":64,"p":3.3,"c":4.8,"f":3.5},"categories_tags":["en:beverages-and-beverages-preparations","en:beverages","en:dairies","en:milks-liquid-and-powder","en:milks","en:homogenized-milks"],"image_front_small_url":"https://images.openfoodfacts.org/images/products/406/146/284/2986/front_de.96.200.jpg"},{"source":"off","searchTerm":"vollmilch","code":"4061459193695","product_name":"Frische Bio-Vollmilch 3,8 % Fett","brands":"Aldi, Bio","quantity":"1l","product_quantity":1000,"product_quantity_unit":"ml","serving_size":null,"serving_quantity":null,"serving_quantity_unit":null,"nutrition_data_per":"100ml","per100":{"kcal":68,"p":3.4,"c":4.8,"f":3.9},"categories_tags":["en:dairies","en:milks-liquid-and-powder","en:milks","en:homogenized-milks","en:fresh-milks","en:whole-milks"],"image_front_small_url":"https://images.openfoodfacts.org/images/products/406/145/919/3695/front_de.50.200.jpg"},{"source":"off","searchTerm":"vollmilch","code":"4045317058265","product_name":"Haltbare Milch 3,8% Fett","brands":"Bärenmarke","quantity":"1l","product_quantity":1000,"product_quantity_unit":"ml","serving_size":"100 ml","serving_quantity":100,"serving_quantity_unit":"ml","nutrition_data_per":"100g","per100":{"kcal":67,"p":3.3,"c":4.8,"f":3.8},"categories_tags":["en:beverages-and-beverages-preparations","en:beverages","en:dairies","en:milks-liquid-and-powder","en:milks","en:homogenized-milks"],"image_front_small_url":"https://images.openfoodfacts.org/images/products/404/531/705/8265/front_de.61.200.jpg"},{"source":"off","searchTerm":"vollmilch","code":"4003160111001","product_name":"Lebkuchen Vollmilch","brands":"Weiss","quantity":"500g","product_quantity":500,"product_quantity_unit":"g","serving_size":"30 g","serving_quantity":30,"serving_quantity_unit":"g","nutrition_data_per":"100g","per100":{"kcal":386,"p":6.4,"c":66.2,"f":10.4},"categories_tags":["en:snacks","en:sweet-snacks","en:biscuits-and-cakes","en:gingerbreads","en:plain-gingerbreads-covered-with-chocolate"],"image_front_small_url":"https://images.openfoodfacts.org/images/products/400/316/011/1001/front_de.9.200.jpg"},{"source":"off","searchTerm":"olivenöl","code":"20293604","product_name":"OliVenös/Huile d'Olive Vierge Extra Grecque Olivenöl","brands":"Eridanous, Lidl","quantity":"750ml","product_quantity":750,"product_quantity_unit":"ml","serving_size":null,"serving_quantity":null,"serving_quantity_unit":null,"nutrition_data_per":"100ml","per100":{"kcal":824,"p":0,"c":0,"f":91.6},"categories_tags":["en:plant-based-foods-and-beverages","en:plant-based-foods","en:fats","en:olive-tree-products","en:vegetable-fats","en:vegetable-oils"],"image_front_small_url":"https://images.openfoodfacts.org/images/products/000/002/029/3604/front_en.26.200.jpg"},{"source":"off","searchTerm":"olivenöl","code":"4056489798552","product_name":"Olivenöl","brands":"Deluxe","quantity":"500ml","product_quantity":500,"product_quantity_unit":"ml","serving_size":null,"serving_quantity":null,"serving_quantity_unit":null,"nutrition_data_per":"100ml","per100":{"kcal":824,"p":0,"c":0,"f":91.6},"categories_tags":["en:plant-based-foods-and-beverages","en:plant-based-foods","en:fats","en:olive-tree-products","en:vegetable-fats","en:vegetable-oils"],"image_front_small_url":"https://images.openfoodfacts.org/images/products/405/648/979/8552/front_en.6.200.jpg"},{"source":"off","searchTerm":"olivenöl","code":"20814847","product_name":"Olivenöl","brands":"Primadonna","quantity":"1.5 l","product_quantity":1500.0,"product_quantity_unit":"ml","serving_size":"1 serving (15 ml)","serving_quantity":15,"serving_quantity_unit":"ml","nutrition_data_per":"100g","per100":{"kcal":800,"p":0,"c":0,"f":93.33},"categories_tags":["en:plant-based-foods-and-beverages","en:plant-based-foods","en:fats","en:olive-tree-products","en:vegetable-fats","en:vegetable-oils"],"image_front_small_url":"https://images.openfoodfacts.org/images/products/000/002/081/4847/front_fr.98.200.jpg"},{"source":"off","searchTerm":"olivenöl","code":"8002210115699","product_name":"Olivenöl","brands":"Filippo Berio","quantity":"1l","product_quantity":1000,"product_quantity_unit":"ml","serving_size":"100 g","serving_quantity":100,"serving_quantity_unit":"g","nutrition_data_per":"100g","per100":{"kcal":822,"p":0,"c":0,"f":91},"categories_tags":["en:plant-based-foods-and-beverages","en:plant-based-foods","en:fats","en:olive-tree-products","en:vegetable-fats","en:vegetable-oils"],"image_front_small_url":"https://images.openfoodfacts.org/images/products/800/221/011/5699/front_fr.31.200.jpg"},{"source":"off","searchTerm":"olivenöl","code":"4251175503049","product_name":"Griechisches natives Olivenöl Extra","brands":"Nikos","quantity":null,"product_quantity":null,"product_quantity_unit":null,"serving_size":"10 ml","serving_quantity":10,"serving_quantity_unit":"ml","nutrition_data_per":"100ml","per100":{"kcal":832,"p":0.5,"c":0.5,"f":92},"categories_tags":["en:plant-based-foods-and-beverages","en:plant-based-foods","en:fats","en:olive-tree-products","en:vegetable-fats","en:vegetable-oils"],"image_front_small_url":"https://images.openfoodfacts.org/images/products/425/117/550/3049/front_en.3.200.jpg"},{"source":"off","searchTerm":"vollkornbrot","code":"3029330004233","product_name":"Vollkornbrot","brands":"Jacquet","quantity":"500 g","product_quantity":500,"product_quantity_unit":"g","serving_size":"62.5 g (1 tranche)","serving_quantity":62.5,"serving_quantity_unit":"g","nutrition_data_per":"100g","per100":{"kcal":211.2,"p":6.8,"c":36,"f":1.7},"categories_tags":["en:plant-based-foods-and-beverages","en:plant-based-foods","en:cereals-and-potatoes","en:cereals-and-their-products","en:breads","en:rye-breads"],"image_front_small_url":"https://images.openfoodfacts.org/images/products/302/933/000/4233/front_fr.57.200.jpg"},{"source":"off","searchTerm":"vollkornbrot","code":"3256225436095","product_name":"Pain spécial Vollkornbrot au seigle 500g","brands":"U","quantity":"500 g","product_quantity":500,"product_quantity_unit":"g","serving_size":"71,4g","serving_quantity":71.4,"serving_quantity_unit":"g","nutrition_data_per":"100g","per100":{"kcal":218,"p":5.5,"c":41,"f":1.5},"categories_tags":["en:plant-based-foods-and-beverages","en:plant-based-foods","en:cereals-and-potatoes","en:cereals-and-their-products","en:breads","en:rye-breads"],"image_front_small_url":"https://images.openfoodfacts.org/images/products/325/622/543/6095/front_fr.96.200.jpg"},{"source":"off","searchTerm":"vollkornbrot","code":"20507336","product_name":"Roggenvollkornbrot","brands":"Grafschafter","quantity":"500g","product_quantity":500,"product_quantity_unit":"g","serving_size":"72 g","serving_quantity":72,"serving_quantity_unit":"g","nutrition_data_per":"100g","per100":{"kcal":186,"p":4.2,"c":34.6,"f":1.2},"categories_tags":["en:plant-based-foods-and-beverages","en:plant-based-foods","en:cereals-and-potatoes","en:cereals-and-their-products","en:breads","en:rye-breads"],"image_front_small_url":"https://images.openfoodfacts.org/images/products/000/002/050/7336/front_en.140.200.jpg"},{"source":"off","searchTerm":"vollkornbrot","code":"4066447707229","product_name":"Roggen Vollkornbrot","brands":"dm","quantity":"500g","product_quantity":500,"product_quantity_unit":"g","serving_size":"55.55 g","serving_quantity":55.55,"serving_quantity_unit":"g","nutrition_data_per":"100g","per100":{"kcal":188,"p":4.4,"c":36,"f":1.1},"categories_tags":["en:plant-based-foods-and-beverages","en:plant-based-foods","en:cereals-and-potatoes","en:cereals-and-their-products","en:breads","en:pre-baked-breads"],"image_front_small_url":"https://images.openfoodfacts.org/images/products/406/644/770/7229/front_de.27.200.jpg"},{"source":"off","searchTerm":"vollkornbrot","code":"8008698039397","product_name":"PURE & ACTIVE","brands":"Schär","quantity":"250g","product_quantity":250,"product_quantity_unit":"g","serving_size":"41.6667 g","serving_quantity":41.6667,"serving_quantity_unit":"g","nutrition_data_per":"100g","per100":{"kcal":319,"p":13,"c":14,"f":21},"categories_tags":["en:plant-based-foods-and-beverages","en:plant-based-foods","en:cereals-and-potatoes","en:cereals-and-their-products","en:breads","en:sliced-breads"],"image_front_small_url":"https://images.openfoodfacts.org/images/products/800/869/803/9397/front_en.3.200.jpg"},{"source":"off","searchTerm":"gouda","code":"20047573","product_name":"Gouda jung","brands":"Milbona","quantity":"400 g","product_quantity":400,"product_quantity_unit":"g","serving_size":"1 portion (100 g)","serving_quantity":100,"serving_quantity_unit":"g","nutrition_data_per":"100g","per100":{"kcal":361,"p":25,"c":0.1,"f":29},"categories_tags":["en:dairies","en:fermented-foods","en:fermented-milk-products","en:cheeses","en:cow-cheeses","en:firm-ripened-cheeses"],"image_front_small_url":"https://images.openfoodfacts.org/images/products/000/002/004/7573/front_en.114.200.jpg"},{"source":"off","searchTerm":"gouda","code":"4061462314568","product_name":"Gouda jung in Scheiben","brands":"Milsani","quantity":"400 g","product_quantity":400,"product_quantity_unit":"g","serving_size":"36 g = 1 Scheibe","serving_quantity":36,"serving_quantity_unit":"g","nutrition_data_per":"100g","per100":{"kcal":341,"p":23.1,"c":0,"f":27.9},"categories_tags":["en:dairies","en:fermented-foods","en:fermented-milk-products","en:cheeses","en:cow-cheeses","en:firm-ripened-cheeses"],"image_front_small_url":"https://images.openfoodfacts.org/images/products/406/146/231/4568/front_de.82.200.jpg"},{"source":"off","searchTerm":"gouda","code":"20011581","product_name":"Käse Gouda jung","brands":"Milbona","quantity":"450g","product_quantity":450,"product_quantity_unit":"g","serving_size":"100g","serving_quantity":100,"serving_quantity_unit":"g","nutrition_data_per":"100g","per100":{"kcal":372,"p":23.5,"c":0,"f":30.4},"categories_tags":["en:dairies","en:fermented-foods","en:fermented-milk-products","en:cheeses","en:cow-cheeses","en:firm-ripened-cheeses"],"image_front_small_url":"https://images.openfoodfacts.org/images/products/000/002/001/1581/front_en.54.200.jpg"},{"source":"off","searchTerm":"gouda","code":"4061463808660","product_name":"Gouda in Scheiben","brands":"Milsani","quantity":"250 g","product_quantity":250,"product_quantity_unit":"g","serving_size":"250 g","serving_quantity":250,"serving_quantity_unit":"g","nutrition_data_per":"100g","per100":{"kcal":348,"p":24,"c":0.5,"f":28},"categories_tags":["en:dairies","en:fermented-foods","en:fermented-milk-products","en:cheeses","en:cow-cheeses","en:firm-ripened-cheeses"],"image_front_small_url":"https://images.openfoodfacts.org/images/products/406/146/380/8660/front_de.27.200.jpg"},{"source":"off","searchTerm":"gouda","code":"4337256895729","product_name":"Gouda","brands":"REWE Bio","quantity":"150 Gramm","product_quantity":150,"product_quantity_unit":"g","serving_size":null,"serving_quantity":null,"serving_quantity_unit":null,"nutrition_data_per":"100g","per100":{"kcal":364,"p":23,"c":0.5,"f":30},"categories_tags":["en:dairies","en:fermented-foods","en:fermented-milk-products","en:cheeses","en:cow-cheeses","en:firm-ripened-cheeses"],"image_front_small_url":"https://images.openfoodfacts.org/images/products/433/725/689/5729/front_en.3.200.jpg"},{"source":"off","searchTerm":"orangensaft","code":"20083335","product_name":"Orange","brands":"Solevita","quantity":"1.5l","product_quantity":1500.0,"product_quantity_unit":"ml","serving_size":"250 ml","serving_quantity":250,"serving_quantity_unit":"ml","nutrition_data_per":"100ml","per100":{"kcal":44,"p":0.7,"c":9.1,"f":0.5},"categories_tags":["en:beverages-and-beverages-preparations","en:plant-based-foods-and-beverages","en:beverages","en:fruit-based-foods-and-beverages","en:plant-based-beverages","en:fruit-based-beverages"],"image_front_small_url":"https://images.openfoodfacts.org/images/products/000/002/008/3335/front_de.20.200.jpg"},{"source":"off","searchTerm":"orangensaft","code":"4056489238669","product_name":"Orangensaft","brands":"Solevita","quantity":"1l","product_quantity":1000,"product_quantity_unit":"ml","serving_size":"250ml","serving_quantity":250,"serving_quantity_unit":"ml","nutrition_data_per":"100ml","per100":{"kcal":44,"p":0.7,"c":9.1,"f":0.2},"categories_tags":["en:beverages-and-beverages-preparations","en:plant-based-foods-and-beverages","en:beverages","en:fruit-based-foods-and-beverages","en:plant-based-beverages","en:fruit-based-beverages"],"image_front_small_url":"https://images.openfoodfacts.org/images/products/405/648/923/8669/front_de.12.200.jpg"},{"source":"off","searchTerm":"orangensaft","code":"5038862439886","product_name":"Orangensaft ohne Fruchtfleisch","brands":"innocent","quantity":"900 ml","product_quantity":900,"product_quantity_unit":"ml","serving_size":"1 glass (200 ml)","serving_quantity":200,"serving_quantity_unit":"ml","nutrition_data_per":"100g","per100":{"kcal":35,"p":0.7,"c":7.8,"f":0},"categories_tags":["en:beverages-and-beverages-preparations","en:plant-based-foods-and-beverages","en:beverages","en:fruit-based-foods-and-beverages","en:plant-based-beverages","en:fruit-based-beverages"],"image_front_small_url":"https://images.openfoodfacts.org/images/products/503/886/243/9886/front_de.21.200.jpg"},{"source":"off","searchTerm":"orangensaft","code":"4056489939887","product_name":"Orangensaft aus Orangensaftkonzentrat","brands":"Solevita","quantity":"1l","product_quantity":1000,"product_quantity_unit":"ml","serving_size":"250 ml","serving_quantity":250,"serving_quantity_unit":"ml","nutrition_data_per":"100g","per100":{"kcal":42,"p":0.7,"c":9,"f":0},"categories_tags":["en:beverages-and-beverages-preparations","en:plant-based-foods-and-beverages","en:beverages","en:fruit-based-foods-and-beverages","en:plant-based-beverages","en:fruit-based-beverages"],"image_front_small_url":"https://images.openfoodfacts.org/images/products/405/648/993/9887/front_de.20.200.jpg"},{"source":"off","searchTerm":"orangensaft","code":"4104420231214","product_name":"Orangensaft","brands":"Alnatura","quantity":"1051 g","product_quantity":1051,"product_quantity_unit":"g","serving_size":"100ml","serving_quantity":100,"serving_quantity_unit":"ml","nutrition_data_per":"100g","per100":{"kcal":43,"p":0.7,"c":10,"f":0.5},"categories_tags":["en:beverages-and-beverages-preparations","en:plant-based-foods-and-beverages","en:beverages","en:fruit-based-foods-and-beverages","en:plant-based-beverages","en:fruit-based-beverages"],"image_front_small_url":"https://images.openfoodfacts.org/images/products/410/442/023/1214/front_de.35.200.jpg"},{"source":"off","searchTerm":"walnüsse","code":"20279745","product_name":"Gebrannte Walnüsse","brands":null,"quantity":"2500 g","product_quantity":2500,"product_quantity_unit":"g","serving_size":null,"serving_quantity":null,"serving_quantity_unit":null,"nutrition_data_per":"100g","per100":{"kcal":522,"p":12.7,"c":47.6,"f":30.3},"categories_tags":[],"image_front_small_url":"https://images.openfoodfacts.org/images/products/000/002/027/9745/front_en.4.200.jpg"},{"source":"off","searchTerm":"walnüsse","code":"0871132761972","product_name":"Cremissimo Walnusse (Walnuts)","brands":"Langnese","quantity":null,"product_quantity":null,"product_quantity_unit":null,"serving_size":null,"serving_quantity":null,"serving_quantity_unit":null,"nutrition_data_per":"100g","per100":{"kcal":222,"p":2.4,"c":32,"f":9.2},"categories_tags":[],"image_front_small_url":null},{"source":"off","searchTerm":"walnüsse","code":"4068706890918","product_name":"Walnüsse","brands":"Trader joes","quantity":"200g","product_quantity":200,"product_quantity_unit":"g","serving_size":"100g","serving_quantity":100,"serving_quantity_unit":"g","nutrition_data_per":"100g","per100":{"kcal":708,"p":17,"c":5.4,"f":68},"categories_tags":["en:plant-based-foods-and-beverages","en:plant-based-foods","en:fruit-based-foods-and-beverages","en:fruits-and-vegetables-based-foods","en:fruit-based-foods","en:dried-products"],"image_front_small_url":"https://images.openfoodfacts.org/images/products/406/870/689/0918/front_fr.4.200.jpg"}]}</script>
+<script>
+(() => {
+  'use strict';
+  const DATA = JSON.parse(document.getElementById('food-data').textContent);
+
+  /* ---------- app constants (definitions, not food data) ---------- */
+  const EXACT_VOLUME_ML = { tbsp: 15, tsp: 5 };
+  const GENERIC_MEASURES = [
+    { key: 'handful', label: 'Handvoll', pl: 'Handvoll', solidOnly: true },
+    { key: 'tbsp', label: 'EL', pl: 'EL' },
+    { key: 'tsp', label: 'TL', pl: 'TL' },
+  ];
+  /* Fixed list for the first word of a USDA modifier. Everything after it stays raw. */
+  const USDA_LEAD = [
+    { re: /^(?:tablespoons?|tbsp)\b/i, key: 'tbsp', label: 'EL', pl: 'EL' },
+    { re: /^(?:teaspoons?|tsp)\b/i, key: 'tsp', label: 'TL', pl: 'TL' },
+    { re: /^cups?\b/i, key: 'cup', label: 'Cup (US)', pl: 'Cups (US)' },
+    { re: /^slices?\b/i, key: 'slice', label: 'Scheibe', pl: 'Scheiben' },
+  ];
+  const QUANTITY_ONLY = /^\s*\d+(?:[.,]\d+)?\s*(?:g|gr|gram|grams|gramm|ml|millilit(?:er|re)s?)\.?\s*$/i;
+
+  /* ---------- helpers ---------- */
+  const fmt = (n, d = 1) => (n == null || !Number.isFinite(n) ? '—' : Number(n).toLocaleString('de-DE', { maximumFractionDigits: d }));
+  const parseNum = (s) => {
+    const v = Number(String(s).trim().replace(',', '.'));
+    return String(s).trim() !== '' && Number.isFinite(v) && v > 0 ? v : null;
+  };
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const initials = (name) => (name || '?').replace(/[^A-Za-zÄÖÜäöü]/g, '').slice(0, 2);
+  const num = (v) => (typeof v === 'number' ? v : v == null || v === '' ? null : Number(String(v).replace(',', '.')));
+  const pos = (v) => { const n = num(v); return Number.isFinite(n) && n > 0 ? n : null; };
+
+  /* ---------- normalize source records (no invented values) ---------- */
+  const FOODS = [];
+  DATA.off.forEach((r) => {
+    const base = r.product_quantity_unit === 'ml' || r.serving_quantity_unit === 'ml' ? 'ml' : 'g';
+    FOODS.push({
+      id: 'off:' + r.code, source: 'OFF', name: r.product_name || '(ohne Produktnamen)', brand: r.brands || '',
+      term: r.searchTerm, base, liquid: base === 'ml', image: r.image_front_small_url,
+      per100: { kcal: num(r.per100.kcal), p: num(r.per100.p), c: num(r.per100.c), f: num(r.per100.f) },
+      raw: r,
+    });
+  });
+  DATA.usda.forEach((r) => {
+    FOODS.push({
+      id: 'usda:' + r.fdcId, source: 'USDA', name: r.description, brand: r.foodCategory || '', term: 'USDA SR Legacy',
+      // Data signal for liquids: a USDA portion in fluid ounces.
+      base: 'g', liquid: (r.foodPortions || []).some((p) => /\bfl oz\b/i.test(p.modifier || '')), image: null,
+      per100: { kcal: r.per100g.kcal ?? null, p: r.per100g.p ?? null, c: r.per100g.c ?? null, f: r.per100g.f ?? null },
+      raw: r,
+    });
+  });
+  const foodById = (id) => FOODS.find((f) => f.id === id);
+
+  /* ---------- unit derivation ---------- */
+  function offUnits(food) {
+    const r = food.raw;
+    const list = [];
+    const sq = pos(r.serving_quantity);
+    const servingUsable = sq && r.serving_quantity_unit === food.base;
+    if (servingUsable) {
+      const text = (r.serving_size || '').trim();
+      const quantityOnly = !text || QUANTITY_ONLY.test(text);
+      list.push({
+        id: 'serving', kind: 'serving', base: sq, group: 'Packungsangabe · OFF',
+        label: quantityOnly ? 'Portion' : text, pl: quantityOnly ? 'Portionen' : text, raw: !quantityOnly,
+        suspicious: sq === 100, source: text || `${sq} ${r.serving_quantity_unit}`,
+        origin: `serving_size: ${JSON.stringify(r.serving_size)} · serving_quantity: ${r.serving_quantity} ${r.serving_quantity_unit}`,
+        conv: { source: 'sourceServing' },
+      });
+    }
+    const pq = pos(r.product_quantity);
+    if (pq && r.product_quantity_unit === food.base && pq !== sq) {
+      list.push({
+        id: 'package', kind: 'package', base: pq, group: 'Packungsangabe · OFF', label: 'Packung', pl: 'Packungen',
+        source: `${r.product_quantity} ${r.product_quantity_unit}`,
+        origin: `product_quantity: ${r.product_quantity} ${r.product_quantity_unit}`, conv: { source: 'productQuantity' },
+      });
+    }
+    return list;
+  }
+
+  function usdaUnits(food) {
+    return (food.raw.foodPortions || []).map((p) => {
+      const mod = (p.modifier || p.portionDescription || '').trim();
+      const lead = USDA_LEAD.find((l) => l.re.test(mod));
+      let label = mod, pl = mod, raw = true;
+      if (lead) {
+        const rest = mod.replace(lead.re, '').replace(/^[\s,]+/, '');
+        const sep = rest.startsWith('(') ? ' ' : ', ';
+        label = lead.label + (rest ? sep + rest : '');
+        pl = lead.pl + (rest ? sep + rest : '');
+        raw = false;
+      }
+      if (p.amount != null && p.amount !== 1) { label = `${fmt(p.amount, 2)} ${label}`; pl = label; raw = true; }
+      return {
+        id: 'household:' + p.seq, kind: 'household', base: p.gramWeight, group: 'Portionen · USDA',
+        label, pl, raw, measureKey: lead && p.amount === 1 ? lead.key : null, source: `${p.amount} ${mod}`,
+        origin: `foodPortions[${p.seq}]: amount ${p.amount}, measureUnit "${p.measureUnit}", modifier ${JSON.stringify(p.modifier)}, gramWeight ${p.gramWeight}`,
+        conv: { source: 'foodSpecific' },
+      };
+    });
+  }
+
+  function genericUnits(food, specific) {
+    const have = new Set(specific.map((u) => u.measureKey).filter(Boolean));
+    return GENERIC_MEASURES
+      .filter((m) => !have.has(m.key) && !(m.solidOnly && food.liquid))
+      .map((m) => {
+        const u = { id: 'measure:' + m.key, kind: 'generic', label: m.label, pl: m.pl, source: `1 ${m.label}`, group: 'Haushaltsmaße · allgemein' };
+        if (EXACT_VOLUME_ML[m.key] && food.base === 'ml') {
+          return { ...u, base: EXACT_VOLUME_ML[m.key], origin: `Definition: 1 ${m.label} = ${EXACT_VOLUME_ML[m.key]} ml`, conv: { source: 'volumeDefinition' } };
+        }
+        const why = food.base === 'g' ? 'keine Dichte und keine Gruppentabelle' : 'keine Gruppentabelle';
+        return { ...u, base: null, unknown: true, origin: `Gewicht unbekannt: ${why}`, conv: { source: 'none' } };
+      });
+  }
+
+  function unitsFor(food, sessionCustom) {
+    const weight = { id: food.base, kind: 'weight', label: food.base === 'g' ? 'Gramm' : 'Milliliter', short: food.base, base: 1,
+      group: food.base === 'g' ? 'Gewicht' : 'Volumen', origin: `Nährwerte pro 100 ${food.base}`, conv: { source: 'direct' } };
+    const custom = [];
+    if (food.custom) custom.push({ ...food.custom, kind: 'custom', group: 'Meine Portion', origin: 'von Ihnen festgelegt', conv: { source: 'userDefined' } });
+    if (sessionCustom) custom.push({ ...sessionCustom, kind: 'custom', session: true, group: 'Nur dieser Eintrag', origin: 'von Ihnen festgelegt', conv: { source: 'userDefined' } });
+    const specific = food.source === 'OFF' ? offUnits(food) : usdaUnits(food);
+    return [weight, ...custom, ...specific, ...genericUnits(food, specific)];
+  }
+
+  function defaultUnit(units) {
+    return units.find((u) => u.kind === 'custom' && !u.session)
+      || units.find((u) => u.kind === 'serving' && !u.suspicious)
+      || units[0];
+  }
+
+  /* ---------- display ---------- */
+  const isWeight = (u) => u.kind === 'weight';
+  const unitName = (u, amount) => (isWeight(u) ? u.short : amount != null && amount !== 1 ? (u.pl || u.label) : u.label);
+  function unitWeightText(food, u) {
+    if (isWeight(u)) return '';
+    if (u.unknown) return 'Gewicht unbekannt';
+    if (u.raw && new RegExp(`\\d\\s*${food.base}\\b`, 'i').test(u.label)) return '';
+    return `${fmt(u.base)} ${food.base}`;
+  }
+  function unitOptionLabel(food, u) {
+    if (isWeight(u)) return `${u.label} (${u.short})`;
+    const w = unitWeightText(food, u);
+    if (u.raw) return w ? `${u.label} · ${w}` : u.label;
+    return w ? `${u.label} (${w})` : u.label;
+  }
+  function totals(food, unit, amount) {
+    if (unit.base == null) return null;
+    const b = amount * unit.base;
+    const k = b / 100;
+    const m = (v) => (v == null ? null : v * k);
+    return { base: b, kcal: m(food.per100.kcal), p: m(food.per100.p), c: m(food.per100.c), f: m(food.per100.f) };
+  }
+  function quantityText(food, unit, amount) {
+    if (isWeight(unit)) return `${fmt(amount)} ${unit.short}`;
+    if (unit.unknown) return `${fmt(amount)} ${unitName(unit, amount)} · Gewicht unbekannt`;
+    const t = totals(food, unit, amount);
+    if (unit.raw) {
+      const w = unitWeightText(food, unit);
+      if (amount === 1) return w ? `${unit.label} · ${w}` : unit.label;
+      return `${fmt(amount)} × ${unit.label} · ${fmt(t.base, 0)} ${food.base}`;
+    }
+    return `${fmt(amount)} ${unitName(unit, amount)} (${fmt(t.base, 0)} ${food.base})`;
+  }
+  const method = (u) => ({ weight: 'userWeighted', serving: 'standardUnit', package: 'standardUnit', household: 'householdMeasure', custom: 'householdMeasure', generic: 'householdMeasure' }[u.kind]);
+  function foodEntryFields(food, unit, amount) {
+    const t = amount ? totals(food, unit, amount) : null;
+    const unk = amount ? 'unbekannt' : '—';
+    const gramsKnown = food.base === 'g' && unit.base != null;
+    const f = {
+      name: food.name,
+      source: food.source === 'OFF' ? `openfoodfacts · ${food.raw.code}` : `usda · ${food.raw.fdcId}`,
+      unit: unit.kind === 'serving' ? 'serving' : unit.id,
+      amount: amount ?? '— (leer)',
+      servingSizeGrams: gramsKnown ? +unit.base.toFixed(3) : '0 (unbekannt)',
+      portionReference: isWeight(unit) ? 'null' : JSON.stringify(unit.source ?? unit.label),
+      portionEstimationMethod: method(unit),
+      'portionConversion.source': unit.conv.source,
+      sep: true,
+      'Σ Menge': t ? `${fmt(t.base)} ${food.base}` : unk,
+      energyKcal: t && t.kcal != null ? fmt(t.kcal) : unk,
+    };
+    return f;
+  }
+  function convertAmount(from, to, amount) {
+    if (amount == null || from.base == null || to.base == null) return isWeight(to) ? null : 1;
+    const v = (amount * from.base) / to.base;
+    if (isWeight(to)) return v >= 10 ? Math.round(v) : Math.round(v * 10) / 10;
+    return Math.max(0.1, Math.round(v * 10) / 10);
+  }
+  const stepFor = (u) => (isWeight(u) ? 10 : 0.5);
+
+  /* ---------- state ---------- */
+  let meal, state, prevEntry = {};
+  function initState() {
+    FOODS.forEach((f) => { delete f.custom; });
+    meal = [];
+    state = { screen: 'meal', query: '', term: 'alle', sheet: null, dialog: null, toast: null, lastSaved: null, debug: location.hash === '#debug' };
+    document.getElementById('debug-toggle').checked = state.debug;
+  }
+
+  /* ---------- rendering ---------- */
+  const device = document.getElementById('device');
+  const thumb = (food, big) => food.image
+    ? `<span class="thumb" style="background-image:url('${esc(food.image)}')" aria-hidden="true"></span>`
+    : `<span class="thumb" aria-hidden="true">${esc(initials(food.name))}</span>`;
+
+  function render() {
+    let html = state.screen === 'meal' ? mealScreen() : searchScreen();
+    if (state.sheet) html += sheetView();
+    if (state.dialog) html += dialogView();
+    if (state.toast) html += `<div class="toast" role="status">${esc(state.toast)}</div>`;
+    device.innerHTML = html;
+    renderEntry();
+    renderRaw();
+  }
+
+  function mealScreen() {
+    let total = 0, unknown = 0;
+    meal.forEach((it) => { const t = totals(foodById(it.foodId), it.unit, it.amount); if (t && t.kcal != null) total += t.kcal; else unknown += 1; });
+    const items = meal.map((it) => {
+      const food = foodById(it.foodId);
+      const t = totals(food, it.unit, it.amount);
+      return `<button class="item" type="button" data-action="edit" data-uid="${it.uid}">${thumb(food)}
+        <span><b>${esc(food.name)}</b><span class="q">${esc(quantityText(food, it.unit, it.amount))}</span></span>
+        <span class="kcal">${t && t.kcal != null ? fmt(t.kcal, 0) : '—'} kcal</span></button>`;
+    }).join('');
+    return `<div class="screen">
+      <div class="appbar"><h3>Frühstück</h3></div>
+      <div class="scroll">
+        <div class="mealhead"><span class="sub">Heute</span><span class="kc">${fmt(total, 0)} kcal</span>
+          <span class="sub">${meal.length} Lebensmittel${unknown ? ` · ${unknown} ohne Gewicht oder kcal, nicht in der Summe` : ''}</span></div>
+        ${items || '<p class="empty">Noch keine Lebensmittel. Fügen Sie eines aus den echten Datenbankeinträgen hinzu.</p>'}
+      </div>
+      <button class="fab" type="button" data-action="open-search">+ Lebensmittel hinzufügen</button>
+    </div>`;
+  }
+
+  function searchScreen() {
+    const q = state.query.trim().toLowerCase();
+    const terms = ['alle', ...new Set(FOODS.map((f) => f.term))];
+    const list = FOODS.filter((f) => (state.term === 'alle' || f.term === state.term)
+      && (!q || `${f.name} ${f.brand}`.toLowerCase().includes(q)));
+    const rows = list.map((f) => {
+      const u = defaultUnit(unitsFor(f));
+      const sub = isWeight(u) ? `${fmt(f.per100.kcal, 0)} kcal / 100 ${f.base}` : `${fmt(totals(f, u, 1).kcal, 0)} kcal · ${unitOptionLabel(f, u)}`;
+      return `<button class="item" type="button" data-action="pick" data-food="${esc(f.id)}">${thumb(f)}
+        <span><b>${esc(f.name)}</b><span class="q">${esc(sub)}</span><span class="src"><span class="badge">${f.source}</span>${esc(f.brand)}</span></span>
+        <span class="kcal" aria-hidden="true">＋</span></button>`;
+    }).join('');
+    const chips = terms.map((t) => `<button class="chip" type="button" data-action="term" data-term="${esc(t)}" aria-pressed="${t === state.term}">${esc(t)}</button>`).join('');
+    return `<div class="screen">
+      <div class="appbar"><button class="iconbtn" type="button" data-action="back" aria-label="Zurück">←</button><h3>Lebensmittel suchen</h3></div>
+      <label class="search"><span aria-hidden="true">⌕</span><input id="search-input" type="search" placeholder="In den geladenen Einträgen suchen" value="${esc(state.query)}" aria-label="Lebensmittel suchen"></label>
+      <div class="termrow" aria-label="Suchbegriff der Datenabfrage">${chips}</div>
+      <div class="scroll">${rows || '<p class="empty">Keine Treffer in den geladenen Einträgen.</p>'}</div>
+    </div>`;
+  }
+
+  function chipUnits(units, current) {
+    const pref = units.filter((u) => !u.unknown);
+    const top = pref.slice(0, 3);
+    if (!top.some((u) => u.id === current.id)) top[top.length ? Math.min(2, top.length) : 0] = current;
+    return top;
+  }
+
+  function sheetView() {
+    const s = state.sheet;
+    const food = foodById(s.foodId);
+    const units = unitsFor(food, s.sessionCustom);
+    const chips = chipUnits(units, s.unit).map((u) => {
+      const w = unitWeightText(food, u);
+      return `<button class="chip" type="button" data-action="unit" data-unit="${esc(u.id)}" aria-pressed="${u.id === s.unit.id}">${esc(isWeight(u) ? u.short : u.label)}${w ? ` <span class="w">${esc(w)}</span>` : ''}</button>`;
+    }).join('');
+    return `<button class="scrim" type="button" data-action="close-sheet" aria-label="Schließen" tabindex="-1"></button>
+      <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+        <div class="handle"></div>
+        <div class="fhead">${thumb(food)}
+          <div><div class="fname" id="sheet-title">${esc(food.name)}</div><div class="src"><span class="badge">${food.source}</span>${esc(food.brand)}</div></div>
+          <button class="iconbtn" type="button" data-action="close-sheet" aria-label="Schließen">✕</button></div>
+        <div class="lbl" id="amount-label">Menge</div>
+        <div class="qrow">
+          <div class="field">
+            <button class="iconbtn" type="button" id="minus" data-action="step" data-dir="-1" aria-label="Menge verringern">−</button>
+            <input id="amount" inputmode="decimal" autocomplete="off" aria-labelledby="amount-label" aria-describedby="amount-hint" placeholder="Menge eingeben" value="${esc(s.amountText)}">
+            <button class="iconbtn" type="button" data-action="step" data-dir="1" aria-label="Menge erhöhen">+</button>
+          </div>
+          <button class="field unitbtn" type="button" id="unit-btn" data-action="toggle-menu" aria-haspopup="listbox" aria-expanded="${!!s.menuOpen}" aria-label="Einheit: ${esc(unitOptionLabel(food, s.unit))}">
+            <span>${esc(isWeight(s.unit) ? `${s.unit.label} (${s.unit.short})` : s.unit.label)}</span><span aria-hidden="true">${s.menuOpen ? '▴' : '▾'}</span></button>
+        </div>
+        ${s.menuOpen ? menuView(food, units, s.unit) : ''}
+        <div class="chips" aria-label="Schnellauswahl Einheit">${chips}<button class="chip add" type="button" data-action="custom">+ Eigene Portion</button></div>
+        <p class="hint" id="amount-hint"></p>
+        <div class="nutri" id="nutri"></div>
+        <button class="primary" type="button" id="primary" data-action="save">${s.mode === 'edit' ? 'Auswahl aktualisieren' : 'Zu Frühstück hinzufügen'}</button>
+        ${s.mode === 'edit' ? '<button class="textbtn danger" type="button" data-action="remove">Aus Mahlzeit entfernen</button>' : ''}
+      </div>`;
+  }
+
+  function menuView(food, units, current) {
+    let html = '<div class="menu" role="listbox" aria-label="Einheit wählen">';
+    let group = null;
+    units.forEach((u) => {
+      if (u.group !== group) { group = u.group; html += `<div class="mgroup" role="presentation">${esc(group)}</div>`; }
+      const w = isWeight(u) ? u.short : u.unknown ? '–' : unitWeightText(food, u);
+      const flag = u.suspicious ? ' · = Bezugsgröße 100?' : '';
+      const org = !state.debug || u.unknown ? '' : `<span class="org">${esc(u.origin)}${esc(flag)}</span>`;
+      html += `<button class="mi" type="button" role="option" data-action="unit" data-unit="${esc(u.id)}" aria-selected="${u.id === current.id}">
+        <span class="radio" aria-hidden="true"></span>
+        <span class="lab">${esc(u.label)}${org}</span>
+        <span class="w${u.unknown ? ' unk' : ''}"${u.unknown ? ' aria-label="Gewicht unbekannt"' : ''}>${esc(w)}</span></button>`;
+    });
+    html += '<button class="mi add" type="button" data-action="custom"><span>＋</span><span>Eigene Portion festlegen</span><span></span></button></div>';
+    return html;
+  }
+
+  function replaceNote(food, d) {
+    return d.remember && food.custom ? `<div class="note">Ersetzt Ihre Portion „${esc(food.custom.label)}“ (${fmt(food.custom.base)} ${food.base}).</div>` : '';
+  }
+  function dialogView() {
+    const d = state.dialog;
+    const food = foodById(state.sheet.foodId);
+    return `<div class="scrim" aria-hidden="true"></div>
+      <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dlg-title">
+        <h4 id="dlg-title">Eigene Portion festlegen</h4>
+        <span class="src" style="margin-top:-8px">${esc(food.name)}</span>
+        <div class="tf"><label for="dlg-name">Name</label><div class="box"><input id="dlg-name" placeholder="z. B. Schüssel" value="${esc(d.name)}" autocomplete="off"></div></div>
+        <div class="tf"><label for="dlg-weight">${food.base === 'g' ? 'Gewicht' : 'Menge'}</label><div class="box"><input id="dlg-weight" inputmode="decimal" placeholder="abgewogen oder abgemessen" value="${esc(d.weight)}" autocomplete="off"><span class="suf">${food.base}</span></div></div>
+        <label class="check"><input type="checkbox" id="dlg-remember" ${d.remember ? 'checked' : ''}><span>Für dieses Lebensmittel merken</span></label>
+        <div id="dlg-note">${replaceNote(food, d)}</div>
+        <div class="dactions"><button class="textbtn" type="button" data-action="dlg-cancel">Abbrechen</button><button class="textbtn" type="button" id="dlg-save" data-action="dlg-save">Speichern</button></div>
+      </div>`;
+  }
+
+  function updateSheetDerived() {
+    const s = state.sheet;
+    if (!s) return;
+    const food = foodById(s.foodId);
+    const amount = parseNum(s.amountText);
+    const typed = s.amountText.trim() !== '';
+    let t, head, note = '';
+    if (amount && s.unit.unknown) {
+      head = `Nährwerte für ${quantityText(food, s.unit, amount)}`;
+      note = 'Für diese Einheit ist kein Gewicht bekannt. Der Eintrag wird ohne Nährwerte gespeichert.';
+    } else if (amount) {
+      t = totals(food, s.unit, amount);
+      head = `Nährwerte für ${quantityText(food, s.unit, amount)}`;
+      if (s.unit.suspicious) note = 'Die OFF-Portion ist genau 100. Das ist oft die Bezugsgröße und keine echte Portion.';
+    } else {
+      t = totals(food, unitsFor(food)[0], 100);
+      head = `Nährwerte pro 100 ${food.base}`;
+    }
+    const missing = t && [t.kcal, t.p, t.c, t.f].some((v) => v == null);
+    if (missing) note = (note ? note + ' ' : '') + 'Die Quelle hat nicht alle Nährwerte.';
+    document.getElementById('nutri').innerHTML = `<div class="h"><span>${esc(head)}</span><b>${t ? fmt(t.kcal, 0) : '—'} kcal</b></div>
+      <div class="g3"><span>Eiweiß<b>${t ? fmt(t.p) : '—'} g</b></span><span>Kohlenhydrate<b>${t ? fmt(t.c) : '—'} g</b></span><span>Fett<b>${t ? fmt(t.f) : '—'} g</b></span></div>
+      ${note ? `<div class="src">${esc(note)}</div>` : ''}`;
+    const hint = document.getElementById('amount-hint');
+    hint.textContent = !typed ? 'Geben Sie eine Menge ein, um die Nährwerte für Ihre Portion zu sehen.' : !amount ? 'Geben Sie eine Zahl größer als 0 ein.' : '';
+    hint.className = `hint${typed && !amount ? ' err' : ''}`;
+    hint.hidden = hint.textContent === '';
+    document.getElementById('primary').disabled = !amount;
+    document.getElementById('minus').disabled = !amount || amount - stepFor(s.unit) <= 0;
+    renderEntry();
+  }
+
+  function updateDialogDerived() {
+    const d = state.dialog;
+    if (!d) return;
+    document.getElementById('dlg-save').disabled = !(d.name.trim() && parseNum(d.weight));
+    document.getElementById('dlg-note').innerHTML = replaceNote(foodById(state.sheet.foodId), d);
+  }
+
+  function currentFood() {
+    if (state.sheet) return foodById(state.sheet.foodId);
+    const it = meal.find((m) => m.uid === state.lastSaved);
+    return it ? foodById(it.foodId) : null;
+  }
+  function renderRaw() {
+    const food = currentFood();
+    const el = document.getElementById('raw');
+    const st = document.getElementById('raw-status');
+    if (!food) { el.textContent = 'Öffnen Sie ein Lebensmittel.'; st.textContent = '—'; return; }
+    const { per100, per100g, nutriments, ...rest } = food.raw;
+    el.textContent = JSON.stringify({ ...rest, [food.source === 'OFF' ? 'nutriments (per 100)' : 'per100g']: per100 || per100g }, null, 1);
+    st.textContent = food.source === 'OFF' ? `Open Food Facts · ${food.raw.code}` : `USDA SR Legacy · fdcId ${food.raw.fdcId}`;
+  }
+
+  function renderEntry() {
+    const el = document.getElementById('entry');
+    const status = document.getElementById('entry-status');
+    let fields = null;
+    if (state.sheet) {
+      const s = state.sheet;
+      fields = foodEntryFields(foodById(s.foodId), s.unit, parseNum(s.amountText));
+      status.textContent = s.mode === 'edit' ? 'Entwurf · Bearbeiten' : 'Entwurf · wird beim Hinzufügen gespeichert';
+    } else {
+      const it = meal.find((m) => m.uid === state.lastSaved);
+      if (it) { fields = foodEntryFields(foodById(it.foodId), it.unit, it.amount); status.textContent = 'Zuletzt gespeichert'; }
+    }
+    if (!fields) { el.innerHTML = '<dt>—</dt><dd>Öffnen Sie ein Lebensmittel.</dd>'; status.textContent = 'Kein Eintrag ausgewählt'; prevEntry = {}; return; }
+    el.innerHTML = Object.entries(fields).map(([k, v]) => (k === 'sep'
+      ? '<div class="sep" role="presentation"></div>'
+      : `<dt>${esc(k)}</dt><dd class="${prevEntry[k] !== undefined && prevEntry[k] !== v ? 'changed' : ''}">${esc(v)}</dd>`)).join('');
+    prevEntry = fields;
+  }
+
+  /* ---------- actions ---------- */
+  function openSheet(foodId, mode, item) {
+    const food = foodById(foodId);
+    let unit, amountText, sessionCustom = null;
+    if (item) {
+      unit = item.unit;
+      if (unit.session) sessionCustom = { id: unit.id, label: unit.label, pl: unit.pl, base: unit.base };
+      amountText = fmt(item.amount, 2);
+    } else {
+      unit = defaultUnit(unitsFor(food));
+      amountText = isWeight(unit) ? '' : '1';
+    }
+    state.sheet = { foodId, mode, uid: item?.uid, unit, amountText, sessionCustom, menuOpen: false };
+    prevEntry = {};
+    render();
+    updateSheetDerived();
+    if (!amountText) document.getElementById('amount').focus();
+  }
+  function setUnit(unitId) {
+    const s = state.sheet;
+    const next = unitsFor(foodById(s.foodId), s.sessionCustom).find((u) => u.id === unitId);
+    if (!next) return;
+    const converted = convertAmount(s.unit, next, parseNum(s.amountText));
+    s.unit = next;
+    s.amountText = converted == null ? '' : fmt(converted, 2);
+    s.menuOpen = false;
+    render();
+    updateSheetDerived();
+    document.getElementById('unit-btn')?.focus();
+  }
+  function step(dir) {
+    const s = state.sheet;
+    const cur = parseNum(s.amountText);
+    const st = stepFor(s.unit);
+    let next = cur == null ? (dir > 0 ? (isWeight(s.unit) ? st : 1) : null) : cur + dir * st;
+    if (next == null || next <= 0) return;
+    next = Math.round(next * 100) / 100;
+    s.amountText = fmt(next, 2);
+    document.getElementById('amount').value = s.amountText;
+    updateSheetDerived();
+  }
+  function save() {
+    const s = state.sheet;
+    const amount = parseNum(s.amountText);
+    if (!amount) return;
+    const food = foodById(s.foodId);
+    if (s.mode === 'edit') {
+      const it = meal.find((m) => m.uid === s.uid);
+      it.unit = s.unit; it.amount = amount; state.lastSaved = it.uid;
+      toast(`${food.name} aktualisiert`);
+    } else {
+      const uid = 'i' + Math.random().toString(16).slice(2, 8);
+      meal.push({ uid, foodId: food.id, unit: s.unit, amount });
+      state.lastSaved = uid;
+      toast(`${food.name} hinzugefügt`);
+    }
+    state.sheet = null;
+    state.screen = 'meal';
+    render();
+  }
+  function remove() {
+    const s = state.sheet;
+    meal = meal.filter((m) => m.uid !== s.uid);
+    if (state.lastSaved === s.uid) state.lastSaved = null;
+    toast(`${foodById(s.foodId).name} entfernt`);
+    state.sheet = null;
+    render();
+  }
+  function openDialog() {
+    state.sheet.menuOpen = false;
+    state.dialog = { name: '', weight: '', remember: true };
+    render();
+    updateSheetDerived();
+    updateDialogDerived();
+    document.getElementById('dlg-name').focus();
+  }
+  function saveDialog() {
+    const d = state.dialog;
+    const weight = parseNum(d.weight);
+    if (!d.name.trim() || !weight) return;
+    const s = state.sheet;
+    const food = foodById(s.foodId);
+    const portion = { id: 'custom:' + Math.random().toString(16).slice(2, 6), label: d.name.trim(), pl: d.name.trim(), base: weight };
+    if (d.remember) { food.custom = portion; s.sessionCustom = null; } else s.sessionCustom = portion;
+    s.unit = unitsFor(food, s.sessionCustom).find((u) => u.id === portion.id);
+    s.amountText = '1';
+    state.dialog = null;
+    render();
+    updateSheetDerived();
+    document.getElementById('amount').focus();
+  }
+  let toastTimer;
+  function toast(msg) {
+    state.toast = msg;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { state.toast = null; device.querySelector('.toast')?.remove(); }, 2200);
+  }
+
+  device.addEventListener('click', (e) => {
+    const t = e.target.closest('[data-action]');
+    if (!t || t.disabled) return;
+    const a = t.dataset.action;
+    if (a === 'open-search') { state.screen = 'search'; render(); document.getElementById('search-input').focus(); }
+    else if (a === 'back') { state.screen = 'meal'; render(); }
+    else if (a === 'term') { state.term = t.dataset.term; render(); }
+    else if (a === 'pick') openSheet(t.dataset.food, 'add');
+    else if (a === 'edit') { const it = meal.find((m) => m.uid === t.dataset.uid); openSheet(it.foodId, 'edit', it); }
+    else if (a === 'close-sheet') { state.sheet = null; render(); }
+    else if (a === 'toggle-menu') { state.sheet.menuOpen = !state.sheet.menuOpen; render(); updateSheetDerived(); document.getElementById('unit-btn').focus(); }
+    else if (a === 'unit') setUnit(t.dataset.unit);
+    else if (a === 'step') step(Number(t.dataset.dir));
+    else if (a === 'save') save();
+    else if (a === 'remove') remove();
+    else if (a === 'custom') openDialog();
+    else if (a === 'dlg-cancel') { state.dialog = null; render(); updateSheetDerived(); }
+    else if (a === 'dlg-save') saveDialog();
+  });
+  device.addEventListener('input', (e) => {
+    const id = e.target.id;
+    if (id === 'search-input') {
+      state.query = e.target.value;
+      const p = e.target.selectionStart;
+      render();
+      const inp = document.getElementById('search-input');
+      inp.focus(); inp.setSelectionRange(p, p);
+    } else if (id === 'amount') {
+      e.target.value = e.target.value.replace(/[^0-9.,]/g, '');
+      state.sheet.amountText = e.target.value;
+      updateSheetDerived();
+    } else if (id === 'dlg-name') { state.dialog.name = e.target.value; updateDialogDerived(); }
+    else if (id === 'dlg-weight') { e.target.value = e.target.value.replace(/[^0-9.,]/g, ''); state.dialog.weight = e.target.value; updateDialogDerived(); }
+  });
+  device.addEventListener('change', (e) => {
+    if (e.target.id === 'dlg-remember') { state.dialog.remember = e.target.checked; updateDialogDerived(); }
+  });
+  device.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      if (state.dialog) { state.dialog = null; render(); updateSheetDerived(); }
+      else if (state.sheet?.menuOpen) { state.sheet.menuOpen = false; render(); updateSheetDerived(); document.getElementById('unit-btn').focus(); }
+      else if (state.sheet) { state.sheet = null; render(); }
+    } else if (e.key === 'Enter' && e.target.id === 'amount' && parseNum(state.sheet.amountText)) save();
+    else if (e.key === 'Enter' && (e.target.id === 'dlg-name' || e.target.id === 'dlg-weight')) saveDialog();
+  });
+
+  /* ---------- panel: sources and cases from the data ---------- */
+  const offCount = DATA.off.length;
+  document.getElementById('sources').innerHTML = `
+    <li><b>Open Food Facts</b>: ${offCount} Produkte, abgefragt am ${esc(DATA.generated)} über <code>cgi/search.pl</code>, Land Deutschland, sortiert nach Scans, je Suchbegriff die ersten Produkte mit kcal-Wert. Suchbegriffe: ${esc([...new Set(DATA.off.map((r) => r.searchTerm))].join(', '))}.</li>
+    <li><b>USDA SR Legacy</b>: ${DATA.usda.length} Lebensmittel aus dem Bulk-CSV (Stand 2018-04) mit allen <code>food_portion</code>-Zeilen. Die USDA-API hat am ${esc(DATA.generated)} mit HTTP 400/404 geantwortet.</li>
+    <li>Nichts ist ergänzt oder korrigiert. Fehlende Felder bleiben leer. Suchtreffer, die nicht passen (z. B. Lebkuchen bei „vollmilch“), sind echte Treffer.</li>`;
+
+  const CASES = [
+    ['off', (r) => r.serving_quantity && QUANTITY_ONLY.test(r.serving_size || '') && pos(r.serving_quantity) !== 100, 'OFF-Portion nur als Menge → „Portion (… g)“ ist Standard.'],
+    ['off', (r) => pos(r.serving_quantity) === 100, 'OFF-Portion genau 100 → verdächtig, Standard ist g/ml.'],
+    ['off', (r) => !r.serving_size && pos(r.product_quantity), 'Kein serving_size, aber Packungsgröße → Einheit „Packung“.'],
+    ['off', (r) => r.serving_size && !QUANTITY_ONLY.test(r.serving_size) && pos(r.serving_quantity), 'serving_size mit Text → unveränderter Rohtext als Label.'],
+    ['off', (r) => !r.serving_size && !pos(r.product_quantity), 'Weder Portion noch Packungsgröße → nur g/ml.'],
+    ['off', (r) => r.product_quantity_unit === 'ml', 'ml-Produkt → EL/TL exakt (15/5 ml), keine Handvoll.'],
+    ['usda', (r) => (r.foodPortions || []).some((p) => /"/.test(p.modifier)), 'USDA-Größen mit US-Maßen in Zoll, Rohtext.'],
+    ['usda', (r) => (r.foodPortions || []).some((p) => p.amount !== 1), 'USDA-Portion mit amount ≠ 1 (z. B. 0,33 cup).'],
+    ['usda', (r) => (r.foodPortions || []).some((p) => /^(tablespoon|tsp)/i.test(p.modifier)), 'USDA mit tablespoon/tsp → EL/TL lebensmittelspezifisch.'],
+  ];
+  const caseHtml = CASES.map(([src, test, text]) => {
+    const rec = DATA[src].find(test);
+    if (!rec) return '';
+    const id = src === 'off' ? 'off:' + rec.code : 'usda:' + rec.fdcId;
+    const name = src === 'off' ? `${rec.product_name || rec.code} (${rec.brands || 'ohne Marke'})` : rec.description;
+    return `<li><button class="link" type="button" data-open="${esc(id)}">${esc(name)}</button>: ${esc(text)}</li>`;
+  }).join('');
+  document.getElementById('cases').innerHTML = caseHtml;
+  document.getElementById('cases').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-open]');
+    if (!b) return;
+    state.dialog = null;
+    openSheet(b.dataset.open, 'add');
+  });
+
+  function setDebug(on) {
+    state.debug = on;
+    document.getElementById('debug-toggle').checked = on;
+    const sheetOpen = !!state.sheet;
+    render();
+    if (sheetOpen) updateSheetDerived();
+  }
+  document.getElementById('debug-toggle').addEventListener('change', (e) => {
+    try { history.replaceState(null, '', e.target.checked ? '#debug' : location.pathname + location.search); } catch (err) { /* hash is optional */ }
+    setDebug(e.target.checked);
+  });
+  window.addEventListener('hashchange', () => setDebug(location.hash === '#debug'));
+  document.getElementById('reset').addEventListener('click', () => { initState(); prevEntry = {}; render(); });
+  initState();
+  render();
+})();
+</script>

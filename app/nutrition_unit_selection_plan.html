@@ -1,0 +1,558 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Nutrition unit selection</title>
+<meta name="claude:search" content="Implementation plan for StudyU nutrition logging: replace the hidden 'portion' amount with a unit selection (grams, source portions, household measures, own portions). Contains current-state findings, phone mockups of the quantity sheet, a data mapping table, affected files, phases, tests and open decisions.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one reading column (~72ch) with full-width mockup strips that wrap phone frames. */
+:root {
+  --bg: #f6f8f8;
+  --surface: #ffffff;
+  --fg: #172022;
+  --muted: #56656a;
+  --line: #d9e2e3;
+  --accent: #0c6a70;
+  --accent-soft: #dcefef;
+  --warn: #9a5b00;
+  --warn-soft: #fbefd9;
+  --bad: #b3261e;
+  --bad-soft: #fbe3e1;
+  --ok: #1f6f3a;
+  --ok-soft: #e0f1e5;
+  /* phone mockup (Material 3-like) */
+  --ph-bg: #fbfdfd;
+  --ph-sheet: #ffffff;
+  --ph-field: #e9eff0;
+  --ph-fg: #182124;
+  --ph-muted: #5c6b70;
+  --ph-primary: #0c6a70;
+  --ph-on-primary: #ffffff;
+  --ph-chip: #ffffff;
+  --ph-chip-sel: #cde8e9;
+  --ph-scrim: rgba(23, 32, 34, 0.32);
+  --font-display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f1516; --surface: #172022; --fg: #e3eced; --muted: #9db0b4; --line: #2b3a3d;
+    --accent: #6fd0d6; --accent-soft: #163a3c;
+    --warn: #f0b860; --warn-soft: #3a2c12; --bad: #f2a29b; --bad-soft: #3d1c1a; --ok: #8fd6a4; --ok-soft: #183323;
+    --ph-bg: #121a1b; --ph-sheet: #1c2628; --ph-field: #273436; --ph-fg: #e3eced; --ph-muted: #9db0b4;
+    --ph-primary: #6fd0d6; --ph-on-primary: #003739; --ph-chip: #1c2628; --ph-chip-sel: #1f4f52; --ph-scrim: rgba(0,0,0,0.5);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1516; --surface: #172022; --fg: #e3eced; --muted: #9db0b4; --line: #2b3a3d;
+  --accent: #6fd0d6; --accent-soft: #163a3c;
+  --warn: #f0b860; --warn-soft: #3a2c12; --bad: #f2a29b; --bad-soft: #3d1c1a; --ok: #8fd6a4; --ok-soft: #183323;
+  --ph-bg: #121a1b; --ph-sheet: #1c2628; --ph-field: #273436; --ph-fg: #e3eced; --ph-muted: #9db0b4;
+  --ph-primary: #6fd0d6; --ph-on-primary: #003739; --ph-chip: #1c2628; --ph-chip-sel: #1f4f52; --ph-scrim: rgba(0,0,0,0.5);
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font: 15px/1.6 var(--font-body);
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 40px 80px;
+}
+.wrap { max-width: 1080px; margin: 0 auto; display: grid; gap: 56px; }
+.col { max-width: 72ch; min-width: 0; }
+h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; margin: 0; line-height: 1.2; }
+h1 { font-size: clamp(1.9rem, 4vw, 2.6rem); font-weight: 700; letter-spacing: -0.01em; }
+h2 { font-size: 1.45rem; font-weight: 600; }
+h3 { font-size: 1.05rem; font-weight: 600; }
+p { margin: 0; }
+section { display: grid; gap: 16px; min-width: 0; }
+.eyebrow { font: 500 0.75rem/1 var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
+.lede { font-size: 1.08rem; color: var(--muted); }
+code, .mono { font-family: var(--font-mono); font-size: 0.86em; }
+code { background: var(--accent-soft); color: var(--fg); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+ul, ol { margin: 0; padding-left: 1.25em; display: grid; gap: 6px; }
+a { color: var(--accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+header.top { display: grid; gap: 14px; }
+.meta { display: flex; flex-wrap: wrap; gap: 8px; }
+.pill { font: 500 0.75rem/1 var(--font-mono); padding: 6px 10px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); background: var(--surface); }
+
+/* findings */
+.findings { display: grid; gap: 10px; }
+.finding { display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: start; padding: 12px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
+.finding > div { min-width: 0; }
+.sev { font: 600 0.7rem/1 var(--font-mono); letter-spacing: 0.06em; text-transform: uppercase; padding: 5px 7px; border-radius: 4px; white-space: nowrap; }
+.sev.bad { background: var(--bad-soft); color: var(--bad); }
+.sev.warn { background: var(--warn-soft); color: var(--warn); }
+.sev.ok { background: var(--ok-soft); color: var(--ok); }
+.finding .ref { color: var(--muted); font-size: 0.85rem; }
+
+/* rules */
+.rules { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; }
+.rule { padding: 14px; border-top: 3px solid var(--accent); background: var(--surface); border-radius: 0 0 6px 6px; display: grid; gap: 6px; align-content: start; }
+.rule p { color: var(--muted); font-size: 0.92rem; }
+
+/* mockups */
+.strip { display: flex; flex-wrap: wrap; gap: 28px 24px; justify-content: flex-start; }
+figure.mock { margin: 0; display: grid; gap: 10px; width: 292px; max-width: 100%; align-content: start; }
+figcaption { display: grid; gap: 3px; }
+figcaption b { font-family: var(--font-display); font-weight: 600; font-size: 0.98rem; }
+figcaption span { color: var(--muted); font-size: 0.86rem; line-height: 1.45; }
+.tag { justify-self: start; font: 600 0.68rem/1 var(--font-mono); letter-spacing: 0.06em; text-transform: uppercase; padding: 4px 7px; border-radius: 4px; }
+.tag.now { background: var(--bad-soft); color: var(--bad); }
+.tag.new { background: var(--accent-soft); color: var(--accent); }
+
+.phone { position: relative; width: 100%; aspect-ratio: 292 / 600; max-width: 100%; border-radius: 30px; border: 7px solid var(--fg); background: var(--ph-bg); overflow: hidden; font: 12px/1.4 var(--font-body); color: var(--ph-fg); }
+.phone .bgmeal { padding: 34px 16px 0; display: grid; gap: 8px; color: var(--ph-muted); }
+.phone .bgmeal .bar { height: 10px; border-radius: 5px; background: var(--ph-field); }
+.phone .scrim { position: absolute; inset: 0; background: var(--ph-scrim); }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; background: var(--ph-sheet); border-radius: 22px 22px 0 0; padding: 8px 14px 14px; display: grid; gap: 10px; }
+.handle { width: 32px; height: 4px; border-radius: 2px; background: var(--ph-muted); opacity: 0.5; justify-self: center; }
+.fhead { display: grid; grid-template-columns: 40px 1fr auto; gap: 10px; align-items: start; }
+.thumb { width: 40px; height: 40px; border-radius: 9px; background: var(--ph-field); display: grid; place-items: center; color: var(--ph-muted); font-size: 16px; }
+.fname { font: 600 15px/1.25 var(--font-display); }
+.fsub { color: var(--ph-muted); font-size: 11px; }
+.x { color: var(--ph-muted); font-size: 16px; line-height: 1; }
+.lbl { font-weight: 600; font-size: 12px; }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.field { background: var(--ph-field); border-radius: 12px; min-height: 38px; display: flex; align-items: center; justify-content: space-between; padding: 0 8px; gap: 6px; }
+.field .v { font: 600 14px/1 var(--font-body); font-variant-numeric: tabular-nums; flex: 1; text-align: center; }
+.field .v.ph { color: var(--ph-muted); font-weight: 400; font-size: 12px; }
+.field .op { color: var(--ph-muted); font-size: 15px; width: 16px; text-align: center; }
+.field .op.off { opacity: 0.35; }
+.field.dd { justify-content: space-between; padding: 0 10px; }
+.field.dd .v { text-align: left; font-size: 13px; }
+.field.focus { outline: 2px solid var(--ph-primary); outline-offset: -2px; }
+.hint { color: var(--ph-muted); font-size: 11px; }
+.hint.err { color: var(--bad); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { border: 1px solid var(--line); background: var(--ph-chip); border-radius: 8px; padding: 5px 8px; font-size: 11px; white-space: nowrap; }
+.chip.sel { background: var(--ph-chip-sel); border-color: transparent; font-weight: 600; }
+.chip.add { border-style: dashed; color: var(--ph-primary); }
+.chip .g { color: var(--ph-muted); font-weight: 400; }
+.nutri { background: var(--ph-field); border-radius: 10px; padding: 8px 10px; display: grid; gap: 5px; }
+.nutri .h { display: flex; justify-content: space-between; color: var(--ph-muted); font-size: 11px; }
+.nutri .h b { color: var(--ph-fg); font-weight: 600; font-variant-numeric: tabular-nums; }
+.nutri .g3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; font-size: 10px; color: var(--ph-muted); }
+.nutri .g3 b { display: block; color: var(--ph-fg); font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.btn { background: var(--ph-primary); color: var(--ph-on-primary); border-radius: 999px; text-align: center; padding: 10px; font-weight: 600; font-size: 12px; }
+.btn.off { opacity: 0.38; }
+.btn.text { background: transparent; color: var(--ph-primary); padding: 6px; }
+.flag { position: absolute; right: 10px; border: 2px solid var(--bad); color: var(--bad); background: var(--ph-sheet); border-radius: 6px; padding: 3px 6px; font: 600 10px/1.2 var(--font-mono); max-width: 150px; }
+
+.menu { position: absolute; left: 14px; right: 14px; background: var(--ph-sheet); border-radius: 12px; box-shadow: 0 8px 28px rgba(0,0,0,0.28); padding: 6px 0; display: grid; }
+.mi { display: grid; grid-template-columns: 18px 1fr auto; gap: 8px; align-items: center; padding: 7px 12px; font-size: 12px; }
+.mi .src { color: var(--ph-muted); font-size: 10px; }
+.mi .g { color: var(--ph-muted); font-variant-numeric: tabular-nums; }
+.mi.sel { background: var(--ph-chip-sel); }
+.mi .r { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--ph-muted); }
+.mi.sel .r { border-color: var(--ph-primary); background: radial-gradient(var(--ph-primary) 40%, transparent 45%); }
+.mi.add { color: var(--ph-primary); font-weight: 600; }
+.msep { height: 1px; background: var(--line); margin: 4px 0; }
+.mgroup { padding: 6px 12px 2px; font: 600 9px/1 var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ph-muted); }
+
+.dialog { position: absolute; left: 18px; right: 18px; top: 150px; background: var(--ph-sheet); border-radius: 22px; padding: 18px 16px 10px; display: grid; gap: 10px; }
+.dialog .t { font: 600 15px/1.25 var(--font-display); }
+.tf { border: 1px solid var(--ph-muted); border-radius: 6px; padding: 7px 10px; position: relative; font-size: 13px; display: flex; justify-content: space-between; }
+.tf.focus { border: 2px solid var(--ph-primary); }
+.tf i { position: absolute; top: -7px; left: 8px; font-style: normal; font-size: 9px; background: var(--ph-sheet); padding: 0 4px; color: var(--ph-muted); }
+.tf.focus i { color: var(--ph-primary); }
+.cb { display: flex; gap: 8px; align-items: center; font-size: 11px; }
+.cb .box { width: 14px; height: 14px; border-radius: 3px; background: var(--ph-primary); color: var(--ph-on-primary); font-size: 10px; display: grid; place-items: center; }
+.dactions { display: flex; justify-content: flex-end; gap: 4px; }
+
+.list { padding: 32px 14px 14px; display: grid; gap: 8px; }
+.list .mh { font: 600 15px/1.2 var(--font-display); }
+.list .mt { color: var(--ph-muted); font-size: 11px; }
+.item { background: var(--ph-sheet); border-radius: 12px; padding: 9px 11px; display: grid; gap: 2px; border: 1px solid var(--line); }
+.item b { font-weight: 600; font-size: 12.5px; }
+.item span { color: var(--ph-muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.item .est { color: var(--warn); }
+
+/* tables */
+.tbl { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; min-width: 720px; font-size: 0.88rem; }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font: 600 0.72rem/1.2 var(--font-mono); letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); background: var(--bg); }
+tr:last-child td { border-bottom: 0; }
+td.num { font-variant-numeric: tabular-nums; font-family: var(--font-mono); font-size: 0.82rem; }
+
+/* phases */
+.phases { display: grid; gap: 12px; }
+.phase { display: grid; grid-template-columns: 64px 1fr; gap: 14px; padding: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
+.phase > div { min-width: 0; display: grid; gap: 6px; }
+.phase .n { font: 700 1.3rem/1 var(--font-display); color: var(--accent); }
+.phase .n small { display: block; font: 500 0.68rem/1.3 var(--font-mono); color: var(--muted); margin-top: 6px; letter-spacing: 0.04em; }
+.phase p { color: var(--muted); font-size: 0.92rem; }
+.phase ul { font-size: 0.92rem; }
+
+.decisions { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+.decision { padding: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; display: grid; gap: 8px; align-content: start; }
+.decision .q { font-weight: 600; }
+.decision .opt { font-size: 0.9rem; color: var(--muted); }
+.decision .rec { font-size: 0.9rem; border-left: 3px solid var(--accent); padding-left: 10px; }
+
+.files { display: grid; gap: 6px; font-size: 0.9rem; }
+.file { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.file code { background: none; padding: 0; color: var(--accent); font-size: 0.84rem; }
+.file span { color: var(--muted); }
+
+@media (max-width: 520px) {
+  .phase { grid-template-columns: 1fr; }
+  figure.mock { width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="top col">
+  <div class="eyebrow">StudyU app · nutrition tracking · plan</div>
+  <h1>Nutrition unit selection</h1>
+  <p class="lede">Participants log a food quantity as “Portionen”. For many foods, one portion is a hidden 100 g reference. This plan replaces the portion-only amount with a unit selection: grams, the portion from the food source, household measures with a known weight, and portions that the participant defines.</p>
+  <div class="meta">
+    <span class="pill">branch fix/nutrition-tracking-improvements</span>
+    <span class="pill">packages: app, core (phase 5a)</span>
+    <span class="pill">status: decisions D1–D4 accepted</span>
+  </div>
+</header>
+
+<section class="col">
+  <div class="eyebrow">Current state</div>
+  <h2>What the code does today</h2>
+  <p>Each logged food stores <code>amount × servingSizeGrams</code>. The <code>unit</code> is almost always <code>'serving'</code>. The quantity sheet shows this unit as “Portion/Portionen”.</p>
+  <div class="findings">
+    <div class="finding"><span class="sev bad">Data</span><div>If the source has no serving size, one portion silently equals 100 g. The participant sees “1 Portion” and thinks of their own plate. The study data records 100 g.<div class="ref"><code>food_search_view_model.dart:12</code> <code>defaultFoodReferenceGrams = 100.0</code>, used at <code>:439</code></div></div></div>
+    <div class="finding"><span class="sev warn">UX</span><div>When a participant adds a food, the sheet has no gram field. The weight per portion is only editable in the <code>updateSelection</code> mode.<div class="ref"><code>food_quantity_sheet.dart:64</code> <code>_canEditServingWeight</code></div></div></div>
+    <div class="finding"><span class="sev warn">UX</span><div>The amount stepper only moves in steps of 1 and the minus button stops at 1. Half portions and small gram amounts are hard to enter.<div class="ref"><code>food_quantity_sheet.dart:364</code></div></div></div>
+    <div class="finding"><span class="sev ok">Reuse</span><div>USDA household portions (for example “1 cup, chopped = 160 g”) are parsed into <code>UsdaFoodPortion</code> but never used. <code>UsdaApiService.getFoodDetails</code> already calls <code>/food/{fdcId}</code>, which returns them for Foundation and SR Legacy foods.<div class="ref"><code>usda_models.dart:118</code>, <code>usda_api_service.dart:147</code></div></div></div>
+    <div class="finding"><span class="sev ok">Reuse</span><div><code>PortionEstimationMethod</code> already has <code>householdMeasure</code>, <code>standardUnit</code> and <code>userWeighted</code>. The Designer does not read <code>FoodEntry.unit</code>. Phases 1–4 need no change to the <code>core/</code> schema. Phase 5a adds one optional field.<div class="ref"><code>core/lib/src/models/nutrition/enums.dart</code></div></div></div>
+  </div>
+</section>
+
+<section class="col">
+  <div class="eyebrow">Target behavior</div>
+  <h2>Rules for the new quantity sheet</h2>
+</section>
+<div class="rules">
+  <div class="rule"><h3>Every unit states its weight</h3><p>The sheet shows the gram weight next to each unit. An estimated weight has the “≈” sign. If the weight is unknown, the sheet says so.</p></div>
+  <div class="rule"><h3>Grams are always available</h3><p>If the food has a known gram basis, “g” is in the unit list. If the source has no portion, “g” is the default unit.</p></div>
+  <div class="rule"><h3>No hidden reference</h3><p>The 100 g reference stays as the calculation basis. The sheet never shows it as “1 Portion”.</p></div>
+  <div class="rule"><h3>A unit change keeps the weight</h3><p>If the participant changes 1 bar (45 g) to “g”, the amount becomes 45. The nutrition values do not change.</p></div>
+  <div class="rule"><h3>Record the method</h3><p>The app sets <code>portionEstimationMethod</code> from the unit. Researchers can then see how precise each quantity is.</p></div>
+</div>
+
+<section>
+  <div class="col" style="display:grid;gap:16px">
+    <div class="eyebrow">Mockups</div>
+    <h2>Quantity sheet, before and after</h2>
+    <p class="muted" style="color:var(--muted)">The mockups show the German locale because the problem was found there. The layout uses the existing bottom sheet, nutrition box and primary button. Only the amount area changes. All products, portion texts, weights and nutrition values in the mockups come from real Open Food Facts and USDA SR Legacy records (fetched 2026-12-20). The clickable prototype <code>app/nutrition_unit_prototype.html</code> uses the same records.</p>
+  </div>
+  <div class="strip">
+
+    <figure class="mock">
+      <div class="phone" role="img" aria-label="Current quantity sheet for oat flakes showing 1 Portion">
+        <div class="bgmeal"><div class="bar" style="width:60%"></div><div class="bar"></div><div class="bar" style="width:80%"></div></div>
+        <div class="scrim"></div>
+        <div class="flag" style="top:262px">= 100 g, not shown</div>
+        <div class="sheet">
+          <div class="handle"></div>
+          <div class="fhead"><div class="thumb">◌</div><div><div class="fname">Haferflocken</div><div class="fsub">USDA · SR Legacy</div></div><div class="x">✕</div></div>
+          <div class="row2" style="align-items:center"><div class="lbl">Menge</div><div class="field"><span class="op off">−</span><span class="v">1 Portion</span><span class="op">+</span></div></div>
+          <div class="nutri"><div class="h">Nährwerte für 1 Portion <b>379 kcal</b></div><div class="g3"><span>Eiweiß<b>13.2 g</b></span><span>Kohlenh.<b>67.7 g</b></span><span>Fett<b>6.5 g</b></span></div></div>
+          <div class="btn">Zu Frühstück hinzufügen</div>
+        </div>
+      </div>
+      <figcaption><span class="tag now">Today</span><b>Source without portion</b><span>USDA “Cereals, oats, regular and quick, not fortified, dry”. “1 Portion” is 100 g. Kölln oat flakes give 40 g as one serving in OFF. For 40 g, the diary records 379 kcal instead of about 152 kcal.</span></figcaption>
+    </figure>
+
+    <figure class="mock">
+      <div class="phone" role="img" aria-label="New quantity sheet for oat flakes with grams as default unit and an empty amount field">
+        <div class="bgmeal"><div class="bar" style="width:60%"></div><div class="bar"></div><div class="bar" style="width:80%"></div></div>
+        <div class="scrim"></div>
+        <div class="sheet">
+          <div class="handle"></div>
+          <div class="fhead"><div class="thumb">◌</div><div><div class="fname">Haferflocken</div><div class="fsub">USDA · SR Legacy</div></div><div class="x">✕</div></div>
+          <div class="lbl">Menge</div>
+          <div class="row2"><div class="field focus"><span class="op off">−</span><span class="v ph">Menge eingeben</span><span class="op off">+</span></div><div class="field dd"><span class="v">Gramm (g)</span><span>▾</span></div></div>
+          <div class="chips"><span class="chip sel">g</span><span class="chip">Cup (US) <span class="g">81 g</span></span><span class="chip">0,33 Cup (US) <span class="g">27 g</span></span><span class="chip add">+ Eigene Portion</span></div>
+          <div class="nutri"><div class="h">Nährwerte pro 100 g <b>379 kcal</b></div><div class="g3"><span>Eiweiß<b>13.2 g</b></span><span>Kohlenh.<b>67.7 g</b></span><span>Fett<b>6.5 g</b></span></div></div>
+          <div class="hint">Geben Sie eine Menge ein, um die Nährwerte für Ihre Portion zu sehen.</div>
+          <div class="btn off">Zu Frühstück hinzufügen</div>
+        </div>
+      </div>
+      <figcaption><span class="tag new">New</span><b>Source without portion → grams</b><span>The default unit is “g”. The amount field is empty and has focus (see decision D2). Chips show the two USDA <code>food_portion</code> rows for oats: “cup” = 81 g and 0.33 “cup” = 27 g. Before input, the nutrition box shows values per 100 g.</span></figcaption>
+    </figure>
+
+    <figure class="mock">
+      <div class="phone" role="img" aria-label="New quantity sheet for a cereal bar with the package portion selected">
+        <div class="bgmeal"><div class="bar" style="width:60%"></div><div class="bar"></div><div class="bar" style="width:80%"></div></div>
+        <div class="scrim"></div>
+        <div class="sheet">
+          <div class="handle"></div>
+          <div class="fhead"><div class="thumb">▭</div><div><div class="fname">Nuts &amp; Protein Chocolate</div><div class="fsub">Corny · Open Food Facts</div></div><div class="x">✕</div></div>
+          <div class="lbl">Menge</div>
+          <div class="row2"><div class="field"><span class="op">−</span><span class="v">1</span><span class="op">+</span></div><div class="field dd"><span class="v">Portion (35 g)</span><span>▾</span></div></div>
+          <div class="chips"><span class="chip">g</span><span class="chip sel">Portion <span class="g">35 g</span></span><span class="chip">Packung <span class="g">105 g</span></span><span class="chip add">+ Eigene Portion</span></div>
+          <div class="nutri"><div class="h">Nährwerte für 1 Portion (35 g) <b>161 kcal</b></div><div class="g3"><span>Eiweiß<b>9.5 g</b></span><span>Kohlenh.<b>8.4 g</b></span><span>Fett<b>9.8 g</b></span></div></div>
+          <div class="btn">Zu Snack hinzufügen</div>
+        </div>
+      </div>
+      <figcaption><span class="tag new">New</span><b>Source with portion → that portion</b><span>OFF gives <code>serving_size</code> “35g” and <code>serving_quantity</code> 35. The text is only a quantity, so the unit is “Portion (35 g)” and it is the default. <code>product_quantity</code> 105 g gives the unit “Packung”. No OFF record in the sample says “Riegel”. The stepper moves in steps of 0.5 for portions.</span></figcaption>
+    </figure>
+
+    <figure class="mock">
+      <div class="phone" role="img" aria-label="Unit menu open with grouped options and weights">
+        <div class="bgmeal"><div class="bar" style="width:60%"></div><div class="bar"></div><div class="bar" style="width:80%"></div></div>
+        <div class="scrim"></div>
+        <div class="sheet" style="opacity:.55">
+          <div class="handle"></div>
+          <div class="fhead"><div class="thumb">◌</div><div><div class="fname">Haferflocken</div><div class="fsub">USDA · SR Legacy</div></div><div class="x">✕</div></div>
+          <div class="lbl">Menge</div>
+          <div class="row2"><div class="field"><span class="op">−</span><span class="v">1</span><span class="op">+</span></div><div class="field dd focus"><span class="v">0,33 Cup (US)</span><span>▴</span></div></div>
+          <div class="nutri"><div class="h">Nährwerte für 27 g <b>102 kcal</b></div><div class="g3"><span>Eiweiß<b>3.6 g</b></span><span>Kohlenh.<b>18.3 g</b></span><span>Fett<b>1.8 g</b></span></div></div>
+          <div class="btn">Zu Frühstück hinzufügen</div>
+        </div>
+        <div class="menu" style="top:206px">
+          <div class="mgroup">Gewicht</div>
+          <div class="mi"><span class="r"></span><span>Gramm</span><span class="g">g</span></div>
+          <div class="msep"></div>
+          <div class="mgroup">Portionen · USDA</div>
+          <div class="mi"><span class="r"></span><span>Cup (US)</span><span class="g">81 g</span></div>
+          <div class="mi sel"><span class="r"></span><span>0,33 Cup (US)</span><span class="g">27 g</span></div>
+          <div class="msep"></div>
+          <div class="mgroup">Haushaltsmaße · allgemein</div>
+          <div class="mi"><span class="r"></span><span>Handvoll</span><span class="g">–</span></div>
+          <div class="mi"><span class="r"></span><span>EL</span><span class="g">–</span></div>
+          <div class="mi add"><span>＋</span><span>Eigene Portion festlegen</span><span></span></div>
+        </div>
+      </div>
+      <figcaption><span class="tag new">New</span><b>Unit menu</b><span>The menu groups units by source: weight, own portion, source portions and generic household measures. Each option shows its gram weight. Without a food-group table, generic measures for foods in grams show “unknown”.</span></figcaption>
+    </figure>
+
+    <figure class="mock">
+      <div class="phone" role="img" aria-label="Dialog to define an own portion with name and weight">
+        <div class="bgmeal"><div class="bar" style="width:60%"></div><div class="bar"></div><div class="bar" style="width:80%"></div></div>
+        <div class="scrim"></div>
+        <div class="dialog">
+          <div class="t">Eigene Portion festlegen</div>
+          <div class="hint">Haferflocken</div>
+          <div class="tf"><i>Name</i><span>Schüssel</span></div>
+          <div class="tf focus"><i>Gewicht</i><span>55</span><span class="hint">g</span></div>
+          <div class="hint">Wiegen Sie die Portion einmal ab. Danach können Sie „1 Schüssel“ wählen.</div>
+          <div class="cb"><span class="box">✓</span>Für dieses Lebensmittel merken</div>
+          <div class="dactions"><span class="btn text">Abbrechen</span><span class="btn text">Speichern</span></div>
+        </div>
+      </div>
+      <figcaption><span class="tag new">New</span><b>Define an own portion</b><span>The participant names a portion and enters its weight once. With the checkbox, the portion goes into the food library and shows in the menu next time (see decision D3).</span></figcaption>
+    </figure>
+
+    <figure class="mock">
+      <div class="phone" role="img" aria-label="Meal list showing quantities with units and gram weights">
+        <div class="list">
+          <div class="mh">Frühstück</div>
+          <div class="mt">6 Lebensmittel · 775 kcal · 1 ohne Gewicht</div>
+          <div class="item"><b>Blütenzarte Haferflocken</b><span>1 Portion (40 g) · 144 kcal</span></div>
+          <div class="item"><b>Milsani H-Vollmilch 3,5 %</b><span>1 Portion (250 ml) · 160 kcal</span></div>
+          <div class="item"><b>Bananas, raw</b><span>medium (7" to 7-7/8" long) · 118 g · 105 kcal</span></div>
+          <div class="item"><b>Gouda jung in Scheiben</b><span>2 × 36 g = 1 Scheibe · 72 g · 246 kcal</span></div>
+          <div class="item"><b>Olivenöl (Primadonna)</b><span>1 serving (15 ml) · 120 kcal</span></div>
+          <div class="item"><b>Cremiger Jogurt 3,8 %</b><span>2 EL · <span class="est">Gewicht unbekannt</span></span></div>
+        </div>
+      </div>
+      <figcaption><span class="tag new">New</span><b>Meal list</b><span>Each line shows the amount, the unit and the weight. Raw source texts stay unchanged, for example “36 g = 1 Scheibe” or the English USDA size. An entry without a known weight has no kcal and the header counts it. Legacy entries keep their current text.</span></figcaption>
+    </figure>
+
+  </div>
+</section>
+
+<section class="col">
+  <div class="eyebrow">Data mapping</div>
+  <h2>Store units in the current <code>FoodEntry</code> fields</h2>
+  <p>The existing calculation stays correct: total grams = <code>amount × servingSizeGrams</code>. <code>servingSizeGrams</code> becomes “grams for one unit”. <code>unit</code> holds a stable key. <code>portionReference</code> holds the label that the participant sees. Nutrition values stay scaled to the logged quantity, as today.</p>
+</section>
+<div class="tbl">
+  <table>
+    <thead><tr><th>Participant selects</th><th>unit</th><th>amount</th><th>servingSizeGrams</th><th>portionReference</th><th>portionEstimationMethod</th></tr></thead>
+    <tbody>
+      <tr><td>120 g Bananas, raw (USDA 173944)</td><td class="num">g</td><td class="num">120</td><td class="num">1</td><td class="num">null</td><td class="num">userWeighted</td></tr>
+      <tr><td>250 ml Milsani H-Vollmilch (OFF, no density)</td><td class="num">ml</td><td class="num">250</td><td class="num">0 (unknown)</td><td class="num">null</td><td class="num">userWeighted</td></tr>
+      <tr><td>1 Portion Corny Nuts &amp; Protein (<code>serving_size</code> “35g”)</td><td class="num">serving</td><td class="num">1</td><td class="num">35</td><td class="num">"35g"</td><td class="num">standardUnit</td></tr>
+      <tr><td>1 Scheibe Gouda jung (<code>serving_size</code> “36 g = 1 Scheibe”)</td><td class="num">serving</td><td class="num">1</td><td class="num">36</td><td class="num">"36 g = 1 Scheibe"</td><td class="num">standardUnit</td></tr>
+      <tr><td>1 Packung SPAR Müsliriegel (<code>product_quantity</code> 25 g)</td><td class="num">package</td><td class="num">1</td><td class="num">25</td><td class="num">"25 g"</td><td class="num">standardUnit</td></tr>
+      <tr><td>1 EL olive oil (USDA <code>food_portion</code> “tablespoon”)</td><td class="num">household:1</td><td class="num">1</td><td class="num">13.5</td><td class="num">"1 tablespoon"</td><td class="num">householdMeasure</td></tr>
+      <tr><td>2 EL Cremiger Jogurt (no conversion)</td><td class="num">measure:tbsp</td><td class="num">2</td><td class="num">0 (unknown)</td><td class="num">"1 EL"</td><td class="num">householdMeasure</td></tr>
+      <tr><td>1 Schüssel (own portion)</td><td class="num">custom:&lt;id&gt;</td><td class="num">1</td><td class="num">55</td><td class="num">"Schüssel"</td><td class="num">householdMeasure</td></tr>
+      <tr><td>Legacy entry, logged before this change</td><td class="num">serving</td><td class="num">unchanged</td><td class="num">unchanged</td><td class="num">unchanged</td><td class="num">unchanged</td></tr>
+    </tbody>
+  </table>
+</div>
+<div class="col" style="display:grid;gap:10px">
+  <p>A new pure function, for example <code>portionOptionsFor(FoodEntry food)</code>, builds the unit list from data that is already on the entry:</p>
+  <ul>
+    <li>gram basis from <code>servingSizeGrams</code> and the known-grams flags,</li>
+    <li>source portion from <code>originalValues</code> (OFF <code>serving_size</code> with the OFF-parsed <code>serving_quantity</code> and <code>serving_quantity_unit</code>, OFF <code>product_quantity</code>, USDA Branded <code>servingSize</code> and <code>householdServingFullText</code>),</li>
+    <li>USDA <code>foodPortions</code>, which the app loads once with <code>getFoodDetails</code> and keeps in <code>originalValues</code>,</li>
+    <li>own portions from the food library template.</li>
+  </ul>
+  <p>The meal editor and the assisted review then show the same units when a participant edits a logged food later.</p>
+  <p>The unit menu shows the source field of each unit (for example <code>serving_size: "35g"</code>) only in debug builds (<code>kDebugMode</code>). Participants see only the unit name and its weight. A unit with an unknown weight shows “–” and no explanation.</p>
+  <p><code>portionReference</code> stores the source text unchanged. The app translates USDA measure names only for display. The study data then keeps what the source said.</p>
+</div>
+
+<section class="col">
+  <div class="eyebrow">Unit labels · accepted 2026-12-20</div>
+  <h2>Unit names come from free text</h2>
+  <p>No source gives a structured unit name. A sample of real records (fetched 2026-12-20) shows this:</p>
+  <ul>
+    <li><b>OFF, 43 German products</b> (9 search terms, sorted by scans): 12 have no <code>serving_size</code>. 25 have only a quantity (“35g”, “40.0g”, “71,4g”, “250ml”). 6 have text: “36 g = 1 Scheibe”, “62.5 g (1 tranche)”, “1 glass (200 ml)”, “1 serving (15 ml)”, “1 serving (100 ml)”, “1 portion (100 g)”. 9 portions are exactly 100 g or 100 ml. None of the 43 says “Riegel” or “Becher”. OFF parses the number itself into <code>serving_quantity</code> and <code>serving_quantity_unit</code>.</li>
+    <li><b>USDA SR Legacy, 10 foods, 40 portion rows</b>: <code>measureUnit</code> is always “undetermined”. The measure is the first word of <code>modifier</code>, for example “cup, sliced”, “tablespoon”, “medium (7" to 7-7/8" long)”, “oz (14 halves)”. Some rows have <code>amount</code> ≠ 1, for example 0.33 “cup” = 27 g.</li>
+  </ul>
+  <p>The app uses these rules:</p>
+  <ol>
+    <li><b>Raw text.</b> If the OFF text contains more than a quantity, the app shows it unchanged. If the text has no weight, the app adds the weight next to it.</li>
+    <li><b>Quantity only.</b> If the OFF text is only a quantity, the unit name is “Portion”. The weight comes from <code>serving_quantity</code>, not from own parsing. A portion of exactly 100 g or 100 ml is suspicious: the app shows it, but it is not the default unit.</li>
+    <li><b>Package.</b> OFF <code>product_quantity</code> gives the unit “Packung” if it differs from the portion. For single bars and cups, this is often the only real portion (for example SPAR Müsliriegel: no <code>serving_size</code>, <code>product_quantity</code> 25 g).</li>
+    <li><b>USDA first word.</b> Only the first word of the USDA <code>modifier</code> gets a German name, from a fixed list: tablespoon → EL, teaspoon/tsp → TL, slice → Scheibe, cup → “Cup (US)”. A US cup (about 240 ml) is not a German “Tasse”. The rest of the text stays raw. Other words (oz, fl oz, container, medium, NLEA serving) stay raw.</li>
+    <li><b>Unit mismatch.</b> If the OFF portion unit differs from the base unit (for example olive oil in ml with <code>serving_size</code> “100 g”), the app does not use the portion. There is no density to convert it.</li>
+  </ol>
+  <p>Known effect: English and French source texts also show in the German UI. The weight always shows next to them, so the quantity stays clear.</p>
+</section>
+<div class="tbl">
+  <table>
+    <thead><tr><th>Source</th><th>Source text</th><th>Rule</th><th>Unit label in the sheet</th><th>Meal list, amount 2</th></tr></thead>
+    <tbody>
+      <tr><td>OFF Gouda jung in Scheiben (Milsani)</td><td class="num">36 g = 1 Scheibe</td><td>1</td><td>36 g = 1 Scheibe</td><td>2 × 36 g = 1 Scheibe · 72 g</td></tr>
+      <tr><td>OFF Vollkornbrot (Jacquet)</td><td class="num">62.5 g (1 tranche)</td><td>1</td><td>62.5 g (1 tranche)</td><td>2 × 62.5 g (1 tranche) · 125 g</td></tr>
+      <tr><td>OFF Orangensaft ohne Fruchtfleisch (innocent)</td><td class="num">1 glass (200 ml)</td><td>1</td><td>1 glass (200 ml)</td><td>2 × 1 glass (200 ml) · 400 ml</td></tr>
+      <tr><td>OFF Blütenzarte Haferflocken (Kölln)</td><td class="num">40.0g</td><td>2</td><td>Portion (40 g)</td><td>2 Portionen (80 g)</td></tr>
+      <tr><td>OFF Haferflocken (Crownfield)</td><td class="num">100.0g</td><td>2, suspicious</td><td>Portion (100 g), not default</td><td>2 Portionen (200 g)</td></tr>
+      <tr><td>OFF Müsliriegel Schoko (SPAR)</td><td class="num">no serving_size, product_quantity 25 g</td><td>3</td><td>Packung (25 g)</td><td>2 Packungen (50 g)</td></tr>
+      <tr><td>USDA Bananas, raw</td><td class="num">modifier “cup, sliced”, 150 g</td><td>4</td><td>Cup (US), sliced (150 g)</td><td>2 Cups (US), sliced (300 g)</td></tr>
+      <tr><td>USDA Bananas, raw</td><td class="num">modifier “medium (7" to 7-7/8" long)”, 118 g</td><td>4</td><td>medium (7" to 7-7/8" long) · 118 g</td><td>2 × medium (7" to 7-7/8" long) · 236 g</td></tr>
+      <tr><td>USDA Cereals, oats</td><td class="num">amount 0.33, modifier “cup”, 27 g</td><td>4</td><td>0,33 Cup (US) · 27 g</td><td>2 × 0,33 Cup (US) · 54 g</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<section class="col">
+  <div class="eyebrow">Generic household measures · B+C accepted 2026-12-20</div>
+  <h2>Handvoll, EL and TL for every food</h2>
+  <p>Participants can use generic measures for every food. Established methods (ASA24/AMPM, GloboDiet/EPIC-Soft in NVS II, Intake24, myfood24) also accept household measures as input. None of them uses one gram value per measure for all foods. They convert with food-specific or food-group-specific factors. The app follows this practice and records how it got the weight.</p>
+  <h3>Weight resolution, in this order</h3>
+  <ol>
+    <li><b>Food-specific.</b> USDA <code>foodPortions</code> or the participant's own portion. If one exists for a measure, the generic measure does not show.</li>
+    <li><b>Exact volume.</b> EL = 15 ml and TL = 5 ml. This is exact for foods with a ml basis. There is no standard volume for a German “Tasse”, so the app does not offer a generic “Tasse”. OFF and SR Legacy give no density, so foods in grams get no volume conversion.</li>
+    <li><b>Food-group table.</b> A curated, versioned table with grams per measure and food group, for example “Getreideflocken: 1 Handvoll = 30 g”. The sheet marks the weight with “≈”.</li>
+    <li><b>Unknown (C).</b> No value exists. The app saves the measure and the amount without grams and without nutrition values. The meal total says how many entries have no weight. Researchers can convert these entries later.</li>
+  </ol>
+  <p>“Handvoll” does not show for liquids. Data signals for liquids: OFF base unit ml, or a USDA portion in “fl oz”.</p>
+  <h3>Data</h3>
+  <p>Researchers must be able to separate the raw input from the resolved grams. For this, add an optional field <code>portionConversion</code> to <code>FoodEntry</code> in <code>core/</code>:</p>
+  <ul>
+    <li><code>source</code>: <code>direct</code>, <code>density</code>, <code>sourceServing</code>, <code>foodSpecific</code>, <code>userDefined</code>, <code>volumeDefinition</code>, <code>foodGroupTable</code> or <code>none</code>.</li>
+    <li><code>foodGroup</code>, <code>tableVersion</code>, <code>gramsPerUnit</code> and <code>density</code>, if they apply.</li>
+  </ul>
+  <p>The field is optional, so old entries stay valid. This is a change to a shared model. It needs <code>melos generate</code>, serialization tests and a check of all consumers. Entries with <code>source: none</code> keep <code>servingSizeGrams = 0</code> and mark the nutrients as unavailable. The existing <code>unavailableNutrients</code> mechanism already supports this.</p>
+  <h3>Food groups</h3>
+  <p>The app maps each food to one food group: USDA from <code>foodCategory</code>, OFF from <code>categories_tags</code>. A food without a mapped group gets the weight “unknown” for generic measures. The table and the group mapping need a source and a sign-off from nutrition science. No such table exists yet, so the prototype shows “unknown” for all generic measures on foods in grams.</p>
+</section>
+<div class="tbl">
+  <table>
+    <thead><tr><th>Food</th><th>Measure</th><th>Resolution</th><th>Sheet shows</th><th>portionConversion.source</th></tr></thead>
+    <tbody>
+      <tr><td>USDA Oil, olive</td><td>EL</td><td>1 · food-specific (<code>modifier</code> “tablespoon”)</td><td>EL (13,5 g)</td><td class="num">foodSpecific</td></tr>
+      <tr><td>OFF Orangensaft (Solevita, ml)</td><td>EL</td><td>2 · exact volume</td><td>EL (15 ml)</td><td class="num">volumeDefinition</td></tr>
+      <tr><td>OFF Haltbare Milch (Weihenstephan, ml)</td><td>Handvoll</td><td>not offered (liquid)</td><td>—</td><td class="num">—</td></tr>
+      <tr><td>USDA Bananas, raw</td><td>Handvoll</td><td>3 · food-group table (not available yet) → 4</td><td>Handvoll (Gewicht unbekannt)</td><td class="num">none</td></tr>
+      <tr><td>OFF Müsliriegel Schoko (SPAR, g)</td><td>EL</td><td>4 · unknown</td><td>EL (Gewicht unbekannt)</td><td class="num">none</td></tr>
+    </tbody>
+  </table>
+</div>
+<div class="col" style="display:grid;gap:10px">
+  <p style="color:var(--muted);font-size:0.9rem">Sources, collected by a research subagent and not checked in full: <a href="https://epi.grants.cancer.gov/asa24/resources/portionsize.html">NCI ASA24 portion images</a>, <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC6424917/">NVS II methods review (2019)</a>, <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC10609925/">GloboDiet overview (2023)</a>, <a href="https://docs.intake24.org/admin/locales/package-format">Intake24 portion data</a>, <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC4488770/">myfood24 (2015)</a>, <a href="https://pubmed.ncbi.nlm.nih.gov/12566492/">EPIC-Potsdam portion study (2003)</a>, <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC9776649/">portion estimation review (2022)</a>.</p>
+</div>
+
+<section class="col">
+  <div class="eyebrow">Scope</div>
+  <h2>Files to change</h2>
+  <div class="files">
+    <div class="file"><code>app/lib/screens/study/nutrition/food_quantity_sheet.dart</code><span>Add the unit field, chips and menu. Change the stepper size per unit. Keep total grams when the unit changes. Remove the separate “weight per portion” field when the unit menu covers it.</span></div>
+    <div class="file"><code>app/lib/screens/study/nutrition/portion_options.dart</code> (new)<span>Pure function for the unit list, labels and estimation method. Most unit tests go here.</span></div>
+    <div class="file"><code>app/lib/screens/study/nutrition/food_search/food_search_view_model.dart</code><span>Stop presenting the 100 g fallback as <code>'serving'</code>. Set <code>unit: 'g'</code> when the source has no portion. Keep the OFF ml logic.</span></div>
+    <div class="file"><code>app/lib/services/usda_api_service.dart</code>, <code>app/lib/models/usda_models.dart</code><span>Load <code>foodPortions</code> for Foundation and SR Legacy results when the sheet opens. If the request fails, show grams only.</span></div>
+    <div class="file"><code>app/lib/screens/study/nutrition/food_item_components.dart</code><span>Update <code>foodTotalPortion</code> so it shows “120 g”, “2 EL (10 g)” and legacy text.</span></div>
+    <div class="file"><code>app/lib/screens/study/nutrition/template_view_model.dart</code><span>Save and load own portions for library foods.</span></div>
+    <div class="file"><code>app/lib/screens/study/nutrition/meal_creator_screen.dart</code>, <code>meal_entry_screen.dart</code>, <code>assisted/assisted_nutrition_review.dart</code><span>Check the <code>'serving'</code> branches (for example <code>meal_creator_screen.dart:1176</code> and <code>:1220</code>) and pass the unit list to the sheet.</span></div>
+    <div class="file"><code>app/lib/screens/study/nutrition/food_entry_screen.dart</code><span>The manual food form has a free-text unit (<code>'serving'</code> default at <code>:229</code>). Change it to the same unit keys.</span></div>
+    <div class="file"><code>core/lib/src/models/nutrition/food_entry.dart</code>, <code>portion_conversion.dart</code> (new)<span>Add the optional <code>portionConversion</code> field. Run <code>melos generate</code> and commit the <code>*.g.dart</code> output. Add serialization tests for old and new entries.</span></div>
+    <div class="file"><code>app/lib/screens/study/nutrition/household_measures.dart</code> (new)<span>Generic measures, volume definitions, food-group mapping and the versioned group table.</span></div>
+    <div class="file"><code>app/lib/l10n/app_*.arb</code><span>Add strings for unit names, the menu groups, the own-portion dialog and the empty-amount hint. Regenerate the localization output.</span></div>
+  </div>
+</section>
+
+<section class="col">
+  <div class="eyebrow">Delivery</div>
+  <h2>Phases</h2>
+  <p style="color:var(--muted)">Each phase can ship alone. Phase 1 removes the data error. The later phases add convenience.</p>
+</section>
+<div class="phases col" style="max-width:none">
+  <div class="phase"><div class="n">1<small>small · this branch</small></div><div><h3>Grams instead of the hidden 100 g portion</h3><p>Foods without a source portion use <code>unit: 'g'</code>. The sheet shows a gram amount. Foods with a source portion show the weight next to the portion name.</p></div></div>
+  <div class="phase"><div class="n">2<small>medium</small></div><div><h3>Unit field with grams and source portion</h3><p>Add <code>portionOptionsFor</code>, the unit field and the chips. A unit change keeps the gram total. Set <code>portionEstimationMethod</code> from the unit. Update the meal list text.</p></div></div>
+  <div class="phase"><div class="n">3<small>medium</small></div><div><h3>USDA household measures</h3><p>Load <code>foodPortions</code> through <code>getFoodDetails</code> and show them as units. Localize only the fixed <code>measureUnit</code> list (tbsp, tsp, cup, slice, piece). Keep the <code>modifier</code> as raw text.</p></div></div>
+  <div class="phase"><div class="n">4<small>medium</small></div><div><h3>Own portions</h3><p>Add the dialog and store the portion with the library food. The scope depends on decision D3.</p></div></div>
+  <div class="phase"><div class="n">5<small>medium · B+C</small></div><div><h3>Generic household measures</h3><p>5a (C): Add Handvoll, EL and TL with the resolution order, exact volumes and “weight unknown”. Add the <code>portionConversion</code> field in <code>core/</code>. This step does not need the group table.</p><p>5b (B): Add the food-group mapping and the group table after nutrition science delivers a sourced table. Each table change gets a new <code>tableVersion</code>.</p></div></div>
+</div>
+
+<section class="col">
+  <div class="eyebrow">Decisions · accepted 2026-12-20</div>
+  <h2>Decisions for phase 2 and later</h2>
+</section>
+<div class="decisions">
+  <div class="decision"><span class="eyebrow">D1</span><div class="q">Do we show generic household measures without food-specific weights?</div><div class="opt">A tablespoon of oil weighs about 14 g. A tablespoon of flour weighs about 8 g. A generic table gives wrong gram values for many foods.</div><div class="rec">Accepted (revised 2026-12-20): B+C. Show generic measures for every food. Resolve the weight food-specific, then by exact volume, then by a food-group table. If no value exists, save the entry without grams. See “Generic household measures”.</div></div>
+  <div class="decision"><span class="eyebrow">D2</span><div class="q">Is the gram field empty or prefilled?</div><div class="opt">An empty field needs one more input. A prefilled value, for example 100 g, makes logging faster but can anchor the estimate.</div><div class="rec">Accepted: Empty, with focus and the numeric keyboard open. The study gets fewer default values in the data.</div></div>
+  <div class="decision"><span class="eyebrow">D3</span><div class="q">How many own portions per food?</div><div class="opt">One own portion fits into the current library food (<code>portionReference</code> and <code>servingSizeGrams</code>). More than one needs a list field on the library template.</div><div class="rec">Accepted: One own portion per food first. Add a list only if participants ask for it. A list field in <code>core/</code> needs generation and a compatibility check.</div></div>
+  <div class="decision"><span class="eyebrow">D4</span><div class="q">How do we treat ml without a known density?</div><div class="opt">OFF gives some drinks only per 100 ml. Then the gram weight is unknown.</div><div class="rec">Accepted: Show “ml” as the only unit and keep the current “weight unknown” handling. Do not assume 1 ml = 1 g.</div></div>
+</div>
+
+<section class="col">
+  <div class="eyebrow">Verification</div>
+  <h2>Tests</h2>
+  <ul>
+    <li>Unit tests for <code>portionOptionsFor</code>: USDA without serving, USDA Branded with gram serving, OFF with gram and ml serving, OFF ml only, library food with own portion, legacy <code>'serving'</code> entry.</li>
+    <li>Unit tests for the unit change: the gram total and nutrition values stay the same. Amounts of 0, negative values and non-finite values are rejected.</li>
+    <li>Widget tests for the sheet: the default unit per case, the disabled button until an amount is entered, the unit menu semantics and the own-portion dialog.</li>
+    <li>Regression test: a USDA food without serving is never saved as <code>unit: 'serving'</code> with 100 g.</li>
+    <li>Compatibility test: diary entries with <code>unit: 'serving'</code> load, show and rescale as before.</li>
+    <li>Manual check on Android and iOS: numeric keyboard with comma input, large text scale, screen reader labels for the unit menu.</li>
+  </ul>
+</section>
+
+<section class="col">
+  <div class="eyebrow">Not verified</div>
+  <h2>Assumptions to check</h2>
+  <ul>
+    <li>The plan assumes that <code>/food/{fdcId}</code> returns <code>foodPortions</code> for Foundation and SR Legacy foods. Branded foods usually have only <code>householdServingFullText</code>. Check this with real responses before phase 3.</li>
+    <li>On 2026-12-20, the USDA API returned HTTP 400 for <code>/foods/search</code> and 404 for <code>/food/{fdcId}</code> with a valid registered key (rate-limit headers present). The cause is unknown. The live USDA search in the app can be affected. Check this before phase 3.</li>
+    <li>The current <code>UsdaFoodPortion</code> model has no <code>gramWeight</code> and types <code>measureUnit</code> as <code>String?</code>. The API probably sends <code>measureUnit</code> as an object. Compare the model with a real response.</li>
+    <li>Check real OFF and USDA Branded responses for how often the source text is usable for rule 1. Some texts can be misleading, for example “1 portion = 2 bars”.</li>
+    <li>The assisted logging suggestions use <code>unit</code> values from the model output. Check that the suggestion mapping can produce the new unit keys.</li>
+    <li>Check if any analysis or export script outside this repository reads <code>unit == 'serving'</code>.</li>
+  </ul>
+</section>
+
+</div>
+</body>
+</html>

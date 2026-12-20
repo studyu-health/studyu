@@ -3166,4 +3166,14 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get form_field_nutrition_show_statistics_help =>
       '참가자에게 하루 영양 섭취량 합계와 변화 추이를 보여 줍니다. 이 정보는 참가자가 무엇을 먹거나 기록하는지에 영향을 주어 이후 기록에 편향을 일으킬 수 있습니다.';
+
+  @override
+  String get blind_interventions => '중재 눈가림';
+
+  @override
+  String get blind_interventions_label => '각 단계가 시작될 때 해당 중재를 공개합니다.';
+
+  @override
+  String get blind_interventions_tooltip =>
+      '앱에서 향후 중재 배정을 숨깁니다. 연구 데이터에는 전체 일정이 포함됩니다. 참여자가 반복되는 순서를 추측할 수 있습니다.';
 }

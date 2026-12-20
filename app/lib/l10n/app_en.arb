@@ -1585,5 +1585,7 @@
   "food_quantity_handful": "{amount, plural, =1 {handful} other {handfuls}}",
   "food_quantity_weight_unknown": "Weight unknown",
   "food_quantity_measures": "Household measures",
-  "food_entries_without_nutrition": "{count, plural, =1 {1 entry without nutrition data} other {{count} entries without nutrition data}}"
+  "food_entries_without_nutrition": "{count, plural, =1 {1 entry without nutrition data} other {{count} entries without nutrition data}}",
+  "journey_blind_summary": "{phases, plural, =1{1 phase} other{{phases} phases}} · {days, plural, =1{1 day} other{{days} days}} per phase. You will see each intervention when its phase starts.",
+  "journey_phase_number": "Phase {number}"
 }
