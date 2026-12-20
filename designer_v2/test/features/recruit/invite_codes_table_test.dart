@@ -110,6 +110,56 @@ void main() {
     expect(copied, isTrue);
   });
 
+  testWidgets('invite table renders code copy action before link action', (
+    tester,
+  ) async {
+    final invite = StudyInvite('invite-4', 'study-1');
+    final executed = <ModelActionType>[];
+    await tester.binding.setSurfaceSize(const Size(1600, 1200));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    await tester.pumpWidget(
+      buildSubject(
+        invites: [invite],
+        getInlineActions: (_) => [
+          ModelAction(
+            type: ModelActionType.copyLink,
+            label: tr.action_copy_invite_link,
+            icon: Icons.link_rounded,
+            onExecute: () => executed.add(ModelActionType.copyLink),
+          ),
+          ModelAction(
+            type: ModelActionType.clipboard,
+            label: tr.action_copy_invite_code,
+            icon: Icons.copy_rounded,
+            onExecute: () => executed.add(ModelActionType.clipboard),
+          ),
+        ],
+        getActions: (_) => const <ModelAction>[],
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final copyCode = find.byTooltip(tr.action_copy_invite_code);
+    final copyLink = find.byTooltip(tr.action_copy_invite_link);
+    expect(copyCode, findsOneWidget);
+    expect(copyLink, findsOneWidget);
+    expect(
+      tester.getCenter(copyCode).dx,
+      lessThan(tester.getCenter(copyLink).dx),
+    );
+    expect(tester.getSize(copyCode), tester.getSize(copyLink));
+    final codeIcon = tester.widget<Icon>(find.byIcon(Icons.copy_rounded));
+    final linkIcon = tester.widget<Icon>(find.byIcon(Icons.link_rounded));
+    expect(codeIcon.size, linkIcon.size);
+    expect(codeIcon.color, linkIcon.color);
+
+    await tester.tap(copyCode);
+    await tester.pumpAndSettle();
+
+    expect(executed, [ModelActionType.clipboard]);
+  });
+
   testWidgets('invite table scrolls horizontally at 375 px', (tester) async {
     final invite = StudyInvite('invite-narrow', 'study-1');
     await tester.binding.setSurfaceSize(const Size(375, 800));
