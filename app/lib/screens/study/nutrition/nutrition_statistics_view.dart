@@ -1135,13 +1135,38 @@ class const NutritionStatisticsPeriod(
   DateTime get startDate => days.first.date;
   DateTime get endDate => days.last.date;
   int get recordedCount => days.where((day) => day.isRecorded).length;
-  NutritionProfile get averageNutrition => scaleNutritionProfile(
-    sumNutritionProfiles([
+  NutritionProfile get averageNutrition {
+    final recorded = [
       for (final day in days)
         if (day.isRecorded) day.data!.nutrition,
-    ]),
-    recordedCount == 0 ? 1 : 1 / recordedCount,
-  );
+    ];
+    final total = sumNutritionProfiles(recorded);
+    double average(String key) {
+      final count = recorded.where((profile) => profile.isKnown(key)).length;
+      return count == 0 ? 0 : total.valueFor(key) / count;
+    }
+
+    return NutritionProfile(
+      energyKcal: average('energyKcal'),
+      protein: average('protein'),
+      carbs: average('carbs'),
+      fat: average('fat'),
+      sugars: average('sugars'),
+      fiber: average('fiber'),
+      saturatedFat: average('saturatedFat'),
+      transFat: average('transFat'),
+      cholesterol: average('cholesterol'),
+      sodium: average('sodium'),
+      waterContent: average('waterContent'),
+      micros: {
+        for (final key in total.micros.keys) key: average('micros.$key'),
+      },
+      unavailableNutrients: total.unavailableNutrients,
+      partialNutrients: total.partialNutrients,
+      unavailableItemCount: total.unavailableItemCount,
+    );
+  }
+
   Set<String> get unavailableNutrients => averageNutrition.unavailableNutrients;
   Set<String> get partialNutrients => averageNutrition.partialNutrients;
   bool get hasUnavailableEnergy => !averageNutrition.isKnown('energyKcal');

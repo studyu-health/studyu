@@ -12,6 +12,40 @@ import '../../../util/mock_nutrition_draft_storage.dart';
 
 void main() {
   setUp(() => mockNutritionDraftStorage());
+  test('averages count known days separately for each nutrient', () {
+    final today = DateTime(2026, 1, 3);
+    final known = _record(
+      date: today,
+      studyDay: 3,
+      energyKcal: 2000,
+      carbs: 20,
+      unavailableNutrients: {'protein'},
+    );
+    known.recall.meals.single.foods.single.nutrition.micros['iron'] = 3;
+    final partial = _record(
+      date: addCalendarDays(today, -1),
+      studyDay: 2,
+      energyKcal: 0,
+      carbs: 10,
+      unavailableNutrients: {'energyKcal', 'protein'},
+      partialNutrients: {'carbs'},
+    );
+    final period = nutritionStatisticsPeriod(
+      nutritionStatisticsDays([known, partial]),
+      endDate: today,
+      dayCount: 7,
+    );
+    expect(period.recordedCount, 2);
+    expect(period.averageFor('energyKcal'), 2000);
+    expect(period.averageFor('carbs'), 15);
+    expect(period.averageFor('micros.iron'), 3);
+    expect(period.averageFor('protein'), isNull);
+    expect(
+      period.partialNutrients,
+      containsAll(['energyKcal', 'carbs', 'micros.iron']),
+    );
+  });
+
   test('daily and period aggregation preserve partial and unknown zero', () {
     final today = DateTime(2026, 1, 3);
     final known = _record(date: today, studyDay: 3, energyKcal: 0);
@@ -134,7 +168,10 @@ void main() {
           find.text('$expectedChange kcal vs. previous day'),
           findsOneWidget,
         );
-        expect(find.text('Average across completed days'), findsNothing);
+        expect(
+          find.text('Average across completed days with known values'),
+          findsNothing,
+        );
         expect(find.byTooltip('Next period'), findsOneWidget);
       }
     },
@@ -298,6 +335,46 @@ void main() {
     expect(find.textContaining('g/day'), findsNothing);
   });
 
+  testWidgets(
+    'averages identify days with known values in text and semantics',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(800, 1600);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      final semantics = tester.ensureSemantics();
+      final today = DateUtils.dateOnly(DateTime.now().toUtc());
+      final subject = _statisticsSubject(addCalendarDays(today, -3), [
+        _record(
+          date: addCalendarDays(today, -2),
+          studyDay: 1,
+          energyKcal: 400,
+          carbs: 20,
+        ),
+        _record(
+          date: addCalendarDays(today, -1),
+          studyDay: 2,
+          energyKcal: 0,
+          unavailableNutrients: {'energyKcal', 'carbs'},
+        ),
+      ]);
+      await tester.pumpWidget(_statisticsApp(subject));
+      await tester.pumpAndSettle();
+      await _selectPeriod(tester, 'Week');
+
+      expect(find.text('2 completed days'), findsOneWidget);
+      for (final label in [
+        'Average across completed days with known values',
+        'Average 400 kcal across completed days with known values',
+        'Average 20 g across completed days with known values',
+      ]) {
+        expect(find.text(label), findsOneWidget);
+        expect(find.bySemanticsLabel(RegExp(label)), findsOneWidget);
+      }
+      semantics.dispose();
+    },
+  );
+
   testWidgets('moves aggregate charts and comparisons by the selected range', (
     tester,
   ) async {
@@ -417,7 +494,10 @@ void main() {
     await tester.pumpAndSettle();
     await _selectPeriod(tester, 'Woche');
 
-    expect(find.text('Durchschnitt abgeschlossener Tage'), findsOneWidget);
+    expect(
+      find.text('Durchschnitt für abgeschlossene Tage mit bekannten Werten'),
+      findsOneWidget,
+    );
     expect(find.text('1.234 kcal'), findsWidgets);
     expect(find.text('1,5 g'), findsOneWidget);
     expect(
@@ -678,7 +758,9 @@ void main() {
       findsOneWidget,
     );
     expect(
-      find.text('Durchschnitt 500 kcal über abgeschlossene Tage'),
+      find.text(
+        'Durchschnitt 500 kcal für abgeschlossene Tage mit bekannten Werten',
+      ),
       findsOneWidget,
     );
     final energyCard = find.ancestor(
@@ -738,7 +820,10 @@ void main() {
       matching: find.byType(Card),
     );
     expect(overview, findsOneWidget);
-    expect(find.text('Average across completed days'), findsOneWidget);
+    expect(
+      find.text('Average across completed days with known values'),
+      findsOneWidget,
+    );
     expect(find.text('—'), findsNWidgets(2));
     expect(
       find.descendant(of: overview, matching: find.text('—')),
@@ -792,7 +877,9 @@ void main() {
     expect(
       find.descendant(
         of: energyCard,
-        matching: find.text('Durchschnitt 0 kcal über abgeschlossene Tage'),
+        matching: find.text(
+          'Durchschnitt 0 kcal für abgeschlossene Tage mit bekannten Werten',
+        ),
       ),
       findsOneWidget,
     );
