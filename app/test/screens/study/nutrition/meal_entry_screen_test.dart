@@ -2253,6 +2253,8 @@ void main() {
   ) async {
     final prototype = FoodEntry.fromJson(testFood().toJson())
       ..id = 'saved-food-prototype'
+      ..foodId = 'pear-definition'
+      ..foodVersionId = 'pear-version'
       ..name = 'Saved Pear'
       ..originalValues = {
         'nested': {'value': 1},
@@ -2311,6 +2313,7 @@ void main() {
     expect(result!.foods, hasLength(2));
     expect(result!.foods.first.id, 'food');
     expect(result!.foods.first.name, 'Apple');
+    expect(result!.foods.first.amount, 1);
     expect(result!.foods.last.id, isNot(prototype.id));
     expect(result!.foods.last.name, 'Saved Pear');
     expect(result!.foods.last.amount, 2);
@@ -2539,6 +2542,8 @@ void main() {
   ) async {
     final prototype = FoodEntry.fromJson(testFood().toJson())
       ..id = 'saved-food-prototype'
+      ..foodId = 'pear-definition'
+      ..foodVersionId = 'pear-version'
       ..name = 'Saved Pear';
     final repository = FakeNutritionFoodRepository([
       SavedFoodTemplate(
@@ -2587,6 +2592,7 @@ void main() {
     expect(result!.mealType, MealType.dinner);
     expect(result!.foods, hasLength(1));
     expect(result!.foods.single.id, 'food');
+    expect(result!.foods.single.amount, 1);
     expect(original.customMealLabel, 'Supper');
     expect(original.foods, hasLength(1));
   });

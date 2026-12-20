@@ -1,7 +1,11 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
 import 'package:studyu_app/app_router.dart';
@@ -11,6 +15,7 @@ import 'package:studyu_app/screens/study/dashboard/settings.dart';
 import 'package:studyu_app/screens/study/dashboard/study_information.dart';
 import 'package:studyu_core/core.dart';
 import 'package:studyu_flutter_common/studyu_flutter_common.dart';
+import 'package:supabase/supabase.dart';
 
 void main() {
   testWidgets('shows study and participant details', (tester) async {
@@ -330,21 +335,48 @@ void main() {
   testWidgets('retries local cleanup after deleting the remote subject', (
     tester,
   ) async {
+    final study = Study('study', 'researcher')..title = 'Nutrition study';
+    final subject = _DeletedSubject()..study = study;
+    await tester.runAsync(() async {
+      final supabaseClient = SupabaseClient(
+        'http://localhost',
+        'test-key',
+        authOptions: const AuthClientOptions(autoRefreshToken: false),
+        httpClient: MockClient((request) async {
+          expect(request.url.path, '/storage/v1/object/list/nutrition-photos');
+          return http.Response(
+            '[]',
+            200,
+            headers: const {'content-type': 'application/json'},
+          );
+        }),
+      );
+      setEnv('http://localhost', 'test-key', supabaseClient: supabaseClient);
+      addTearDown(supabaseClient.dispose);
+      await supabaseClient.auth.recoverSession(
+        jsonEncode({
+          'access_token': 'participant-token',
+          'token_type': 'bearer',
+          'user': {'id': subject.userId, 'app_metadata': <String, dynamic>{}},
+        }),
+      );
+    });
+
     var cleanupAttempts = 0;
     const secureStorage = MethodChannel(
       'plugins.it_nomads.com/flutter_secure_storage',
     );
     final messenger = tester.binding.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(secureStorage, (call) async {
-      if (call.method == 'delete') {
+      if (call.method == 'delete' &&
+          (call.arguments as Map)['key'] ==
+              'studyu_nutrition_drafts_v1_${subject.id}') {
         cleanupAttempts++;
         throw PlatformException(code: 'test cleanup error');
       }
       return null;
     });
     addTearDown(() => messenger.setMockMethodCallHandler(secureStorage, null));
-    final study = Study('study', 'researcher')..title = 'Nutrition study';
-    final subject = _DeletedSubject()..study = study;
     final state = AppState()..activeSubject = subject;
     addTearDown(state.dispose);
     await tester.pumpWidget(
