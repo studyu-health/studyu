@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -191,6 +193,31 @@ void main() {
       ),
     );
   });
+
+  test(
+    'concurrent participant requests share one signup and allow retries',
+    () async {
+      final pending = Completer<bool>();
+      var attempts = 0;
+      Future<bool> authenticate() => ensureParticipantSignedIn(
+        isSignedIn: () => false,
+        signIn: () async => false,
+        signUp: () {
+          attempts++;
+          return pending.future;
+        },
+      );
+
+      final first = authenticate();
+      final second = authenticate();
+      expect(second, same(first));
+      pending.complete(false);
+      expect(await first, isFalse);
+      expect(attempts, 1);
+      await authenticate();
+      expect(attempts, 2);
+    },
+  );
 
   test('ensureParticipantSignedIn returns true for existing session', () async {
     var signInCalls = 0;

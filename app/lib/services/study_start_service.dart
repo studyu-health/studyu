@@ -20,8 +20,11 @@ class const StudyStartService._() {
   /// `false` when the subject could not be created.
   static Future<bool> startStudy(
     BuildContext context,
-    StudySubject subject,
-  ) async {
+    StudySubject subject, {
+    @visibleForTesting String? Function()? currentUserId,
+    @visibleForTesting
+    Future<StudySubject?> Function(String) fetchSubject = _fetchRemoteSubject,
+  }) async {
     final state = context.read<AppState>();
     final expectedPhase = subject.study.hasConsentCheck
         ? StudyOnboardingPhase.consent
@@ -39,6 +42,16 @@ class const StudyStartService._() {
     }
 
     try {
+      // A draft from another auth session would fail RLS on insert.
+      final userId = currentUserId == null
+          ? client.auth.currentUser?.id
+          : currentUserId();
+      if (subject.userId != userId) {
+        StudyULogger.warning(
+          'Study start skipped: participant session changed',
+        );
+        return false;
+      }
       // Start study at the next day
       final now = DateTime.now();
       final previousStartedAt = subject.startedAt;
@@ -51,7 +64,7 @@ class const StudyStartService._() {
         subject.startedAt = previousStartedAt;
         rethrow;
       }
-      final updated = await _fetchRemoteSubject(saved.id);
+      final updated = await fetchSubject(saved.id);
       if (updated == null) {
         throw StateError('Could not re-fetch subject ${saved.id} after saving');
       }

@@ -34,14 +34,24 @@ Future<bool> signInParticipant() async {
   return false;
 }
 
+Future<bool>? _participantSignIn;
+
+/// Concurrent callers share one in-flight attempt, so a double tap cannot
+/// create two anonymous accounts.
 Future<bool> ensureParticipantSignedIn({
   bool Function()? isSignedIn,
   Future<bool> Function()? signIn,
   Future<bool> Function()? signUp,
-}) async {
-  if ((isSignedIn ?? isUserLoggedIn)()) return true;
-  if (await (signIn ?? signInParticipant)()) return true;
-  return await (signUp ?? anonymousSignUp)();
+}) {
+  Future<bool> authenticate() async {
+    if ((isSignedIn ?? isUserLoggedIn)()) return true;
+    if (await (signIn ?? signInParticipant)()) return true;
+    return await (signUp ?? anonymousSignUp)();
+  }
+
+  return _participantSignIn ??= authenticate().whenComplete(() {
+    _participantSignIn = null;
+  });
 }
 
 // Using a fake user email to enable anonymous users, while working with row-level security on postgres
