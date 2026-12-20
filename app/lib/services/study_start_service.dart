@@ -41,8 +41,16 @@ class const StudyStartService._() {
     try {
       // Start study at the next day
       final now = DateTime.now();
+      final previousStartedAt = subject.startedAt;
       subject.startedAt = DateTime(now.year, now.month, now.day + 1).toUtc();
-      final saved = await subject.save();
+      final StudySubject saved;
+      try {
+        saved = await subject.save();
+      } catch (_) {
+        // An unsaved start must not count as started, or the retry is blocked.
+        subject.startedAt = previousStartedAt;
+        rethrow;
+      }
       final updated = await _fetchRemoteSubject(saved.id);
       if (updated == null) {
         throw StateError('Could not re-fetch subject ${saved.id} after saving');
