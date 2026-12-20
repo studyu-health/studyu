@@ -228,13 +228,16 @@ class _SurveyQuestionFormViewState()
                 const SizedBox.shrink(),
             ],
           ),
-          input: ReactiveTextField(
-            formControl: formViewModel.questionTextControl,
-            decoration: InputDecoration(hintText: tr.form_field_question),
-            validationMessages:
-                formViewModel.questionTextControl.validationMessages,
-            minLines: 3,
-            maxLines: 3,
+          input: Semantics(
+            label: tr.form_field_question,
+            child: ReactiveTextField(
+              formControl: formViewModel.questionTextControl,
+              decoration: InputDecoration(hintText: tr.form_field_question),
+              validationMessages:
+                  formViewModel.questionTextControl.validationMessages,
+              minLines: 3,
+              maxLines: 3,
+            ),
           ),
         ),
       ],
@@ -278,15 +281,18 @@ class _SurveyQuestionFormViewState()
               ),
             ],
           ),
-          input: ReactiveTextField(
-            formControl: formViewModel.questionInfoTextControl,
-            validationMessages:
-                formViewModel.questionInfoTextControl.validationMessages,
-            minLines: 3,
-            maxLines: 3,
-            decoration: InputDecoration(
-              hintText: tr.form_field_question_help_text_hint,
-              //helperText: "", // reserve space
+          input: Semantics(
+            label: tr.form_field_question_help_text,
+            child: ReactiveTextField(
+              formControl: formViewModel.questionInfoTextControl,
+              validationMessages:
+                  formViewModel.questionInfoTextControl.validationMessages,
+              minLines: 3,
+              maxLines: 3,
+              decoration: InputDecoration(
+                hintText: tr.form_field_question_help_text_hint,
+                //helperText: "", // reserve space
+              ),
             ),
           ),
         ),
