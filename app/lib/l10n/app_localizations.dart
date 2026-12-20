@@ -5203,42 +5203,6 @@ abstract class AppLocalizations {
   /// **'AI-estimated values - please review'**
   String get aiEstimatedBanner;
 
-  /// No description provided for @selectFoodItemsTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Select Food Items'**
-  String get selectFoodItemsTitle;
-
-  /// No description provided for @selectFoodItemsSubtitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Select which items to add to your meal'**
-  String get selectFoodItemsSubtitle;
-
-  /// No description provided for @addSelected.
-  ///
-  /// In en, this message translates to:
-  /// **'Add Selected'**
-  String get addSelected;
-
-  /// No description provided for @analyzeAgain.
-  ///
-  /// In en, this message translates to:
-  /// **'Analyze Again'**
-  String get analyzeAgain;
-
-  /// No description provided for @select_all.
-  ///
-  /// In en, this message translates to:
-  /// **'Select All'**
-  String get select_all;
-
-  /// No description provided for @deselect_all.
-  ///
-  /// In en, this message translates to:
-  /// **'Deselect All'**
-  String get deselect_all;
-
   /// No description provided for @confidenceLabel.
   ///
   /// In en, this message translates to:

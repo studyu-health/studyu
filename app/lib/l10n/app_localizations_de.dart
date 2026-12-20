@@ -2919,25 +2919,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String get aiEstimatedBanner => 'KI-geschätzte Werte - bitte überprüfen';
 
   @override
-  String get selectFoodItemsTitle => 'Lebensmittel auswählen';
-
-  @override
-  String get selectFoodItemsSubtitle =>
-      'Wählen Sie die Elemente aus, die Sie hinzufügen möchten';
-
-  @override
-  String get addSelected => 'Ausgewählte hinzufügen';
-
-  @override
-  String get analyzeAgain => 'Erneut analysieren';
-
-  @override
-  String get select_all => 'Alle auswählen';
-
-  @override
-  String get deselect_all => 'Alle abwählen';
-
-  @override
   String confidenceLabel(int percentage) {
     return 'Konfidenz: $percentage%';
   }

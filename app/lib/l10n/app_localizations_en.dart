@@ -2883,25 +2883,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aiEstimatedBanner => 'AI-estimated values - please review';
 
   @override
-  String get selectFoodItemsTitle => 'Select Food Items';
-
-  @override
-  String get selectFoodItemsSubtitle =>
-      'Select which items to add to your meal';
-
-  @override
-  String get addSelected => 'Add Selected';
-
-  @override
-  String get analyzeAgain => 'Analyze Again';
-
-  @override
-  String get select_all => 'Select All';
-
-  @override
-  String get deselect_all => 'Deselect All';
-
-  @override
   String confidenceLabel(int percentage) {
     return 'Confidence: $percentage%';
   }
