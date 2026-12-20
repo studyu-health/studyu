@@ -1,6 +1,6 @@
 BEGIN;
 
-SELECT plan(102);
+SELECT plan(104);
 
 SELECT
     tests.create_supabase_user('nutrition_owner', 'nutrition_owner@studyu.health');
@@ -260,8 +260,8 @@ SELECT is(
             subject_id = '10000000-0000-0000-0000-000000000001'
             AND task_id = 'historical-task'
     ),
-    'serving',
-    'historical serving name comes from the new definition'
+    'servings',
+    'the selected historical entry keeps its logged unit'
 );
 SELECT is(
     (
@@ -271,8 +271,8 @@ SELECT is(
             subject_id = '10000000-0000-0000-0000-000000000001'
             AND task_id = 'historical-task'
     ),
-    '100',
-    'historical serving weight comes from the new definition'
+    '80',
+    'the selected historical entry keeps its logged serving weight'
 );
 SELECT is(
     (
@@ -284,6 +284,17 @@ SELECT is(
     ),
     '2',
     'historical quantity is preserved'
+);
+SELECT is(
+    (
+        SELECT (result #>> '{result,meals,0,foods,0,nutrition,energyKcal}')::numeric
+        FROM public.subject_progress
+        WHERE
+            subject_id = '10000000-0000-0000-0000-000000000001'
+            AND task_id = 'historical-task'
+    ),
+    240::numeric,
+    'the historical edit scales 150 kcal per 100 g to two logged 80 g servings'
 );
 SELECT is(
     (
@@ -326,8 +337,19 @@ SELECT is(
             subject_id = '10000000-0000-0000-0000-000000000001'
             AND task_id = 'current-task-b'
     ),
-    'serving',
-    'current-day serving metadata comes from the new definition'
+    'bowls',
+    'current-day propagation keeps the logged unit'
+);
+SELECT ok(
+    (
+        SELECT (result #> '{result,meals,0,foods,0}') @>
+            '{"servingSizeGrams":300,"portionEstimationMethod":"householdMeasure"}'::jsonb
+        FROM public.subject_progress
+        WHERE
+            subject_id = '10000000-0000-0000-0000-000000000001'
+            AND task_id = 'current-task-b'
+    ),
+    'current-day propagation keeps the logged bowl weight and estimation method'
 );
 SELECT is(
     (
@@ -340,8 +362,8 @@ SELECT is(
             subject_id = '10000000-0000-0000-0000-000000000001'
             AND task_id = 'current-task-b'
     ),
-    450::numeric,
-    'definition nutrition is scaled to the preserved quantity'
+    1350::numeric,
+    'current-day propagation scales 150 kcal per 100 g to three logged 300 g bowls'
 );
 SELECT is(
     (
