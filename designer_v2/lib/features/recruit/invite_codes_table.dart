@@ -292,12 +292,35 @@ class const StudyInvitesTable({
     }
 
     final participantCount = getParticipantCountForInvite(item);
-    ModelAction? copyInviteLinkAction;
-    for (final action in getInlineActions(item)) {
-      if (action.type == ModelActionType.copyLink) {
-        copyInviteLinkAction = action;
-        break;
+    final inlineActions = getInlineActions(item);
+    ModelAction? inlineAction(ModelActionType type) {
+      for (final action in inlineActions) {
+        if (action.type == type) return action;
       }
+      return null;
+    }
+
+    final copyInviteCodeAction = inlineAction(ModelActionType.clipboard);
+    final copyInviteLinkAction = inlineAction(ModelActionType.copyLink);
+
+    Widget buildInlineActionButton(ModelAction action) {
+      return Tooltip(
+        message: action.label,
+        child: IconButton(
+          onPressed: () => action.execute(context),
+          constraints: const BoxConstraints.tightFor(
+            width: _copyButtonSize,
+            height: _copyButtonSize,
+          ),
+          padding: EdgeInsets.zero,
+          splashRadius: _rowActionSplashRadius,
+          icon: Icon(
+            action.icon,
+            size: _copyIconSize,
+            color: ThemeConfig.bodyTextMuted(theme).color,
+          ),
+        ),
+      );
     }
 
     Widget buildCell(InviteCodesTableColumn column) {
@@ -314,25 +337,13 @@ class const StudyInvitesTable({
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
+                if (copyInviteCodeAction != null) ...[
+                  const SizedBox(width: _codeCellSpacing),
+                  buildInlineActionButton(copyInviteCodeAction),
+                ],
                 if (copyInviteLinkAction != null) ...[
                   const SizedBox(width: _codeCellSpacing),
-                  Tooltip(
-                    message: copyInviteLinkAction.label,
-                    child: IconButton(
-                      onPressed: () => copyInviteLinkAction!.execute(context),
-                      constraints: const BoxConstraints.tightFor(
-                        width: _copyButtonSize,
-                        height: _copyButtonSize,
-                      ),
-                      padding: EdgeInsets.zero,
-                      splashRadius: _rowActionSplashRadius,
-                      icon: Icon(
-                        copyInviteLinkAction.icon,
-                        size: _copyIconSize,
-                        color: ThemeConfig.bodyTextMuted(theme).color,
-                      ),
-                    ),
-                  ),
+                  buildInlineActionButton(copyInviteLinkAction),
                 ],
               ],
             ),
