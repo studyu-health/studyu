@@ -142,7 +142,7 @@ void main() {
   );
 
   group('custom volume snapshots', () {
-    FoodEntry glasses() =>
+    FoodEntry glasses({double? mlPerUnit = 125}) =>
         _food(
             id: 'entry',
             foodId: 'juice',
@@ -155,8 +155,11 @@ void main() {
           ..servingSizeGrams = 0
           ..portionReference = 'Glass'
           ..portionEstimationMethod = PortionEstimationMethod.householdMeasure
+          ..portionConversion = PortionConversion(
+            source: PortionConversionSource.userDefined,
+            mlPerUnit: mlPerUnit,
+          )
           ..originalValues = const {
-            loggedVolumeKey: 125,
             savedPortionKey: {'name': 'Private'},
             'old': true,
           };
@@ -168,7 +171,6 @@ void main() {
         ..amount = 100
         ..nutrition.energyKcal = 40
         ..originalValues = const {
-          loggedVolumeKey: 999,
           savedPortionKey: {'name': 'Private'},
           'new': true,
         };
@@ -197,11 +199,13 @@ void main() {
         expect(updated.portionEstimationMethod, logged.portionEstimationMethod);
         expect(updated.servingSizeGrams, 0);
         expect(updated.nutrition.energyKcal, 100);
-        expect(updated.originalValues, {loggedVolumeKey: 125, 'new': true});
+        expect(updated.portionConversion?.mlPerUnit, 125);
+        expect(updated.originalValues, {'new': true});
       }
       final reversed = applyNutritionFoodSnapshot(definition, logged);
       expect(reversed.nutrition.energyKcal, 20);
-      expect(reversed.originalValues, {loggedVolumeKey: 999, 'old': true});
+      expect(reversed.portionConversion, isNull);
+      expect(reversed.originalValues, {'old': true});
       expect(applyNutritionFoodSnapshot(logged, glasses()).originalValues, {
         'old': true,
       });
@@ -215,13 +219,10 @@ void main() {
         final definition = normalizeNutritionFoodDefinition(glasses());
         for (final logged in [
           glasses()..servingSizeGrams = 50,
-          glasses()..unit = 'serving',
-          for (final size in ['125', 0, -1])
-            glasses()
-              ..originalValues = {
-                loggedVolumeKey: size,
-                savedPortionKey: {'name': 'Private'},
-              },
+          glasses()
+            ..unit = 'serving'
+            ..portionConversion = null,
+          for (final size in [null, 0.0, -1.0]) glasses(mlPerUnit: size),
         ]) {
           final expected = FoodEntry.fromJson(logged.toJson())
             ..originalValues = (Map.of(logged.originalValues)
@@ -233,6 +234,13 @@ void main() {
         }
       },
     );
+
+    test('custom portions require a positive finite size and prefer grams', () {
+      for (final size in [null, 0.0, -1.0, double.infinity, double.nan]) {
+        expect(loggedCustomPortionSize(glasses(mlPerUnit: size)), isNull);
+      }
+      expect(loggedCustomPortionSize(glasses()..servingSizeGrams = 50), 50);
+    });
 
     test('normalization does not depend on the custom label', () {
       final logged = glasses()..portionReference = '  ';

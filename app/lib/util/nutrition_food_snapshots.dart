@@ -1,7 +1,6 @@
 import 'package:studyu_core/core.dart';
 
 const savedPortionKey = '_customPortion';
-const loggedVolumeKey = '_customPortionMl';
 // An unweighed occurrence cannot reconstruct its definition from its totals.
 const measureBasisKey = '_measureNutritionPerGram';
 
@@ -76,9 +75,9 @@ double? loggedCustomPortionSize(FoodEntry food) {
     return null;
   }
   final size = food.servingSizeGrams == 0
-      ? food.originalValues[loggedVolumeKey]
+      ? food.portionConversion?.mlPerUnit
       : food.servingSizeGrams;
-  return size is num && size.isFinite && size > 0 ? size.toDouble() : null;
+  return size != null && size.isFinite && size > 0 ? size : null;
 }
 
 /// Removes library preferences from a detached occurrence and its ingredients.
@@ -126,9 +125,7 @@ FoodEntry normalizeNutritionFoodDefinition(FoodEntry occurrence) {
       ..unit = volume ? 'ml' : 'g'
       ..servingSizeGrams = volume ? 0 : 1
       ..portionReference = null
-      ..portionEstimationMethod = PortionEstimationMethod.userWeighted
-      ..originalValues = (Map.of(definition.originalValues)
-        ..remove(loggedVolumeKey));
+      ..portionEstimationMethod = PortionEstimationMethod.userWeighted;
   }
   _scaleNutrition(definition.nutrition, 1 / units);
   return definition..amount = 1;
@@ -212,10 +209,6 @@ FoodEntry normalizeCompositeNutritionFoodDefinition(FoodEntry meal) {
   if (volume != null && volume > 0) {
     return (amount: food.amount * volume, basis: 'ml');
   }
-  final ml = food.originalValues[loggedVolumeKey];
-  if (food.unit.startsWith('custom:') && ml is num && ml > 0) {
-    return (amount: food.amount * ml, basis: 'ml');
-  }
   return food.unit == 'ml' ? (amount: food.amount, basis: 'ml') : null;
 }
 
@@ -245,8 +238,7 @@ FoodEntry applyLibraryEdit(FoodEntry logged, FoodEntry definition) {
 FoodEntry applyNutritionFoodSnapshot(FoodEntry logged, FoodEntry definition) {
   final updated = FoodEntry.fromJson(definition.toJson());
   updated.originalValues = originalValuesForUnit(definition, logged.unit)
-    ..remove(savedPortionKey)
-    ..remove(loggedVolumeKey);
+    ..remove(savedPortionKey);
   updated.componentSnapshots?.forEach(stripSavedPortions);
   final household = logged.unit.startsWith('household:');
   if (logged.source == FoodSource.usda &&
@@ -273,10 +265,6 @@ FoodEntry applyNutritionFoodSnapshot(FoodEntry logged, FoodEntry definition) {
     }
     quantity = occurrenceTotal.amount;
     basis = definitionTotal.amount;
-    if (logged.originalValues.containsKey(loggedVolumeKey)) {
-      updated.originalValues[loggedVolumeKey] =
-          logged.originalValues[loggedVolumeKey];
-    }
     updated
       ..portionConversion = logged.portionConversion
       ..unit = logged.unit

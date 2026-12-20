@@ -286,13 +286,10 @@ class _FoodQuantitySheetState() extends State<FoodQuantitySheet> {
         (unit.size == null ? 1 : amount * unit.size!) / (_original.size ?? 1);
     if (!equivalent.isFinite || equivalent <= 0) return null;
     final scaled = rescaleFoodAmount(base, equivalent);
-    final raw = originalValuesForUnit(base, unit.unit)..remove(loggedVolumeKey);
+    final raw = originalValuesForUnit(base, unit.unit);
     if (unit.size == null) {
       raw[measureBasisKey] = scaled.nutrition.toJson();
       scaled.nutrition = sumNutritionProfiles([]);
-    }
-    if (unit.kind == PortionKind.custom && unit.basis == 'ml') {
-      raw[loggedVolumeKey] = unit.size;
     }
     return scaled
       ..portionConversion = PortionConversion(

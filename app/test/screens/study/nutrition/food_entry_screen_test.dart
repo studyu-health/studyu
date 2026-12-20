@@ -355,9 +355,13 @@ void main() {
   testWidgets(
     'a custom portion requires a nonblank name even after collapsing advanced options',
     (tester) async {
-      final food = existingOffFood({loggedVolumeKey: 125})
+      final food = existingOffFood({})
         ..unit = 'custom:glass'
         ..servingSizeGrams = 0
+        ..portionConversion = const PortionConversion(
+          source: PortionConversionSource.userDefined,
+          mlPerUnit: 125,
+        )
         ..portionReference = 'Glass';
       FoodEntry? result;
       await openFoodEntry(

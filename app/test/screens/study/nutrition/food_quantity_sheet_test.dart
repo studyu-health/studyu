@@ -821,11 +821,12 @@ void main() {
       await tester.pumpAndSettle();
       final logged = FoodEntry.fromJson(result!.toJson());
       expect(logged.servingSizeGrams, 0);
-      expect(logged.originalValues.containsKey(savedPortionKey), isFalse);
+      expect(logged.portionConversion?.mlPerUnit, 125);
+      expect(logged.originalValues, food.originalValues);
       expect(await repository.loadTemplates('subject'), isEmpty);
       final definition = normalizeNutritionFoodDefinition(logged);
       expect(definition.unit, 'ml');
-      expect(definition.originalValues.containsKey(loggedVolumeKey), isFalse);
+      expect(definition.portionConversion, isNull);
       expect(defaultPortionOption(portionOptionsFor(definition)).unit, 'ml');
       await pumpSheet(
         tester,
@@ -850,7 +851,10 @@ void main() {
       ..amount = 2
       ..servingSizeGrams = 0
       ..portionReference = 'Glass'
-      ..originalValues = {loggedVolumeKey: 125};
+      ..portionConversion = const PortionConversion(
+        source: PortionConversionSource.userDefined,
+        mlPerUnit: 125,
+      );
     final definition = normalizeNutritionFoodDefinition(logged)
       ..nutrition.energyKcal = 0.4;
     FoodEntry? result;
@@ -866,7 +870,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(result!.amount, 250);
     expect(result!.nutrition.energyKcal, 100);
-    expect(result!.originalValues, isNot(contains(loggedVolumeKey)));
+    expect(result!.portionConversion?.mlPerUnit, 1);
   });
 
   testWidgets('non-debug menu has no source fields or switch', (tester) async {

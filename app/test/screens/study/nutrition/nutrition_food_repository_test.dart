@@ -21,9 +21,12 @@ void main() {
         ..unit = 'custom:glass'
         ..servingSizeGrams = 0
         ..portionReference = 'Glass'
+        ..portionConversion = const PortionConversion(
+          source: PortionConversionSource.userDefined,
+          mlPerUnit: 125,
+        )
         ..originalValues = const {
           savedPortionKey: {'name': 'Private'},
-          loggedVolumeKey: 125,
         };
       final meal = _food()
         ..entryType = FoodEntryType.meal
@@ -48,10 +51,10 @@ void main() {
           .prepareRecallForUpload(subjectId: 'subject', recall: recall);
       final uploaded = prepared.meals.single.foods.single;
       expect(uploaded.originalValues, isEmpty);
-      expect(uploaded.componentSnapshots!.single.originalValues, {
-        loggedVolumeKey: 125,
-      });
-      expect(uploaded.componentSnapshots!.single.portionReference, 'Glass');
+      final snapshot = uploaded.componentSnapshots!.single;
+      expect(snapshot.originalValues, isEmpty);
+      expect(snapshot.portionConversion?.mlPerUnit, 125);
+      expect(snapshot.portionReference, 'Glass');
       expect(meal.originalValues, contains(savedPortionKey));
       expect(ingredient.originalValues, contains(savedPortionKey));
     },
