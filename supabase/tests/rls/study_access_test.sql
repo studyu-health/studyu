@@ -284,7 +284,7 @@ INSERT INTO public.study (
 --
 
 -- plan tests in advance, this ensures the proper number of tests have been run.
-SELECT plan(28);
+SELECT plan(37);
 
 -- UNRESTRICTED TESTS
 
@@ -387,6 +387,58 @@ SELECT lives_ok(
   'Authenticated can call study_missed_days computed field'
 );
 
+-- Invite lookup and enrollment must use the same code.
+INSERT INTO public.study_invite (code, study_id, preselected_intervention_ids)
+SELECT ' demo-Ab12cd ', id, ARRAY['b', 'a']
+FROM public.study WHERE participation = 'invite' AND status = 'running'
+AND user_id = auth.uid() LIMIT 1;
+
+SELECT is((SELECT code FROM public.study_invite WHERE code = 'DEMO-AB12CD'),
+          'DEMO-AB12CD', 'The database stores uppercase invite codes');
+
+SELECT throws_ok(
+  $$INSERT INTO public.study_invite (code, study_id)
+    SELECT 'demo-ab12cd', study_id FROM public.study_invite WHERE code = 'DEMO-AB12CD'$$,
+  '23505', NULL, 'Case variants cannot create a second invite'
+);
+
+SELECT tests.clear_authentication();
+SELECT is(public.get_study_record_from_invite(E'\tDeMo-Ab12cd\n') -> 'preselected_intervention_ids',
+          '["b","a"]'::jsonb, 'Anonymous lookup preserves intervention order');
+SELECT is(public.get_study_record_from_invite('missing-code'), NULL, 'Unknown codes return no study');
+
+SELECT tests.authenticate_as('test_consumer');
+SELECT throws_ok(
+  $$INSERT INTO public.study_subject (study_id, user_id, selected_intervention_ids, invite_code)
+    VALUES ('22222222-2222-4222-8222-222222222222', auth.uid(), ARRAY['b','a'], 'Demo-Ab12cd')$$,
+  '42501', NULL, 'An invite cannot enroll a participant in a different study'
+);
+
+INSERT INTO public.study_subject (study_id, user_id, selected_intervention_ids, invite_code)
+VALUES ((public.get_study_record_from_invite('demo-ab12cd') ->> 'id')::uuid,
+        auth.uid(), ARRAY['b','a'], ' DeMo-AB12cd ');
+SELECT is((SELECT invite_code FROM public.study_subject WHERE user_id = auth.uid()),
+          'DEMO-AB12CD', 'Enrollment stores the resolved code');
+
+UPDATE public.study_subject SET invite_code = 'demo-ab12cd' WHERE user_id = auth.uid();
+SELECT is((SELECT invite_code FROM public.study_subject WHERE user_id = auth.uid()),
+          'DEMO-AB12CD', 'A cached lowercase code still matches the invite');
+
+SET LOCAL ROLE service_role;
+WITH updated AS (
+  UPDATE public.study_subject SET invite_code = ' demo-ab12cd '
+  WHERE user_id = auth.uid()
+  RETURNING invite_code
+)
+SELECT is((SELECT invite_code FROM updated),
+          'DEMO-AB12CD', 'The trigger normalizes invite codes for service_role');
+RESET ROLE;
+
+SELECT ok(
+  NOT has_function_privilege('anon', 'public.normalize_invite_code(text)', 'EXECUTE'),
+  'Anonymous callers cannot execute the normalization helper'
+);
+
 -- DELETE CASCADE TESTS
 
 SELECT tests.authenticate_as('test_creator_1');
@@ -473,11 +525,11 @@ WHERE fitbit_credentials = '{"clientId":"test-client","clientSecret":"test-secre
 
 SELECT is(count(*)::int, 0, 'Deleting a study cascades to invite codes')
 FROM public.study_invite
-WHERE code = 'cascade-delete-code';
+WHERE code = 'CASCADE-DELETE-CODE';
 
 SELECT is(count(*)::int, 0, 'Deleting a study cascades to study subjects')
 FROM public.study_subject
-WHERE invite_code = 'cascade-delete-code';
+WHERE invite_code = 'CASCADE-DELETE-CODE';
 
 SELECT is(count(*)::int, 4, 'Deleting the cascade test study does not remove unrelated visible studies')
 FROM public.study

@@ -1,5 +1,5 @@
 name: studyu_core
-version: 4.10.0
+version: 4.11.0
 description: >-
   This package contains StudyU models and common functions for the app and
   designer packages
@@ -12,6 +12,7 @@ resolution: workspace
 
 dependencies:
   collection: ^1.19.1
+  crypto: ^3.0.8
   csv: ^8.0.0
   json_annotation: ^4.12.0
   logger: ^2.8.0

@@ -1,5 +1,5 @@
 name: studyu_app
-version: 2.15.0
+version: 2.16.0
 description: >-
   Partake in digital N-of-1 trials with the innovative StudyU Health App
 publish_to: none
@@ -38,6 +38,8 @@ dependencies:
   gauge_indicator: ^0.6.0
   go_router: ^18.0.1
   http: ^1.2.2
+  image: 4.13.1
+  image_picker: 1.2.4
   intersperse: ^2.0.0
   intl: ^0.20.3
   introduction_screen: ^5.0.1
@@ -61,8 +63,8 @@ dependencies:
   showcaseview: ^5.1.0
   stack_deferred_link: ^1.0.1
   statistics: ^1.2.2
-  studyu_core: ^4.10.0
-  studyu_flutter_common: ^1.11.0
+  studyu_core: ^4.11.0
+  studyu_flutter_common: ^1.12.0
   supabase: ^2.16.1
   supabase_flutter: ^2.17.2
   timeline_tile: ^2.0.0

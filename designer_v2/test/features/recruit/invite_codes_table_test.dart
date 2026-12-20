@@ -56,7 +56,7 @@ void main() {
 
     await tester.pumpAndSettle();
 
-    expect(find.text('invite-1'), findsOneWidget);
+    expect(find.text('INVITE-1'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

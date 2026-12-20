@@ -2,6 +2,18 @@ import 'package:studyu_core/core.dart';
 import 'package:test/test.dart';
 
 void main() {
+  test('older schedules stay visible and blinding survives serialization', () {
+    final schedule = StudySchedule();
+    expect(schedule.blindInterventions, isFalse);
+    final legacy = schedule.toJson()..remove('blindInterventions');
+    expect(StudySchedule.fromJson(legacy).blindInterventions, isFalse);
+    schedule.blindInterventions = true;
+    expect(
+      StudySchedule.fromJson(schedule.toJson()).blindInterventions,
+      isTrue,
+    );
+  });
+
   group('generateWith()', () {
     StudySchedule schedule = StudySchedule();
     setUp(() => schedule = StudySchedule());
@@ -109,6 +121,31 @@ void main() {
     group('Randomized Phase Sequence', () {
       setUp(() => schedule.sequence = PhaseSequence.randomized);
       includeCommonRequirements();
+
+      test('keeps each participant assignment stable across reads', () {
+        schedule.numberOfCycles = 3;
+        const interventions = ['A', 'B'];
+        const participants = [
+          '00000000-0000-4000-8000-000000000001',
+          '00000000-0000-4000-8000-000000000002',
+        ];
+        for (var read = 0; read < 3; read++) {
+          expect(
+            schedule.generateInterventionIdsInOrder(
+              interventions,
+              participantId: participants[0],
+            ),
+            [Study.baselineID, 'A', 'B', 'A', 'B', 'A', 'B'],
+          );
+          expect(
+            schedule.generateInterventionIdsInOrder(
+              interventions,
+              participantId: participants[1],
+            ),
+            [Study.baselineID, 'A', 'B', 'B', 'A', 'B', 'A'],
+          );
+        }
+      });
     });
   });
 }

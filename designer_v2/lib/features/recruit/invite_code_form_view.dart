@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:reactive_forms/reactive_forms.dart';
 import 'package:studyu_core/core.dart';
@@ -22,8 +23,12 @@ class const InviteCodeFormView({
   Widget build(BuildContext context, FormGroup form, WidgetRef ref) {
     final isEditableCodeField = formViewModel.formMode == FormMode.create;
     final theme = Theme.of(context);
-    final code = formViewModel.codeControl.value?.trim().toLowerCase() ?? '';
-    final inviteLink = env.generateAppDeepLink('invite/$code');
+    final code = StudyInvite.normalizeCode(
+      formViewModel.codeControl.value ?? '',
+    );
+    final inviteLink = env.generateAppDeepLink(
+      'invite/${Uri.encodeComponent(code)}',
+    );
     final androidPackageName = env.androidPackageName;
     final iosAppStoreId = env.iosAppStoreId;
     final androidInstallLink =
@@ -51,9 +56,7 @@ class const InviteCodeFormView({
     ].join('\n');
 
     Future<void> copyInviteCode() async {
-      await ref
-          .read(clipboardServiceProvider)
-          .copy(formViewModel.codeControl.value?.trim().toLowerCase() ?? '');
+      await ref.read(clipboardServiceProvider).copy(code);
       if (!context.mounted) return;
 
       ScaffoldMessenger.of(context)
@@ -92,6 +95,13 @@ class const InviteCodeFormView({
               input: isEditableCodeField
                   ? ReactiveTextField(
                       formControl: formViewModel.codeControl,
+                      autofocus: true,
+                      inputFormatters: [
+                        TextInputFormatter.withFunction((_, value) {
+                          if (!value.composing.isCollapsed) return value;
+                          return value.copyWith(text: value.text.toUpperCase());
+                        }),
+                      ],
                       validationMessages:
                           formViewModel.codeControl.validationMessages,
                       decoration: InputDecoration(

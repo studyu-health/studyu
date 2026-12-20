@@ -6,8 +6,49 @@ part of 'food_entry.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
+PortionConversion _$PortionConversionFromJson(Map<String, dynamic> json) =>
+    PortionConversion(
+      source:
+          $enumDecodeNullable(
+            _$PortionConversionSourceEnumMap,
+            json['source'],
+            unknownValue: PortionConversionSource.unknown,
+          ) ??
+          PortionConversionSource.unknown,
+      foodGroup: json['foodGroup'] as String?,
+      tableVersion: json['tableVersion'] as String?,
+      gramsPerUnit: (json['gramsPerUnit'] as num?)?.toDouble(),
+      mlPerUnit: (json['mlPerUnit'] as num?)?.toDouble(),
+      density: (json['density'] as num?)?.toDouble(),
+    );
+
+Map<String, dynamic> _$PortionConversionToJson(PortionConversion instance) =>
+    <String, dynamic>{
+      'source': _$PortionConversionSourceEnumMap[instance.source]!,
+      'foodGroup': ?instance.foodGroup,
+      'tableVersion': ?instance.tableVersion,
+      'gramsPerUnit': ?instance.gramsPerUnit,
+      'mlPerUnit': ?instance.mlPerUnit,
+      'density': ?instance.density,
+    };
+
+const _$PortionConversionSourceEnumMap = {
+  PortionConversionSource.direct: 'direct',
+  PortionConversionSource.density: 'density',
+  PortionConversionSource.sourceServing: 'sourceServing',
+  PortionConversionSource.productQuantity: 'productQuantity',
+  PortionConversionSource.foodSpecific: 'foodSpecific',
+  PortionConversionSource.userDefined: 'userDefined',
+  PortionConversionSource.volumeDefinition: 'volumeDefinition',
+  PortionConversionSource.foodGroupTable: 'foodGroupTable',
+  PortionConversionSource.none: 'none',
+  PortionConversionSource.unknown: 'unknown',
+};
+
 FoodEntry _$FoodEntryFromJson(Map<String, dynamic> json) => FoodEntry(
   id: json['id'] as String,
+  foodId: json['foodId'] as String,
+  foodVersionId: json['foodVersionId'] as String,
   entryType: $enumDecode(_$FoodEntryTypeEnumMap, json['entryType']),
   name: json['name'] as String,
   brandName: json['brandName'] as String?,
@@ -16,6 +57,11 @@ FoodEntry _$FoodEntryFromJson(Map<String, dynamic> json) => FoodEntry(
   unit: json['unit'] as String,
   servingSizeGrams: (json['servingSizeGrams'] as num).toDouble(),
   portionReference: json['portionReference'] as String?,
+  portionConversion: json['portionConversion'] == null
+      ? null
+      : PortionConversion.fromJson(
+          json['portionConversion'] as Map<String, dynamic>,
+        ),
   portionEstimationMethod: $enumDecode(
     _$PortionEstimationMethodEnumMap,
     json['portionEstimationMethod'],
@@ -36,17 +82,24 @@ FoodEntry _$FoodEntryFromJson(Map<String, dynamic> json) => FoodEntry(
       ? null
       : DateTime.parse(json['modifiedAt'] as String),
   originalValues: json['originalValues'] as Map<String, dynamic>,
-  parentRecipeId: json['parentRecipeId'] as String?,
-  recipeMetadata: json['recipeMetadata'] == null
+  parentEntryId: json['parentEntryId'] as String?,
+  preparationDetails: json['preparationDetails'] == null
       ? null
-      : RecipeMetadata.fromJson(json['recipeMetadata'] as Map<String, dynamic>),
-  recipeIngredients: (json['recipeIngredients'] as List<dynamic>?)
-      ?.map((e) => RecipeComposition.fromJson(e as Map<String, dynamic>))
+      : PreparationDetails.fromJson(
+          json['preparationDetails'] as Map<String, dynamic>,
+        ),
+  componentFoods: (json['componentFoods'] as List<dynamic>?)
+      ?.map((e) => FoodComposition.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  componentSnapshots: (json['componentSnapshots'] as List<dynamic>?)
+      ?.map((e) => FoodEntry.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 
 Map<String, dynamic> _$FoodEntryToJson(FoodEntry instance) => <String, dynamic>{
   'id': instance.id,
+  'foodId': instance.foodId,
+  'foodVersionId': instance.foodVersionId,
   'entryType': instance.entryType.toJson(),
   'name': instance.name,
   'brandName': ?instance.brandName,
@@ -55,6 +108,7 @@ Map<String, dynamic> _$FoodEntryToJson(FoodEntry instance) => <String, dynamic>{
   'unit': instance.unit,
   'servingSizeGrams': instance.servingSizeGrams,
   'portionReference': ?instance.portionReference,
+  'portionConversion': ?instance.portionConversion?.toJson(),
   'portionEstimationMethod': instance.portionEstimationMethod.toJson(),
   'portionState': instance.portionState.toJson(),
   'yieldFactor': ?instance.yieldFactor,
@@ -68,16 +122,17 @@ Map<String, dynamic> _$FoodEntryToJson(FoodEntry instance) => <String, dynamic>{
   'createdAt': instance.createdAt.toIso8601String(),
   'modifiedAt': ?instance.modifiedAt?.toIso8601String(),
   'originalValues': instance.originalValues,
-  'parentRecipeId': ?instance.parentRecipeId,
-  'recipeMetadata': ?instance.recipeMetadata?.toJson(),
-  'recipeIngredients': ?instance.recipeIngredients
+  'parentEntryId': ?instance.parentEntryId,
+  'preparationDetails': ?instance.preparationDetails?.toJson(),
+  'componentFoods': ?instance.componentFoods?.map((e) => e.toJson()).toList(),
+  'componentSnapshots': ?instance.componentSnapshots
       ?.map((e) => e.toJson())
       .toList(),
 };
 
 const _$FoodEntryTypeEnumMap = {
   FoodEntryType.singleIngredient: 'singleIngredient',
-  FoodEntryType.recipe: 'recipe',
+  FoodEntryType.meal: 'meal',
   FoodEntryType.brandedProduct: 'brandedProduct',
   FoodEntryType.manualCustom: 'manualCustom',
 };
