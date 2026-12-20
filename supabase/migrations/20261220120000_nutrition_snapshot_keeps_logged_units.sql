@@ -20,8 +20,8 @@
 -- No client shows or evaluates these counts.
 
 -- Total quantity of an entry: grams when the unit weight is known, else ml for
--- a unit with a recorded volume (portionConversion.mlPerUnit), a custom volume
--- portion or a plain ml entry. Mirrors _total in Dart.
+-- a unit with a recorded volume (portionConversion.mlPerUnit) or a plain ml
+-- entry. Mirrors _total in Dart.
 CREATE FUNCTION public.nutrition_food_total(p_food jsonb)
 RETURNS TABLE (total numeric, basis text)
 LANGUAGE sql
@@ -32,12 +32,11 @@ AS $$
     CASE
       WHEN grams > 0 THEN amount * grams
       WHEN conversion_ml > 0 THEN amount * conversion_ml
-      WHEN custom_ml > 0 THEN amount * custom_ml
       WHEN unit = 'ml' THEN amount
     END,
     CASE
       WHEN grams > 0 THEN 'g'
-      WHEN conversion_ml > 0 OR custom_ml > 0 OR unit = 'ml' THEN 'ml'
+      WHEN conversion_ml > 0 OR unit = 'ml' THEN 'ml'
     END
   FROM (
     SELECT
@@ -47,11 +46,6 @@ AS $$
         WHEN jsonb_typeof(p_food->'servingSizeGrams') = 'number'
           THEN (p_food->>'servingSizeGrams')::numeric
       END AS grams,
-      CASE
-        WHEN (p_food->>'unit') LIKE 'custom:%'
-          AND jsonb_typeof(p_food #> '{originalValues,_customPortionMl}') = 'number'
-          THEN (p_food #>> '{originalValues,_customPortionMl}')::numeric
-      END AS custom_ml,
       CASE
         WHEN jsonb_typeof(p_food #> '{portionConversion,mlPerUnit}') = 'number'
           THEN (p_food #>> '{portionConversion,mlPerUnit}')::numeric
@@ -188,31 +182,9 @@ AS $$
     FROM merged AS m
     WHERE m.same_unit OR COALESCE(m.quantity > 0 AND m.basis > 0, false)
   )
-  SELECT public.nutrition_strip_saved_portions(COALESCE(
-    (
-      SELECT CASE
-        WHEN r.food ? 'originalValues'
-          AND jsonb_typeof(r.food->'originalValues') = 'object'
-          THEN jsonb_set(
-            r.food,
-            '{originalValues}',
-            ((r.food->'originalValues') - '_customPortion' - '_customPortionMl')
-              || CASE
-                WHEN NOT r.same_unit
-                  AND p_food #> '{originalValues,_customPortionMl}' IS NOT NULL
-                  THEN jsonb_build_object(
-                    '_customPortionMl',
-                    p_food #> '{originalValues,_customPortionMl}'
-                  )
-                ELSE '{}'::jsonb
-              END
-          )
-        ELSE r.food
-      END
-      FROM replaced AS r
-    ),
-    p_food
-  ));
+  SELECT public.nutrition_strip_saved_portions(
+    COALESCE((SELECT r.food FROM replaced AS r), p_food)
+  );
 $$;
 
 CREATE OR REPLACE FUNCTION public.nutrition_replace_food_snapshots(

@@ -73,11 +73,12 @@ SELECT is(
 SELECT is(
     (
         public.nutrition_apply_food_snapshot(
-            '{"id":"e4","foodId":"f","source":"usda","amount":2,"unit":"household:1","servingSizeGrams":15,
+            '{"id":"e4","foodId":"f","source":"usda","amount":2,"unit":"household:id:1","servingSizeGrams":15,
               "originalValues":{"foodPortions":[{"id":1,"gramWeight":15}]},
               "nutrition":{"energyKcal":1}}'::jsonb,
             '{"id":"d","foodId":"f","amount":100,"unit":"g","servingSizeGrams":1,
-              "originalValues":{"fdcId":171413},"nutrition":{"energyKcal":884}}'::jsonb
+              "originalValues":{"fdcId":171413,"foodPortions":[{"id":2,"gramWeight":20}]},
+              "nutrition":{"energyKcal":884}}'::jsonb
         ) -> 'originalValues'
     ),
     '{"fdcId":171413,"foodPortions":[{"id":1,"gramWeight":15}]}'::jsonb,
@@ -134,9 +135,9 @@ SELECT is(
             'kcal', round((r #>> '{nutrition,energyKcal}')::numeric, 6)
         )
         FROM public.nutrition_apply_food_snapshot(
-            '{"id":"e8","foodId":"f","source":"usda","amount":2,"unit":"household:1",
+            '{"id":"e8","foodId":"f","source":"usda","amount":2,"unit":"household:id:1",
               "servingSizeGrams":15,"nutrition":{"energyKcal":1}}'::jsonb,
-            '{"id":"d","foodId":"f","source":"usda","amount":1,"unit":"household:1",
+            '{"id":"d","foodId":"f","source":"usda","amount":1,"unit":"household:id:1",
               "servingSizeGrams":20,"nutrition":{"energyKcal":100}}'::jsonb
         ) AS r
     ),
@@ -149,13 +150,14 @@ SELECT is(
         SELECT jsonb_build_object(
             'unit', r->'unit',
             'portionReference', r->'portionReference',
-            'ml', r #> '{originalValues,_customPortionMl}',
+            'ml', r #> '{portionConversion,mlPerUnit}',
             'kcal', round((r #>> '{nutrition,energyKcal}')::numeric, 6)
         )
         FROM public.nutrition_apply_food_snapshot(
             '{"id":"e9","foodId":"f","source":"manual","amount":2,"unit":"custom:glass",
               "servingSizeGrams":0,"portionReference":"my glass",
-              "originalValues":{"_customPortionMl":125},"nutrition":{"energyKcal":1}}'::jsonb,
+              "portionConversion":{"source":"userDefined","mlPerUnit":125},
+              "originalValues":{},"nutrition":{"energyKcal":1}}'::jsonb,
             '{"id":"d","foodId":"f","source":"manual","amount":100,"unit":"ml",
               "servingSizeGrams":0,"originalValues":{},"nutrition":{"energyKcal":45}}'::jsonb
         ) AS r
@@ -167,12 +169,14 @@ SELECT is(
 SELECT is(
     public.nutrition_apply_food_snapshot(
         '{"id":"e10","foodId":"f","amount":2,"unit":"custom:glass","servingSizeGrams":0,
-          "originalValues":{"_customPortionMl":125},"nutrition":{"energyKcal":90}}'::jsonb,
+          "portionConversion":{"source":"userDefined","mlPerUnit":125},
+          "originalValues":{},"nutrition":{"energyKcal":90}}'::jsonb,
         '{"id":"d","foodId":"f","amount":1,"unit":"g","servingSizeGrams":1,
           "originalValues":{},"nutrition":{"energyKcal":2}}'::jsonb
     ),
     '{"id":"e10","foodId":"f","amount":2,"unit":"custom:glass","servingSizeGrams":0,
-      "originalValues":{"_customPortionMl":125},"nutrition":{"energyKcal":90}}'::jsonb,
+      "portionConversion":{"source":"userDefined","mlPerUnit":125},
+      "originalValues":{},"nutrition":{"energyKcal":90}}'::jsonb,
     'a volume occurrence is never converted to a gram definition'
 );
 
