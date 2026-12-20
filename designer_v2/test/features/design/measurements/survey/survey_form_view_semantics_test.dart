@@ -18,7 +18,7 @@ void main() {
     AppTranslation.setForTesting(AppLocalizationsEn());
   });
 
-  testWidgets('filled survey title field keeps its accessible label', (
+  testWidgets('survey title field keeps its label filled and empty', (
     tester,
   ) async {
     final semantics = tester.ensureSemantics();
@@ -56,6 +56,26 @@ void main() {
       isSemantics(
         label: tr.form_field_measurement_survey_title,
         value: viewModel.surveyTitleControl.value,
+        isTextField: true,
+      ),
+    );
+
+    viewModel.surveyTitleControl.value = '';
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.getSemantics(
+        find.descendant(
+          of: find.byWidgetPredicate(
+            (widget) =>
+                widget is ReactiveTextField &&
+                widget.formControl == viewModel.surveyTitleControl,
+          ),
+          matching: find.byType(EditableText),
+        ),
+      ),
+      isSemantics(
+        label: tr.form_field_measurement_survey_title,
         isTextField: true,
       ),
     );

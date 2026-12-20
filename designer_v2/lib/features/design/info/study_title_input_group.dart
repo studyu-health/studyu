@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:reactive_forms/reactive_forms.dart';
+import 'package:studyu_designer_v2/common_views/field_hint.dart';
 import 'package:studyu_designer_v2/common_views/icon_picker.dart';
 import 'package:studyu_designer_v2/localization/app_translation.dart';
 
@@ -29,7 +30,7 @@ class const StudyTitleInputGroup({
               key: const ValueKey('study_title_text_field'),
               formControl: titleControl,
               decoration: InputDecoration(
-                hintText: tr.form_field_study_title,
+                hint: FieldHint(tr.form_field_study_title),
                 constraints: const BoxConstraints(minHeight: controlHeight),
                 isDense: true,
                 contentPadding: const EdgeInsets.symmetric(

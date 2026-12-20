@@ -27,63 +27,77 @@ const _studyId = 'study-1';
 void main() {
   setUpAll(() => AppTranslation.setForTesting(AppLocalizationsEn()));
 
-  testWidgets('filled study info text fields keep their accessible labels', (
-    tester,
-  ) async {
-    final semantics = tester.ensureSemantics();
-    final study = Study.withId(_studyId);
-    final viewModel = StudyInfoFormViewModel(study: study);
-    final fields = {
-      tr.form_field_study_description: viewModel.descriptionControl,
-      tr.form_field_organization: viewModel.organizationControl,
-      tr.form_field_review_board: viewModel.reviewBoardControl,
-      tr.form_field_review_board_number: viewModel.reviewBoardNumberControl,
-      tr.form_field_researchers: viewModel.researchersControl,
-      tr.form_field_website: viewModel.websiteControl,
-      tr.form_field_contact_email: viewModel.emailControl,
-      tr.form_field_contact_phone: viewModel.phoneControl,
-      tr.form_field_contact_additional_info: viewModel.additionalInfoControl,
-    };
-    for (final control in fields.values) {
-      control.value = 'filled';
-    }
+  for (final text in ['filled', '']) {
+    testWidgets(
+      'study info text fields are named by their label (text: "$text")',
+      (tester) async {
+        final semantics = tester.ensureSemantics();
+        final study = Study.withId(_studyId);
+        final viewModel = StudyInfoFormViewModel(study: study);
+        final fields = {
+          tr.form_field_study_description: viewModel.descriptionControl,
+          tr.form_field_organization: viewModel.organizationControl,
+          tr.form_field_review_board: viewModel.reviewBoardControl,
+          tr.form_field_review_board_number: viewModel.reviewBoardNumberControl,
+          tr.form_field_researchers: viewModel.researchersControl,
+          tr.form_field_website: viewModel.websiteControl,
+          tr.form_field_contact_email: viewModel.emailControl,
+          tr.form_field_contact_phone: viewModel.phoneControl,
+          tr.form_field_contact_additional_info:
+              viewModel.additionalInfoControl,
+        };
+        final hints = {
+          tr.form_field_study_description: tr.form_field_study_description_hint,
+        };
+        for (final control in fields.values) {
+          control.value = text;
+        }
 
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          studyControllerProvider(_studyId)
-              .overrideWith(() => _FakeStudyController(study)),
-          studyInfoFormViewModelProvider(_studyId).overrideWithValue(viewModel),
-        ],
-        child: MaterialApp(
-          theme: designerTestTheme(),
-          home: const Scaffold(
-            body: SingleChildScrollView(
-              child: StudyDesignInfoFormView(_studyId),
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              studyControllerProvider(_studyId)
+                  .overrideWith(() => _FakeStudyController(study)),
+              studyInfoFormViewModelProvider(_studyId)
+                  .overrideWithValue(viewModel),
+            ],
+            child: MaterialApp(
+              theme: designerTestTheme(),
+              home: const Scaffold(
+                body: SingleChildScrollView(
+                  child: StudyDesignInfoFormView(_studyId),
+                ),
+              ),
             ),
           ),
-        ),
-      ),
+        );
+        await tester.pumpAndSettle();
+
+        for (final MapEntry(key: label, value: control) in fields.entries) {
+          expect(
+            tester.getSemantics(
+              find.descendant(
+                of: find.byWidgetPredicate(
+                  (widget) =>
+                      widget is ReactiveTextField &&
+                      widget.formControl == control,
+                ),
+                matching: find.byType(EditableText),
+              ),
+            ),
+            isSemantics(
+              label: label,
+              value: text,
+              hint: hints[label],
+              isTextField: true,
+            ),
+            reason: label,
+          );
+        }
+        semantics.dispose();
+      },
     );
-    await tester.pumpAndSettle();
-
-    for (final MapEntry(key: label, value: control) in fields.entries) {
-      expect(
-        tester.getSemantics(
-          find.descendant(
-            of: find.byWidgetPredicate(
-              (widget) =>
-                  widget is ReactiveTextField && widget.formControl == control,
-            ),
-            matching: find.byType(EditableText),
-          ),
-        ),
-        isSemantics(label: label, value: 'filled', isTextField: true),
-        reason: label,
-      );
-    }
-    semantics.dispose();
-  });
+  }
 }
 
 class _FakeStudyController(final Study study) extends StudyController {

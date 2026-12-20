@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:reactive_forms/reactive_forms.dart';
 import 'package:studyu_core/core.dart';
 import 'package:studyu_designer_v2/common_views/async_value_widget.dart';
+import 'package:studyu_designer_v2/common_views/field_hint.dart';
 import 'package:studyu_designer_v2/common_views/form_table_layout.dart';
 import 'package:studyu_designer_v2/common_views/text_paragraph.dart';
 import 'package:studyu_designer_v2/features/design/info/study_title_input_group.dart';
@@ -26,8 +27,8 @@ class const StudyDesignInfoFormView(super.studyId, {super.key})
           studyInfoFormViewModelProvider(studyId),
         );
         // A hint is not announced once the field has a value.
-        Widget labelled(String label, Widget field) =>
-            Semantics(label: label, child: field);
+        Widget labelled(String label, Widget field, {String? hint}) =>
+            Semantics(label: label, hint: hint, child: field);
         return ReactiveForm(
           formGroup: formViewModel.form,
           child: Column(
@@ -56,10 +57,11 @@ class const StudyDesignInfoFormView(super.studyId, {super.key})
                     labelHelpText: tr.form_field_study_description_tooltip,
                     input: labelled(
                       tr.form_field_study_description,
+                      hint: tr.form_field_study_description_hint,
                       ReactiveTextField(
                         formControl: formViewModel.descriptionControl,
                         decoration: InputDecoration(
-                          hintText: tr.form_field_study_description_hint,
+                          hint: FieldHint(tr.form_field_study_description_hint),
                         ),
                         validationMessages:
                             formViewModel.descriptionControl.validationMessages,
@@ -93,7 +95,7 @@ class const StudyDesignInfoFormView(super.studyId, {super.key})
                       ReactiveTextField(
                         formControl: formViewModel.organizationControl,
                         decoration: InputDecoration(
-                          hintText: tr.form_field_organization,
+                          hint: FieldHint(tr.form_field_organization),
                         ),
                         inputFormatters: [
                           LengthLimitingTextInputFormatter(100),
@@ -112,7 +114,7 @@ class const StudyDesignInfoFormView(super.studyId, {super.key})
                       ReactiveTextField(
                         formControl: formViewModel.reviewBoardControl,
                         decoration: InputDecoration(
-                          hintText: tr.form_field_review_board,
+                          hint: FieldHint(tr.form_field_review_board),
                         ),
                         inputFormatters: [
                           LengthLimitingTextInputFormatter(100),
@@ -130,7 +132,7 @@ class const StudyDesignInfoFormView(super.studyId, {super.key})
                       ReactiveTextField(
                         formControl: formViewModel.reviewBoardNumberControl,
                         decoration: InputDecoration(
-                          hintText: tr.form_field_review_board_number,
+                          hint: FieldHint(tr.form_field_review_board_number),
                         ),
                         inputFormatters: [
                           LengthLimitingTextInputFormatter(100),
@@ -149,7 +151,7 @@ class const StudyDesignInfoFormView(super.studyId, {super.key})
                       ReactiveTextField(
                         formControl: formViewModel.researchersControl,
                         decoration: InputDecoration(
-                          hintText: tr.form_field_researchers,
+                          hint: FieldHint(tr.form_field_researchers),
                         ),
                         inputFormatters: [
                           LengthLimitingTextInputFormatter(100),
@@ -167,7 +169,7 @@ class const StudyDesignInfoFormView(super.studyId, {super.key})
                       ReactiveTextField(
                         formControl: formViewModel.websiteControl,
                         decoration: InputDecoration(
-                          hintText: tr.form_field_website,
+                          hint: FieldHint(tr.form_field_website),
                         ),
                         inputFormatters: [
                           LengthLimitingTextInputFormatter(300),
@@ -185,7 +187,7 @@ class const StudyDesignInfoFormView(super.studyId, {super.key})
                       ReactiveTextField(
                         formControl: formViewModel.emailControl,
                         decoration: InputDecoration(
-                          hintText: tr.form_field_contact_email,
+                          hint: FieldHint(tr.form_field_contact_email),
                         ),
                         inputFormatters: [
                           LengthLimitingTextInputFormatter(100),
@@ -203,7 +205,7 @@ class const StudyDesignInfoFormView(super.studyId, {super.key})
                       ReactiveTextField(
                         formControl: formViewModel.phoneControl,
                         decoration: InputDecoration(
-                          hintText: tr.form_field_contact_phone,
+                          hint: FieldHint(tr.form_field_contact_phone),
                         ),
                         inputFormatters: [LengthLimitingTextInputFormatter(50)],
                         validationMessages:
@@ -219,7 +221,9 @@ class const StudyDesignInfoFormView(super.studyId, {super.key})
                       ReactiveTextField(
                         formControl: formViewModel.additionalInfoControl,
                         decoration: InputDecoration(
-                          hintText: tr.form_field_contact_additional_info,
+                          hint: FieldHint(
+                            tr.form_field_contact_additional_info,
+                          ),
                         ),
                         keyboardType: TextInputType.multiline,
                         minLines: 5,

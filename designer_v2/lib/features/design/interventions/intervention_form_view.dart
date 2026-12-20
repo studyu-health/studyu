@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:reactive_forms/reactive_forms.dart';
+import 'package:studyu_designer_v2/common_views/field_hint.dart';
 import 'package:studyu_designer_v2/common_views/form_table_layout.dart';
 import 'package:studyu_designer_v2/common_views/icon_picker.dart';
 import 'package:studyu_designer_v2/common_views/sidesheet/sidesheet_form.dart';
@@ -53,7 +54,7 @@ class _InterventionFormViewState() extends ConsumerState<InterventionFormView> {
                         formControl:
                             widget.formViewModel.interventionTitleControl,
                         decoration: InputDecoration(
-                          hintText: tr.form_field_intervention_title,
+                          hint: FieldHint(tr.form_field_intervention_title),
                         ),
                         inputFormatters: [
                           LengthLimitingTextInputFormatter(200),

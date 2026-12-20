@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pointer_interceptor/pointer_interceptor.dart';
 import 'package:reactive_forms/reactive_forms.dart';
+import 'package:studyu_designer_v2/common_views/field_hint.dart';
 import 'package:studyu_designer_v2/common_views/form_table_layout.dart';
 import 'package:studyu_designer_v2/common_views/styling_information.dart';
 import 'package:studyu_designer_v2/common_views/text_hyperlink.dart';
@@ -232,7 +233,9 @@ class _SurveyQuestionFormViewState()
             label: tr.form_field_question,
             child: ReactiveTextField(
               formControl: formViewModel.questionTextControl,
-              decoration: InputDecoration(hintText: tr.form_field_question),
+              decoration: InputDecoration(
+                hint: FieldHint(tr.form_field_question),
+              ),
               validationMessages:
                   formViewModel.questionTextControl.validationMessages,
               minLines: 3,
@@ -283,6 +286,7 @@ class _SurveyQuestionFormViewState()
           ),
           input: Semantics(
             label: tr.form_field_question_help_text,
+            hint: tr.form_field_question_help_text_hint,
             child: ReactiveTextField(
               formControl: formViewModel.questionInfoTextControl,
               validationMessages:
@@ -290,7 +294,7 @@ class _SurveyQuestionFormViewState()
               minLines: 3,
               maxLines: 3,
               decoration: InputDecoration(
-                hintText: tr.form_field_question_help_text_hint,
+                hint: FieldHint(tr.form_field_question_help_text_hint),
                 //helperText: "", // reserve space
               ),
             ),

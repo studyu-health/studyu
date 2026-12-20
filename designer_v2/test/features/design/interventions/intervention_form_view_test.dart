@@ -21,7 +21,7 @@ void main() {
     AppTranslation.setForTesting(AppLocalizationsEn());
   });
 
-  testWidgets('filled intervention title field keeps its accessible label', (
+  testWidgets('intervention title field keeps its label filled and empty', (
     tester,
   ) async {
     final semantics = tester.ensureSemantics();
@@ -44,10 +44,18 @@ void main() {
         isTextField: true,
       ),
     );
+
+    viewModel.interventionTitleControl.value = '';
+    await tester.pumpAndSettle();
+
+    expect(
+      _fieldSemantics(tester, viewModel.interventionTitleControl),
+      isSemantics(label: tr.form_field_intervention_title, isTextField: true),
+    );
     semantics.dispose();
   });
 
-  testWidgets('filled task title field keeps its accessible label', (
+  testWidgets('task title field keeps its label filled and empty', (
     tester,
   ) async {
     final semantics = tester.ensureSemantics();
@@ -66,6 +74,17 @@ void main() {
       isSemantics(
         label: tr.form_field_intervention_task_title,
         value: viewModel.taskTitleControl.value,
+        isTextField: true,
+      ),
+    );
+
+    viewModel.taskTitleControl.value = '';
+    await tester.pumpAndSettle();
+
+    expect(
+      _fieldSemantics(tester, viewModel.taskTitleControl),
+      isSemantics(
+        label: tr.form_field_intervention_task_title,
         isTextField: true,
       ),
     );

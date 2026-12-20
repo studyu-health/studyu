@@ -17,53 +17,70 @@ import '../../../utils/designer_test_theme.dart';
 void main() {
   setUpAll(() => AppTranslation.setForTesting(AppLocalizationsEn()));
 
-  testWidgets('filled question text fields keep their accessible labels', (
-    tester,
-  ) async {
-    final semantics = tester.ensureSemantics();
-    final viewModel = QuestionFormViewModel();
-    viewModel.questionTextControl.value = 'filled';
-    viewModel.questionInfoTextControl.value = 'filled';
+  for (final text in ['filled', '']) {
+    testWidgets(
+      'question text fields are named by their label (text: "$text")',
+      (tester) async {
+        final semantics = tester.ensureSemantics();
+        final viewModel = QuestionFormViewModel();
+        viewModel.questionTextControl.value = text;
+        viewModel.questionInfoTextControl.value = text;
 
-    await tester.pumpWidget(
-      ProviderScope(
-        child: MaterialApp(
-          theme: designerTestTheme(),
-          home: Scaffold(
-            body: SingleChildScrollView(
-              child: ReactiveForm(
-                formGroup: viewModel.form,
-                child: SurveyQuestionFormView(
-                  formViewModel: viewModel,
-                  studyId: 'study-1',
+        await tester.pumpWidget(
+          ProviderScope(
+            child: MaterialApp(
+              theme: designerTestTheme(),
+              home: Scaffold(
+                body: SingleChildScrollView(
+                  child: ReactiveForm(
+                    formGroup: viewModel.form,
+                    child: SurveyQuestionFormView(
+                      formViewModel: viewModel,
+                      studyId: 'study-1',
+                    ),
+                  ),
                 ),
               ),
             ),
           ),
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
+        if (text.isEmpty) {
+          await tester.tap(
+            find.text('+ ${tr.form_field_question_help_text_add}'),
+          );
+          await tester.pumpAndSettle();
+        }
 
-    final fields = {
-      tr.form_field_question: viewModel.questionTextControl,
-      tr.form_field_question_help_text: viewModel.questionInfoTextControl,
-    };
-    for (final MapEntry(key: label, value: control) in fields.entries) {
-      expect(
-        tester.getSemantics(
-          find.descendant(
-            of: find.byWidgetPredicate(
-              (widget) =>
-                  widget is ReactiveTextField && widget.formControl == control,
+        final fields = {
+          tr.form_field_question: viewModel.questionTextControl,
+          tr.form_field_question_help_text: viewModel.questionInfoTextControl,
+        };
+        for (final MapEntry(key: label, value: control) in fields.entries) {
+          expect(
+            tester.getSemantics(
+              find.descendant(
+                of: find.byWidgetPredicate(
+                  (widget) =>
+                      widget is ReactiveTextField &&
+                      widget.formControl == control,
+                ),
+                matching: find.byType(EditableText),
+              ),
             ),
-            matching: find.byType(EditableText),
-          ),
-        ),
-        isSemantics(label: label, value: 'filled', isTextField: true),
-        reason: label,
-      );
-    }
-    semantics.dispose();
-  });
+            isSemantics(
+              label: label,
+              value: text,
+              hint: label == tr.form_field_question_help_text
+                  ? tr.form_field_question_help_text_hint
+                  : null,
+              isTextField: true,
+            ),
+            reason: label,
+          );
+        }
+        semantics.dispose();
+      },
+    );
+  }
 }
