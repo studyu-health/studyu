@@ -368,11 +368,6 @@ class const SelectionQuantityControl({
 String? foodControlUnit(studyu.FoodEntry food) =>
     food.unit == 'package' ? 'package' : foodWeightUnit(food);
 
-String foodAmountUnit(studyu.FoodEntry food) => switch (food.unit) {
-  'g' || 'ml' => foodWeightUnit(food) ?? 'serving',
-  _ => food.unit,
-};
-
 num foodServingAmount(double value) =>
     value == value.roundToDouble() ? value.round() : value;
 

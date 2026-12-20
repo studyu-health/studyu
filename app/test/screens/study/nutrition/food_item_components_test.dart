@@ -31,13 +31,6 @@ void main() {
     expect(foodTotalGrams(drink, 2), isNull);
   });
 
-  test('legacy unit labels do not override the stored gram conversion', () {
-    for (final unit in ['g', 'ml']) {
-      final food = _food(amount: 2)..unit = unit;
-      expect(foodTotalPortion(l10n, food, 1), '200 g');
-    }
-  });
-
   test('positive weights below display precision do not become zero', () {
     expect(formatFoodNumber(0.00004), '0.00004');
   });

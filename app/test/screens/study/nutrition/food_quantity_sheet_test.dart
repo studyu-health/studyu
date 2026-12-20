@@ -1046,13 +1046,13 @@ void main() {
     },
   );
 
-  testWidgets('shows source serving weight and scales legacy servings', (
-    tester,
-  ) async {
+  testWidgets('scales a manual serving without a conversion', (tester) async {
     FoodEntry? result;
     await pumpSheet(
       tester,
-      food: apple()..unit = 'serving',
+      food: apple()
+        ..source = FoodSource.manual
+        ..unit = 'serving',
       onResult: (value) => result = value,
     );
 
@@ -1118,18 +1118,6 @@ void main() {
       expect(result!.nutrition.energyKcal, 114);
     });
   }
-
-  testWidgets('legacy gram labels use the stored serving size', (tester) async {
-    final food = apple()
-      ..unit = 'g'
-      ..amount = 2
-      ..servingSizeGrams = 100;
-    await pumpSheet(tester, food: food);
-    expect(find.text('Nutrition for 200 g'), findsOneWidget);
-    final field = tester.widget<TextField>(find.byType(TextField));
-    expect(field.controller!.text, '2');
-    expect(field.decoration!.suffixText, 'servings');
-  });
 
   testWidgets('editing a weighed food prefills its recorded amount', (
     tester,

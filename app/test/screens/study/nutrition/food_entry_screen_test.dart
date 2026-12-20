@@ -266,22 +266,6 @@ void main() {
     },
   );
 
-  testWidgets('legacy gram labels keep the serving conversion editable', (
-    tester,
-  ) async {
-    final food = existingOffFood({})
-      ..unit = 'g'
-      ..amount = 2
-      ..servingSizeGrams = 100;
-    await openFoodEntry(tester, existingFood: food, mealLabel: 'Lunch');
-
-    expect(inputWithLabel(l10n.nutrition_servings_required), findsOneWidget);
-    final grams = tester.widget<TextFormField>(
-      inputWithLabel(l10n.nutrition_values_are_for),
-    );
-    expect(double.parse(grams.controller!.text), 100);
-  });
-
   testWidgets(
     'library editor defines a default without changing the nutrient basis',
     (tester) async {

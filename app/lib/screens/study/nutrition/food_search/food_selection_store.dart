@@ -28,7 +28,6 @@ final class FoodSelectionItem({
       return 0.5;
     }
     if (baseFood.unit != 'serving') return 1;
-    // Legacy servings without a source quantity use whole steps.
     final serving = servingForFood(
       baseFood,
       baseFood.servingSizeGrams == 0 ? 'ml' : 'g',

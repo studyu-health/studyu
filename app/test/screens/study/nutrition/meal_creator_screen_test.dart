@@ -61,7 +61,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('ingredient amounts distinguish grams from legacy servings', (
+  testWidgets('ingredient amounts distinguish grams from servings', (
     tester,
   ) async {
     final viewModel = TemplateViewModel(
@@ -73,9 +73,7 @@ void main() {
       tester,
       () => MealCreatorScreen.route(
         initialFoods: [
-          _food()
-            ..unit = 'g'
-            ..amount = 2,
+          _food()..amount = 2,
           _food()
             ..unit = 'g'
             ..amount = 0.04

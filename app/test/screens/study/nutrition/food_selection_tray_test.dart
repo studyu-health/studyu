@@ -173,17 +173,22 @@ void main() {
     });
   }
 
-  testWidgets('a legacy serving cannot absorb a fresh gram selection', (
+  testWidgets('an overridden serving stays separate from grams', (
     tester,
   ) async {
-    final legacy = _libraryTemplate(name: 'Legacy Apple').prototype
+    final overridden = _libraryTemplate(name: 'My Apple').prototype
       ..source = studyu.FoodSource.usda
       ..externalId = '101'
+      ..originalValues = {'servingSize': 80, 'servingSizeUnit': 'g'}
+      ..portionConversion = const studyu.PortionConversion(
+        source: studyu.PortionConversionSource.userDefined,
+        gramsPerUnit: 100,
+      )
       ..servingSizeGrams = 100;
     FoodSearchSelection? selection;
     await _pumpSearch(
       tester,
-      initialFoods: [legacy],
+      initialFoods: [overridden],
       externalFood: UsdaFoodItem(
         fdcId: 101,
         description: 'External Apple',

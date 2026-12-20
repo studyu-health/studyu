@@ -1179,7 +1179,7 @@ class const _FoodCard({
     final energyLabel = food.nutrition.isKnown('energyKcal')
         ? l10n.kcal_value(energy.toStringAsFixed(0))
         : '— kcal';
-    final unit = foodAmountUnit(food);
+    final unit = food.unit;
     final quantity = portionOptionsFor(food).length > 1
         ? foodTotalPortion(l10n, food, composition.amount / food.amount)
         : unit == 'serving'
@@ -1221,7 +1221,7 @@ class const _FoodCard({
       return;
     }
     final l10n = AppLocalizations.of(context)!;
-    final unit = foodAmountUnit(food);
+    final unit = food.unit;
     final amountController = TextEditingController(
       text: composition.amount.toString(),
     );

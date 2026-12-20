@@ -324,7 +324,7 @@ void refreshMeasures(List<PortionOption> options, FoodEntry food) {
   }
 }
 
-/// An empty list keeps legacy entries and participant overrides on the old editor.
+/// Keep the logged amount when no option matches a participant override.
 List<PortionOption> portionOptionsFor(FoodEntry food) {
   final direct = foodWeightUnit(food);
   final customSize = loggedCustomPortionSize(food);
@@ -435,10 +435,9 @@ String formatFoodNumber(double value) {
 
 const foodWeightAmountStep = 10.0;
 
-// Older entries can have a free-text unit unrelated to the serving weight.
-String? foodWeightUnit(FoodEntry? food) => switch (food) {
-  FoodEntry(unit: 'g', servingSizeGrams: 1) => 'g',
-  FoodEntry(unit: 'ml', servingSizeGrams: 0) => 'ml',
+String? foodWeightUnit(FoodEntry? food) => switch (food?.unit) {
+  'g' => 'g',
+  'ml' => 'ml',
   _ => null,
 };
 

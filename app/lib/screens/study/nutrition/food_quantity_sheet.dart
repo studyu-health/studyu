@@ -505,7 +505,7 @@ class _FoodQuantitySheetState() extends State<FoodQuantitySheet> {
   }
 
   String _amountUnit(AppLocalizations l10n, double amount) {
-    final unit = foodAmountUnit(widget.food).trim();
+    final unit = widget.food.unit.trim();
     return unit.isEmpty || unit.toLowerCase() == 'serving'
         ? l10n.food_quantity_serving_unit(amount)
         : unit;
