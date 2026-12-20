@@ -7,6 +7,38 @@ import 'package:uuid/uuid.dart';
 
 part 'food_entry.g.dart';
 
+enum PortionConversionSource() {
+  direct,
+  density,
+  sourceServing,
+  productQuantity,
+  foodSpecific,
+  userDefined,
+  volumeDefinition,
+  foodGroupTable,
+  none,
+  unknown,
+}
+
+@JsonSerializable()
+class const PortionConversion({
+  @JsonKey(
+    unknownEnumValue: PortionConversionSource.unknown,
+    defaultValue: PortionConversionSource.unknown,
+  )
+  required final PortionConversionSource source,
+  final String? foodGroup,
+  final String? tableVersion,
+  final double? gramsPerUnit,
+  final double? mlPerUnit,
+  final double? density,
+}) {
+  factory fromJson(Map<String, dynamic> json) =>
+      _$PortionConversionFromJson(json);
+
+  Map<String, dynamic> toJson() => _$PortionConversionToJson(this);
+}
+
 @JsonSerializable()
 class FoodEntry {
   /// UUID for this occurrence in a recall. It is never a definition ID.
@@ -26,6 +58,7 @@ class FoodEntry {
   String unit;
   double servingSizeGrams;
   String? portionReference;
+  PortionConversion? portionConversion;
   PortionEstimationMethod portionEstimationMethod;
   PortionState portionState;
   double? yieldFactor;
@@ -60,6 +93,7 @@ class FoodEntry {
     required this.unit,
     required this.servingSizeGrams,
     this.portionReference,
+    this.portionConversion,
     required this.portionEstimationMethod,
     required this.portionState,
     this.yieldFactor,
@@ -90,6 +124,7 @@ class FoodEntry {
     required this.unit,
     required this.servingSizeGrams,
     this.portionReference,
+    this.portionConversion,
     required this.portionEstimationMethod,
     required this.portionState,
     this.yieldFactor,

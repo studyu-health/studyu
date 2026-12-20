@@ -2,6 +2,43 @@ import 'package:studyu_core/core.dart';
 import 'package:test/test.dart';
 
 void main() {
+  test('legacy entries omit conversion and new entries preserve it', () {
+    final food = _food('food', 'Food');
+    expect(food.toJson(), isNot(contains('portionConversion')));
+    expect(FoodEntry.fromJson(food.toJson()).portionConversion, isNull);
+    for (final source in PortionConversionSource.values) {
+      food.portionConversion = PortionConversion(
+        source: source,
+        foodGroup: 'fruit',
+        tableVersion: '1',
+        gramsPerUnit: 12,
+        mlPerUnit: 15,
+        density: 0.8,
+      );
+      final json = food.toJson();
+      expect(json['portionConversion'], containsPair('source', source.name));
+      expect(FoodEntry.fromJson(json).portionConversion!.toJson(), {
+        'source': source.name,
+        'foodGroup': 'fruit',
+        'tableVersion': '1',
+        'gramsPerUnit': 12,
+        'mlPerUnit': 15,
+        'density': 0.8,
+      });
+    }
+  });
+
+  test('future and null conversion sources do not mean unweighed', () {
+    final json = _food('food', 'Food').toJson()..['portionConversion'] = null;
+    expect(FoodEntry.fromJson(json).portionConversion, isNull);
+    for (final source in ['futureMethod', null]) {
+      json['portionConversion'] = {'source': source, 'gramsPerUnit': 12};
+      final conversion = FoodEntry.fromJson(json).portionConversion!;
+      expect(conversion.source, PortionConversionSource.unknown);
+      expect(conversion.gramsPerUnit, 12);
+    }
+  });
+
   test('composite snapshots round-trip in composition order', () {
     final first = _food('first', 'First');
     final second = _food('second', 'Second');
