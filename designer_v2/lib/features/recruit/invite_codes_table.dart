@@ -40,7 +40,7 @@ class const StudyInvitesTable({
   static const _tableMinRowHeight = 34.0;
   static const _compactBreakpoint = 640.0;
   static const _narrowBreakpoint = 520.0;
-  static const _codeColumnMinWidth = 168.0;
+  static const _codeColumnMinWidth = 248.0;
   static const _codeColumnMaxWidth = 256.0;
   static const _codeColumnWidthFactor = 0.3;
   static const _actionColumnWidth = 88.0;
