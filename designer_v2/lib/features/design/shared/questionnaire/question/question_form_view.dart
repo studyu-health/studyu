@@ -132,38 +132,44 @@ class _SurveyQuestionFormViewState()
               labelHelpText: tr.form_field_question_response_options_tooltip,
               labelStyle: const TextStyle(fontWeight: FontWeight.bold),
               // TODO: extract custom dropdown component with theme + focus fix
-              input: Theme(
-                data: theme.copyWith(
-                  inputDecorationTheme:
-                      ThemeConfig.dropdownInputDecorationTheme(theme),
-                ),
-                child: ReactiveDropdownField<SurveyQuestionType>(
-                  formControl: formViewModel.questionTypeControl,
-                  items: formViewModel.questionTypeControlOptions.map((option) {
-                    final menuItemTheme = ThemeConfig.dropdownMenuItemTheme(
-                      theme,
-                    );
-                    final iconTheme =
-                        menuItemTheme.iconTheme ?? theme.iconTheme;
-                    return DropdownMenuItem(
-                      value: option.value,
-                      child: Row(
-                        children: [
-                          if (option.value.icon != null)
-                            Icon(
-                              option.value.icon,
-                              size: iconTheme.size,
-                              color: iconTheme.color,
-                              shadows: iconTheme.shadows,
-                            )
-                          else
-                            const SizedBox.shrink(),
-                          const SizedBox(width: 16.0),
-                          Text(option.label),
-                        ],
-                      ),
-                    );
-                  }).toList(),
+              input: Semantics(
+                container: true,
+                label: tr.form_field_question_response_options,
+                child: Theme(
+                  data: theme.copyWith(
+                    inputDecorationTheme:
+                        ThemeConfig.dropdownInputDecorationTheme(theme),
+                  ),
+                  child: ReactiveDropdownField<SurveyQuestionType>(
+                    formControl: formViewModel.questionTypeControl,
+                    items: formViewModel.questionTypeControlOptions.map((
+                      option,
+                    ) {
+                      final menuItemTheme = ThemeConfig.dropdownMenuItemTheme(
+                        theme,
+                      );
+                      final iconTheme =
+                          menuItemTheme.iconTheme ?? theme.iconTheme;
+                      return DropdownMenuItem(
+                        value: option.value,
+                        child: Row(
+                          children: [
+                            if (option.value.icon != null)
+                              Icon(
+                                option.value.icon,
+                                size: iconTheme.size,
+                                color: iconTheme.color,
+                                shadows: iconTheme.shadows,
+                              )
+                            else
+                              const SizedBox.shrink(),
+                            const SizedBox(width: 16.0),
+                            Text(option.label),
+                          ],
+                        ),
+                      );
+                    }).toList(),
+                  ),
                 ),
               ),
             ),
