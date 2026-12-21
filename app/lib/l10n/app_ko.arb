@@ -518,5 +518,9 @@
   "time_format_24_hour": "24시간제 (14:30)",
   "questionnaire_review_title": "답변 검토",
   "questionnaire_review_description": "이전 답변을 변경했습니다. 설문을 완료하기 전에 이후 답변을 검토하세요.",
-  "questionnaire_review_confirmation": "답변을 검토했습니다"
+  "questionnaire_review_confirmation": "답변을 검토했습니다",
+  "slider_click_to_answer": "척도를 클릭해 응답해 주세요",
+  "slider_tap_to_answer": "척도를 눌러 응답해 주세요",
+  "journey_blind_summary": "총 {phases}단계 · 단계당 {days}일. 각 단계가 시작되면 해당 중재를 확인할 수 있습니다.",
+  "journey_phase_number": "{number}단계"
 }

@@ -648,5 +648,9 @@
   "system": "System",
   "time_format": "Time format",
   "time_format_12_hour": "12-hour (2:30 PM)",
-  "time_format_24_hour": "24-hour (14:30)"
+  "time_format_24_hour": "24-hour (14:30)",
+  "slider_click_to_answer": "Click the scale to answer",
+  "slider_tap_to_answer": "Tap the scale to answer",
+  "journey_blind_summary": "{phases, plural, =1{1 phase} other{{phases} phases}} · {days, plural, =1{1 day} other{{days} days}} per phase. You will see each intervention when its phase starts.",
+  "journey_phase_number": "Phase {number}"
 }
