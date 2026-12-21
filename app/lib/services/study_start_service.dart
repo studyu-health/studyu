@@ -51,9 +51,7 @@ class const StudyStartService._() {
         return false;
       }
       if (subject.userId != userId) {
-        // A draft stamped for another auth session would fail RLS on insert.
-        // Subjects are only inserted here, together with startedAt, so a draft
-        // without startedAt was never persisted and can be re-stamped safely.
+        // RLS requires the current user ID for a new enrollment.
         if (subject.startedAt != null) {
           StudyULogger.warning(
             'Study start skipped: participant session changed',
@@ -67,25 +65,20 @@ class const StudyStartService._() {
       final now = DateTime.now();
       final previousStartedAt = subject.startedAt;
       subject.startedAt = DateTime(now.year, now.month, now.day + 1).toUtc();
-      final StudySubject saved;
+      final StudySubject updated;
       try {
-        saved = await subject.save();
+        updated = await _saveAndLoadSubject(
+          subject,
+          state.isPreview,
+          fetchSubject,
+        );
+        subject.startedAt = updated.startedAt;
       } catch (_) {
-        // An unsaved start must not count as started, or the retry is blocked.
+        // Keep the draft retryable until the server confirms the start date.
         subject.startedAt = previousStartedAt;
         rethrow;
       }
-      // The save succeeded, so the enrollment exists remotely. If the
-      // re-fetch (which loads relations) fails, fall back to the saved row.
-      StudySubject? refetched;
-      try {
-        refetched = await fetchSubject(saved.id);
-      } catch (e) {
-        StudyULogger.warning('Re-fetch after save failed: $e');
-      }
-      final updated = refetched ?? saved;
       if (!context.mounted) return false;
-      final state = context.read<AppState>();
       state.activeSubject = updated;
       (initState ?? (s, c) => s.init(c))(state, context);
       await Cache.storeSubject(state.activeSubject);
@@ -107,6 +100,46 @@ class const StudyStartService._() {
     } catch (e) {
       StudyULogger.fatal('Failed creating subject: $e');
       return false;
+    }
+  }
+
+  static Future<StudySubject> _saveAndLoadSubject(
+    StudySubject subject,
+    bool isPreview,
+    Future<StudySubject?> Function(String) fetchSubject,
+  ) async {
+    final StudySubject saved;
+    if (isPreview) {
+      saved = await subject.save();
+    } else {
+      // A retry can arrive after the first insert committed but its response was lost.
+      final rows = await client
+          .from(StudySubject.tableName)
+          .upsert(subject.toJson(), onConflict: 'id', ignoreDuplicates: true)
+          .select();
+      if (rows.isEmpty) {
+        final existing = await fetchSubject(subject.id);
+        if (existing == null ||
+            existing.id != subject.id ||
+            existing.userId != subject.userId ||
+            existing.studyId != subject.studyId ||
+            existing.isDeleted ||
+            existing.startedAt == null) {
+          throw StateError('Could not confirm the existing enrollment');
+        }
+        return existing;
+      }
+      saved = StudySubject.fromJson(
+        subject.toFullJson(partialJson: rows.single),
+      );
+    }
+
+    // Only a confirmed write supplies a fallback if the relation lookup fails.
+    try {
+      return await fetchSubject(saved.id) ?? saved;
+    } catch (e) {
+      StudyULogger.warning('Re-fetch after save failed: $e');
+      return saved;
     }
   }
 
