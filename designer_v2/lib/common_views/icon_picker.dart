@@ -305,17 +305,21 @@ class const IconPickerGallery({
           });
 
     for (final iconOption in filteredIconOptions) {
-      final iconWidget = MouseEventsRegion(
-        builder: (context, state) {
-          final isHovered = state.contains(WidgetState.hovered);
-          return Container(
-            color: isHovered
-                ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.2)
-                : null,
-            child: Icon(iconOption.icon, size: iconSize),
-          );
-        },
-        onTap: () => Navigator.pop(context, iconOption),
+      final iconWidget = Semantics(
+        button: true,
+        label: iconOption.name,
+        child: MouseEventsRegion(
+          builder: (context, state) {
+            final isHovered = state.contains(WidgetState.hovered);
+            return Container(
+              color: isHovered
+                  ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.2)
+                  : null,
+              child: Icon(iconOption.icon, size: iconSize),
+            );
+          },
+          onTap: () => Navigator.pop(context, iconOption),
+        ),
       );
       iconWidgets.add(iconWidget);
     }
