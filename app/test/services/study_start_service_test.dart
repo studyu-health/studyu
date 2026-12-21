@@ -76,10 +76,10 @@ void main() {
                 context,
                 subject,
                 currentUserId: () => userId,
-                fetchSubject: (id) async {
+                fetchSubject: (id) {
                   savedIds.add(id);
                   // A failed refresh falls back to the saved row.
-                  return null;
+                  return Future.error(StateError('offline'));
                 },
                 initState: (_, _) {},
               );
@@ -155,7 +155,7 @@ void main() {
         context,
         subject,
         currentUserId: () => 'different',
-        fetchSubject: (_) async => null,
+        fetchSubject: (_) async => subject,
         initState: (_, _) {},
       ),
     );
@@ -166,6 +166,36 @@ void main() {
       containsPair('user_id', 'different'),
     );
     expect(subject.startedAt, isNotNull);
+  });
+
+  testWidgets('a missing enrollment after save stops activation', (
+    tester,
+  ) async {
+    final study = Study.withId('owner')..consent = [ConsentItem('consent')];
+    final subject = StudySubject.fromStudy(study, 'user', [], null);
+    respond = (request) => request.method == 'GET'
+        ? http.Response('[]', 200, request: request)
+        : http.Response('[${request.body}]', 201, request: request);
+    final state = AppState()
+      ..activeSubject = subject
+      ..onboardingPhase = StudyOnboardingPhase.consent;
+    await tester.pumpWidget(
+      ChangeNotifierProvider.value(value: state, child: const SizedBox()),
+    );
+    var initialized = false;
+    final result = StudyStartService.startStudy(
+      tester.element(find.byType(SizedBox)),
+      subject,
+      currentUserId: () => 'user',
+      initState: (_, _) => initialized = true,
+    );
+    await tester.pump();
+    expect(writes.map((r) => r.method), ['POST', 'GET']);
+    expect(state.activeSubject, same(subject));
+    expect(initialized, isFalse);
+    expect(await result, isFalse);
+    expect(subject.startedAt, isNull);
+    expect(state.effectiveOnboardingPhase, StudyOnboardingPhase.consent);
   });
 
   testWidgets('a failed save lets the participant retry consent', (

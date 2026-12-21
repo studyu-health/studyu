@@ -134,25 +134,32 @@ class const StudyStartService._() {
       );
     }
 
-    // Only a confirmed write supplies a fallback if the relation lookup fails.
+    final StudySubject? refetched;
     try {
-      return await fetchSubject(saved.id) ?? saved;
+      refetched = await fetchSubject(saved.id);
     } catch (e) {
       StudyULogger.warning('Re-fetch after save failed: $e');
       return saved;
     }
+    if (refetched == null) {
+      throw StateError('Enrollment no longer exists');
+    }
+    return refetched;
   }
 
-  static Future<StudySubject?> _fetchRemoteSubject(String subjectId) {
+  static Future<StudySubject?> _fetchRemoteSubject(String subjectId) async {
     StudyULogger.debug('Fetching subject with ID: $subjectId');
-    return SupabaseQuery.getById<StudySubject>(
-      subjectId,
-      selectedColumns: [
-        '*',
-        // Retrieve the related study along with its fitbit credentials
-        'study!study_subject_studyId_fkey(*, study_fitbit_credentials:study_fitbit_credentials_studyId_fkey(*))',
-        'subject_progress(*)',
-      ],
-    );
+    final json = await client
+        .from(StudySubject.tableName)
+        .select(
+          [
+            '*',
+            'study!study_subject_studyId_fkey(*, study_fitbit_credentials:study_fitbit_credentials_studyId_fkey(*))',
+            'subject_progress(*)',
+          ].join(','),
+        )
+        .eq('id', subjectId)
+        .maybeSingle();
+    return json == null ? null : StudySubject.fromJson(json);
   }
 }
