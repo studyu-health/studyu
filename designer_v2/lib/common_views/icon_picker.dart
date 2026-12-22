@@ -52,6 +52,10 @@ class const IconOption(final String name, [final IconData? icon])
   @override
   List<Object?> get props => [name];
 
+  // Forms compare values by this text; Equatable omits [props] in release.
+  @override
+  String toString() => toJson();
+
   String toJson() => name;
   IconOption fromJson(String json) => IconOption(json);
 }
