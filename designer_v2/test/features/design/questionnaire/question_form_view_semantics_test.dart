@@ -83,4 +83,49 @@ void main() {
       },
     );
   }
+
+  testWidgets('choice question switches expose their label and state', (
+    tester,
+  ) async {
+    final viewModel = QuestionFormViewModel();
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          theme: designerTestTheme(),
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: ReactiveForm(
+                formGroup: viewModel.form,
+                child: SurveyQuestionFormView(
+                  formViewModel: viewModel,
+                  studyId: 'study-1',
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    void expectSwitch(int index, String label, bool toggled) => expect(
+      tester.getSemantics(find.byType(Switch).at(index)),
+      isSemantics(
+        label: label,
+        hasTapAction: true,
+        hasToggledState: true,
+        isToggled: toggled,
+      ),
+    );
+
+    expectSwitch(0, tr.form_field_response_choice_multiple, false);
+    await tester.tap(find.byType(Switch));
+    await tester.pumpAndSettle();
+    expectSwitch(0, tr.form_field_response_choice_multiple, true);
+    expectSwitch(
+      1,
+      tr.form_field_response_choice_required,
+      viewModel.isSelectionRequiredControl.value!,
+    );
+  });
 }

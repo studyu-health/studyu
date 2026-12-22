@@ -76,6 +76,29 @@ void main() {
     semantics.dispose();
   });
 
+  testWidgets('predefined schedule switch exposes its label and state', (
+    tester,
+  ) async {
+    await _pumpInviteCodeForm(tester, _FakeClipboardService());
+    await tester.pump(const Duration(milliseconds: 250));
+
+    void expectSwitch(bool toggled) => expect(
+      tester.getSemantics(find.byType(Switch)),
+      isSemantics(
+        label: tr.form_field_is_preconfigured_schedule,
+        hasTapAction: true,
+        hasToggledState: true,
+        isToggled: toggled,
+      ),
+    );
+
+    expectSwitch(false);
+    await tester.ensureVisible(find.byType(Switch));
+    await tester.tap(find.byType(Switch));
+    await tester.pump(const Duration(milliseconds: 250));
+    expectSwitch(true);
+  });
+
   testWidgets('invite link and QR code follow the code field', (tester) async {
     final clipboard = _FakeClipboardService();
     final viewModel = await _pumpInviteCodeForm(tester, clipboard);

@@ -232,8 +232,12 @@ class const InviteCodeFormView({
             FormTableRow(
               label: tr.form_field_is_preconfigured_schedule,
               labelStyle: const TextStyle(fontWeight: FontWeight.bold),
-              input: ReactiveSwitch(
-                formControl: formViewModel.isPreconfiguredScheduleControl,
+              input: Semantics(
+                container: true,
+                label: tr.form_field_is_preconfigured_schedule,
+                child: ReactiveSwitch(
+                  formControl: formViewModel.isPreconfiguredScheduleControl,
+                ),
               ),
             ),
           ],
