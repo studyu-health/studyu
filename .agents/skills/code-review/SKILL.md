@@ -101,15 +101,10 @@ Check these recurring StudyU defect classes in the touched areas:
 
 ## Comment Format and Severity
 
-Format each finding as a Conventional Comment:
+Follow the Conventional Comments labels, decorations, and severity rules in `AGENTS.md`. If this skill and `AGENTS.md` conflict on shared formatting rules, `AGENTS.md` wins.
 
-`**<label> (<decoration>):** <subject>`
+Apply these skill-specific rules:
 
-Follow the header with exact `path:line` evidence, impact, and a minimal concrete fix.
-
-- Allowed labels: `issue`, `suggestion`, `question`, `todo`, `chore`, `note`, `nitpick` (sparingly), `praise` (only when earned).
-- Allowed decorations: `(blocking)`, `(non-blocking)`, `(if-minor)`.
-- Reserve `(blocking)` for correctness bugs, security or privacy flaws, data loss, backward-compatibility breaks, or required-process and test failures.
-- Use plain, active English with one issue per comment.
-- Do not use semicolons. Split long compound sentences instead.
+- Follow each finding header with exact `path:line` evidence, impact, and a minimal concrete fix.
+- Include a GitHub ```` ```suggestion ```` block with exact indentation when a self-contained replacement fits within one diff hunk. Do not use ```` ```suggestion ```` for multi-file or out-of-hunk fixes.
 - Return no inline comments when the change has no actionable findings.

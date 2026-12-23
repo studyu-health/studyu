@@ -199,6 +199,7 @@ jobs:
           const fullDiff = fs.readFileSync(path.join(tempDir, 'pr-full.diff'), 'utf8');
           const hunks = Object.create(null);
           let currentFile = null;
+          let currentHunk = null;
           let inHunk = false;
           let newLine = 0;
 
@@ -206,6 +207,7 @@ jobs:
             const line = rawLine.replace(/\r$/, '');
             if (line.startsWith('diff --git ')) {
               currentFile = null;
+              currentHunk = null;
               inHunk = false;
               continue;
             }
@@ -215,38 +217,47 @@ jobs:
               } else if (line.startsWith('+++ b/')) {
                 currentFile = line.slice(6);
                 if (!hunks[currentFile]) {
-                  hunks[currentFile] = new Set();
+                  hunks[currentFile] = [];
                 }
               } else {
                 currentFile = null;
               }
+              currentHunk = null;
               continue;
             }
             if (line.startsWith('@@ ')) {
               const match = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@/.exec(line);
               if (match && currentFile) {
                 newLine = Number.parseInt(match[1], 10);
+                currentHunk = [];
+                hunks[currentFile].push(currentHunk);
                 inHunk = true;
               } else {
+                currentHunk = null;
                 inHunk = false;
               }
               continue;
             }
-            if (!inHunk || !currentFile) {
+            if (!inHunk || !currentFile || !currentHunk) {
               continue;
             }
             if (line.startsWith('\\')) {
               continue;
             }
             if (line.startsWith('+') || line.startsWith(' ')) {
-              hunks[currentFile].add(newLine);
+              currentHunk.push(newLine);
               newLine += 1;
             }
           }
 
           const serialized = {};
-          for (const [filePath, lineSet] of Object.entries(hunks)) {
-            serialized[filePath] = Array.from(lineSet).sort((a, b) => a - b);
+          for (const [filePath, fileHunks] of Object.entries(hunks)) {
+            const nonEmptyHunks = fileHunks
+              .filter((lines) => lines.length > 0)
+              .map((lines) => Array.from(new Set(lines)).sort((a, b) => a - b));
+            if (nonEmptyHunks.length > 0) {
+              serialized[filePath] = nonEmptyHunks;
+            }
           }
           fs.writeFileSync(
             path.join(tempDir, 'diff-hunks.json'),
@@ -262,7 +273,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          npm install --global @opencode/cli
+          npm install --global @opencode/cli@2.6.7
           opencode --version
           sudo mkdir -p /etc/opencode
           sudo tee /etc/opencode/opencode.json > /dev/null <<'EOF'
@@ -365,7 +376,13 @@ jobs:
             '    {',
             '      "path": "relative/path/from/repo/root",',
             '      "line": 42,',
-            '      "body": "**issue (blocking):** Evidence, impact, and concrete fix."',
+            '      "body": "**issue (blocking):** Evidence, impact, and concrete fix.\\n\\n```suggestion\\nreplacementLine();\\n```"',
+            '    },',
+            '    {',
+            '      "path": "relative/path/from/repo/root",',
+            '      "start_line": 50,',
+            '      "line": 52,',
+            '      "body": "**suggestion (non-blocking):** Replace this block.\\n\\n```suggestion\\nlineA();\\nlineB();\\n```"',
             '    }',
             '  ]',
             '}',
@@ -373,6 +390,10 @@ jobs:
             'Rules:',
             '- `path` must be relative to the repository root.',
             '- `line` must be a positive integer right-side line number in the new file inside a changed diff hunk.',
+            '- Omit `start_line` for a single-line comment or single-line suggestion.',
+            '- Set `start_line` (a positive integer strictly less than `line`, both inside the same changed diff hunk) only when a comment or suggestion replaces a contiguous multi-line range (`start_line` through `line` inclusive).',
+            '- When a concrete, self-contained fix fits cleanly on the commented diff line(s), include a GitHub ` ```suggestion ` block inside `body` preserving exact indentation so reviewers can commit it with one click.',
+            '- Do not use ` ```suggestion ` when a fix spans multiple files or requires edits outside the diff hunk. Describe those in prose or a regular code block instead.',
             '- Include at most 15 highest-signal comments.',
             '- Return `"comments": []` when no actionable issues are found.',
             '- Output no markdown prose outside the JSON object.',
@@ -536,11 +557,17 @@ jobs:
                     c.body.trim().length > 0
                 )
                 .slice(0, 25)
-                .map((c) => ({
-                  path: c.path.trim().replace(/^\.\//, ''),
-                  line: c.line,
-                  body: c.body.trim(),
-                }));
+                .map((c) => {
+                  const normalized = {
+                    path: c.path.trim().replace(/^\.\//, ''),
+                    line: c.line,
+                    body: c.body.trim(),
+                  };
+                  if (Number.isInteger(c.start_line) && c.start_line > 0 && c.start_line < c.line) {
+                    normalized.start_line = c.start_line;
+                  }
+                  return normalized;
+                });
             }
           } else {
             summary = lastMessageText || allText;
@@ -606,22 +633,59 @@ jobs:
               fs.readFileSync(path.join(artifactDir, 'diff-hunks.json'), 'utf8')
             );
 
+            const stripSuggestionFence = (text) => text.replace(/```suggestion\b/g, '```');
+
+            const findHunk = (fileHunks, line) => {
+              if (!Array.isArray(fileHunks)) return null;
+              for (const hunk of fileHunks) {
+                if (Array.isArray(hunk) && hunk.includes(line)) {
+                  return hunk;
+                }
+              }
+              return null;
+            };
+
             const inlineComments = [];
             const fallbackNotes = [];
 
             for (const comment of Array.isArray(review.comments) ? review.comments : []) {
-              const validLines = Array.isArray(diffHunks[comment.path])
-                ? diffHunks[comment.path]
-                : [];
-              if (validLines.includes(comment.line)) {
+              const targetHunk = findHunk(diffHunks[comment.path], comment.line);
+              const hasStartLine =
+                Number.isInteger(comment.start_line) &&
+                comment.start_line > 0 &&
+                comment.start_line < comment.line;
+
+              if (!targetHunk) {
+                const range = hasStartLine
+                  ? `${comment.path}:${comment.start_line}-${comment.line}`
+                  : `${comment.path}:${comment.line}`;
+                fallbackNotes.push(`- \`${range}\`: ${stripSuggestionFence(comment.body)}`);
+                continue;
+              }
+
+              if (hasStartLine && targetHunk.includes(comment.start_line)) {
+                inlineComments.push({
+                  path: comment.path,
+                  start_line: comment.start_line,
+                  start_side: 'RIGHT',
+                  line: comment.line,
+                  side: 'RIGHT',
+                  body: comment.body,
+                });
+              } else if (hasStartLine) {
+                inlineComments.push({
+                  path: comment.path,
+                  line: comment.line,
+                  side: 'RIGHT',
+                  body: stripSuggestionFence(comment.body),
+                });
+              } else {
                 inlineComments.push({
                   path: comment.path,
                   line: comment.line,
                   side: 'RIGHT',
                   body: comment.body,
                 });
-              } else {
-                fallbackNotes.push(`- \`${comment.path}:${comment.line}\`: ${comment.body}`);
               }
             }
 
@@ -644,19 +708,23 @@ jobs:
                 comments: inlineComments,
               });
             } catch (err) {
-              if (inlineComments.length > 0 && err?.status === 422) {
+              if (err?.status === 422) {
                 core.warning(
-                  `Inline review comment placement failed with HTTP 422; retrying as summary-only review.`
+                  'PR review placement failed with HTTP 422; retrying as summary-only review on current head.'
                 );
                 const allNotes = [
-                  ...inlineComments.map((c) => `- \`${c.path}:${c.line}\`: ${c.body}`),
+                  ...inlineComments.map((c) => {
+                    const range = c.start_line
+                      ? `${c.path}:${c.start_line}-${c.line}`
+                      : `${c.path}:${c.line}`;
+                    return `- \`${range}\`: ${stripSuggestionFence(c.body)}`;
+                  }),
                   ...fallbackNotes,
                 ];
                 await github.rest.pulls.createReview({
                   owner,
                   repo,
                   pull_number,
-                  commit_id: headSha,
                   event: 'COMMENT',
                   body: `${baseBody}${formatNotesSection(allNotes)}${footer}`,
                   comments: [],

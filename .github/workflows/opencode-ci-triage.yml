@@ -376,7 +376,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          npm install --global @opencode/cli
+          npm install --global @opencode/cli@2.6.7
           opencode --version
           sudo mkdir -p /etc/opencode
           sudo tee /etc/opencode/opencode.json > /dev/null <<'EOF'
