@@ -1,4 +1,4 @@
-name: OpenCode CI Failure Triage
+name: StudyU Review Bot (CI Triage)
 
 on:
   workflow_run:
@@ -514,6 +514,20 @@ jobs:
 
           const messageTexts = new Map();
           const errors = [];
+          const num = (v) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : 0);
+          const seenSteps = new Set();
+          let stepIdx = 0;
+          const usage = {
+            hasCost: false,
+            costUsd: 0,
+            steps: 0,
+            inputTokens: 0,
+            outputTokens: 0,
+            reasoningTokens: 0,
+            cacheReadTokens: 0,
+            cacheWriteTokens: 0,
+            totalTokens: 0,
+          };
           for (const line of rawEvents.split('\n')) {
             const trimmed = line.trim();
             if (!trimmed) continue;
@@ -526,6 +540,32 @@ jobs:
             if (event?.type === 'text' && event?.part && typeof event.part.text === 'string') {
               const id = event.part.messageID || '__default__';
               messageTexts.set(id, (messageTexts.get(id) || '') + event.part.text);
+            } else if (event?.type === 'step_finish' && event?.part && typeof event.part === 'object') {
+              const part = event.part;
+              const stepKey = part.id || part.messageID || `step-${stepIdx}`;
+              stepIdx += 1;
+              if (seenSteps.has(stepKey)) continue;
+              seenSteps.add(stepKey);
+              if (typeof part.cost === 'number' && Number.isFinite(part.cost) && part.cost >= 0) {
+                usage.hasCost = true;
+                usage.costUsd += part.cost;
+              }
+              if (part.tokens && typeof part.tokens === 'object') {
+                const tokens = part.tokens;
+                const input = num(tokens.input);
+                const output = num(tokens.output);
+                const reasoning = num(tokens.reasoning);
+                const cacheRead = num(tokens.cache?.read);
+                const cacheWrite = num(tokens.cache?.write);
+                const stepTotal = num(tokens.total) || (input + output + reasoning + cacheRead + cacheWrite);
+                usage.inputTokens += input;
+                usage.outputTokens += output;
+                usage.reasoningTokens += reasoning;
+                usage.cacheReadTokens += cacheRead;
+                usage.cacheWriteTokens += cacheWrite;
+                usage.totalTokens += stepTotal;
+              }
+              usage.steps += 1;
             } else if (event?.type === 'error') {
               errors.push(event.error?.message || event.message || JSON.stringify(event));
             }
@@ -641,15 +681,17 @@ jobs:
                   ? parsed.suggested_fix.trim()
                   : 'Inspect the linked workflow logs for details.',
               failedJobs: Array.isArray(meta.failedJobs) ? meta.failedJobs : [],
+              usage,
             };
           } else {
             result = {
               verdict: 'uncertain',
               confidence: 'low',
               summary: lastMessageText || allText,
-              root_cause: 'OpenCode returned unstructured output; see summary above.',
+              root_cause: 'StudyU Review Bot returned unstructured output. See the summary above.',
               suggested_fix: 'Inspect the linked workflow logs and re-run if transient.',
               failedJobs: Array.isArray(meta.failedJobs) ? meta.failedJobs : [],
+              usage,
             };
           }
 
@@ -729,11 +771,55 @@ jobs:
               }
             );
 
+            const formatTokens = (n) => {
+              if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
+              if (n >= 1_000) return `${(n / 1_000).toFixed(1)}k`;
+              return String(Math.round(n));
+            };
+
+            const formatUsd = (cost) => {
+              if (cost === 0) return '$0.00';
+              if (cost < 0.0001) return '<$0.0001';
+              if (cost < 0.01) return `~$${cost.toFixed(4)}`;
+              if (cost < 1) return `~$${cost.toFixed(3)}`;
+              return `~$${cost.toFixed(2)}`;
+            };
+
+            const formatUsageLabel = (usage, reviewModel) => {
+              if (!usage || typeof usage !== 'object') return '';
+              const totalTokens =
+                typeof usage.totalTokens === 'number' && Number.isFinite(usage.totalTokens) && usage.totalTokens > 0
+                  ? usage.totalTokens
+                  : 0;
+              const tokensPart = totalTokens > 0 ? ` (${formatTokens(totalTokens)} tok)` : '';
+              if (usage.hasCost && typeof usage.costUsd === 'number' && Number.isFinite(usage.costUsd) && usage.costUsd > 0) {
+                return `Est. cost: ${formatUsd(usage.costUsd)}${tokensPart}`;
+              }
+              if (usage.hasCost && usage.costUsd === 0 && typeof reviewModel === 'string' && reviewModel.endsWith(':free')) {
+                return `Est. cost: $0.00${tokensPart}`;
+              }
+              if (totalTokens > 0) {
+                return `Usage: ${formatTokens(totalTokens)} tok`;
+              }
+              return '';
+            };
+
             const markerName = workflowName.replace(/-->/g, '').replace(/[\r\n]/g, ' ').trim();
             const marker = `<!-- opencode-ci-triage: workflow=${markerName} -->`;
 
+            const usageLabel = formatUsageLabel(result.usage, model);
+            const footerParts = [
+              'Analyzed by StudyU Review Bot',
+              `Model: \`${model}\``,
+              `Commit: \`${shortSha}\``,
+            ];
+            if (usageLabel) {
+              footerParts.push(usageLabel);
+            }
+            const footerLine = `<sub>${footerParts.join(' · ')}</sub>`;
+
             const bodyParts = [
-              `### CI Failure Triage: ${workflowName}`,
+              `### StudyU Review Bot: CI Failure Triage (${workflowName})`,
               '',
               `**Verdict:** ${verdictLabel} (${confidence} confidence) | **Commit:** \`${shortSha}\` | [Workflow run](${runUrl})`,
             ];
@@ -753,7 +839,7 @@ jobs:
               result.suggested_fix || 'Inspect the linked workflow logs for details.',
               '',
               '---',
-              `Analyzed by OpenCode (\`${model}\`) on commit \`${shortSha}\``,
+              footerLine,
               marker
             );
 

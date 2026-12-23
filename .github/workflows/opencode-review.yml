@@ -1,4 +1,4 @@
-name: OpenCode PR Review
+name: StudyU Review Bot
 
 on:
   pull_request:
@@ -19,7 +19,7 @@ concurrency:
 
 jobs:
   review:
-    name: Run OpenCode Review
+    name: Review PR
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -220,10 +220,16 @@ jobs:
           if [[ -n "${LAST_REVIEWED_SHA}" ]]; then
             git cat-file -e "${LAST_REVIEWED_SHA}^{commit}" 2>/dev/null || git fetch --no-tags origin "${LAST_REVIEWED_SHA}" 2>/dev/null || true
             if git cat-file -e "${LAST_REVIEWED_SHA}^{commit}" 2>/dev/null && git merge-base --is-ancestor "${LAST_REVIEWED_SHA}" "${HEAD_SHA}"; then
-              EFFECTIVE_MODE="incremental"
-              EFFECTIVE_PREV_SHA="${LAST_REVIEWED_SHA}"
-              DIFF_RANGE="${LAST_REVIEWED_SHA}..${HEAD_SHA}"
-              echo "::notice::Running incremental review for ${DIFF_RANGE}."
+              BASE_LAST="$(git merge-base "${BASE_SHA}" "${LAST_REVIEWED_SHA}" 2>/dev/null || true)"
+              BASE_HEAD="$(git merge-base "${BASE_SHA}" "${HEAD_SHA}" 2>/dev/null || true)"
+              if [[ -n "${BASE_LAST}" && "${BASE_LAST}" == "${BASE_HEAD}" ]]; then
+                EFFECTIVE_MODE="incremental"
+                EFFECTIVE_PREV_SHA="${LAST_REVIEWED_SHA}"
+                DIFF_RANGE="${LAST_REVIEWED_SHA}..${HEAD_SHA}"
+                echo "::notice::Running incremental review for ${DIFF_RANGE}."
+              else
+                echo "::notice::Base branch commits were merged since ${LAST_REVIEWED_SHA}; running full review."
+              fi
             else
               echo "::notice::Previous reviewed commit ${LAST_REVIEWED_SHA} is not an ancestor of ${HEAD_SHA}; running full review."
             fi
@@ -552,6 +558,20 @@ jobs:
 
           const messageTexts = new Map();
           const errors = [];
+          const num = (v) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : 0);
+          const seenSteps = new Set();
+          let stepIdx = 0;
+          const usage = {
+            hasCost: false,
+            costUsd: 0,
+            steps: 0,
+            inputTokens: 0,
+            outputTokens: 0,
+            reasoningTokens: 0,
+            cacheReadTokens: 0,
+            cacheWriteTokens: 0,
+            totalTokens: 0,
+          };
           for (const line of rawEvents.split('\n')) {
             const trimmed = line.trim();
             if (!trimmed) continue;
@@ -564,6 +584,32 @@ jobs:
             if (event?.type === 'text' && event?.part && typeof event.part.text === 'string') {
               const id = event.part.messageID || '__default__';
               messageTexts.set(id, (messageTexts.get(id) || '') + event.part.text);
+            } else if (event?.type === 'step_finish' && event?.part && typeof event.part === 'object') {
+              const part = event.part;
+              const stepKey = part.id || part.messageID || `step-${stepIdx}`;
+              stepIdx += 1;
+              if (seenSteps.has(stepKey)) continue;
+              seenSteps.add(stepKey);
+              if (typeof part.cost === 'number' && Number.isFinite(part.cost) && part.cost >= 0) {
+                usage.hasCost = true;
+                usage.costUsd += part.cost;
+              }
+              if (part.tokens && typeof part.tokens === 'object') {
+                const tokens = part.tokens;
+                const input = num(tokens.input);
+                const output = num(tokens.output);
+                const reasoning = num(tokens.reasoning);
+                const cacheRead = num(tokens.cache?.read);
+                const cacheWrite = num(tokens.cache?.write);
+                const stepTotal = num(tokens.total) || (input + output + reasoning + cacheRead + cacheWrite);
+                usage.inputTokens += input;
+                usage.outputTokens += output;
+                usage.reasoningTokens += reasoning;
+                usage.cacheReadTokens += cacheRead;
+                usage.cacheWriteTokens += cacheWrite;
+                usage.totalTokens += stepTotal;
+              }
+              usage.steps += 1;
             } else if (event?.type === 'error') {
               errors.push(event.error?.message || event.message || JSON.stringify(event));
             }
@@ -694,7 +740,7 @@ jobs:
 
           fs.writeFileSync(
             path.join(tempDir, 'review-result.json'),
-            JSON.stringify({ summary, comments }, null, 2),
+            JSON.stringify({ summary, comments, usage }, null, 2),
             'utf8'
           );
           fs.appendFileSync(process.env.GITHUB_OUTPUT, 'should_publish=true\n', 'utf8');
@@ -810,6 +856,39 @@ jobs:
               }
             }
 
+            const formatTokens = (n) => {
+              if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
+              if (n >= 1_000) return `${(n / 1_000).toFixed(1)}k`;
+              return String(Math.round(n));
+            };
+
+            const formatUsd = (cost) => {
+              if (cost === 0) return '$0.00';
+              if (cost < 0.0001) return '<$0.0001';
+              if (cost < 0.01) return `~$${cost.toFixed(4)}`;
+              if (cost < 1) return `~$${cost.toFixed(3)}`;
+              return `~$${cost.toFixed(2)}`;
+            };
+
+            const formatUsageLabel = (usage, reviewModel) => {
+              if (!usage || typeof usage !== 'object') return '';
+              const totalTokens =
+                typeof usage.totalTokens === 'number' && Number.isFinite(usage.totalTokens) && usage.totalTokens > 0
+                  ? usage.totalTokens
+                  : 0;
+              const tokensPart = totalTokens > 0 ? ` (${formatTokens(totalTokens)} tok)` : '';
+              if (usage.hasCost && typeof usage.costUsd === 'number' && Number.isFinite(usage.costUsd) && usage.costUsd > 0) {
+                return `Est. cost: ${formatUsd(usage.costUsd)}${tokensPart}`;
+              }
+              if (usage.hasCost && usage.costUsd === 0 && typeof reviewModel === 'string' && reviewModel.endsWith(':free')) {
+                return `Est. cost: $0.00${tokensPart}`;
+              }
+              if (totalTokens > 0) {
+                return `Usage: ${formatTokens(totalTokens)} tok`;
+              }
+              return '';
+            };
+
             const formatNotesSection = (notes) =>
               notes.length > 0 ? `\n\n### Additional notes\n\n${notes.join('\n\n')}` : '';
 
@@ -827,17 +906,28 @@ jobs:
                 ? `${inlineComments.length} inline comment(s)`
                 : 'No new inline findings';
 
+            const usageLabel = formatUsageLabel(review.usage, model);
+            const footerParts = [
+              `${modeLabel} on \`${shortSha}\``,
+              `Model: \`${model}\``,
+              findingLabel,
+            ];
+            if (usageLabel) {
+              footerParts.push(usageLabel);
+            }
+            const footerLine = `<sub>${footerParts.join(' · ')}</sub>`;
+
             const baseBody = (review.summary || 'No summary provided.').trim();
             const summaryNotes =
               inlineComments.length === 0 ? formatNotesSection(fallbackNotes) : '';
             const summaryBody = [
-              '### OpenCode PR Review Summary',
+              '### StudyU Review Bot',
               '',
               baseBody,
               summaryNotes,
               '',
               '---',
-              `${modeLabel} on commit \`${shortSha}\` | Model: \`${model}\` | ${findingLabel}`,
+              footerLine,
               summaryMarker,
               commitMarker,
             ]
@@ -845,6 +935,51 @@ jobs:
               .replace(/\n{3,}/g, '\n\n');
 
             const { owner, repo } = context.repo;
+
+            if (inlineComments.length > 0) {
+              const reviewHeader = isIncremental
+                ? `StudyU Review Bot: incremental review for commit \`${shortSha}\` (since \`${prevShort}\`). See the summary comment for the overview.`
+                : `StudyU Review Bot: inline review for commit \`${shortSha}\`. See the summary comment for the overview.`;
+              const reviewBody = `${reviewHeader}${formatNotesSection(fallbackNotes)}\n\n${commitMarker}`;
+
+              try {
+                await github.rest.pulls.createReview({
+                  owner,
+                  repo,
+                  pull_number,
+                  commit_id: headSha,
+                  event: 'COMMENT',
+                  body: reviewBody,
+                  comments: inlineComments,
+                });
+              } catch (err) {
+                if (err?.status === 422) {
+                  core.warning(
+                    'PR review placement failed with HTTP 422; retrying as summary-only review on current head.'
+                  );
+                  const allNotes = [
+                    ...inlineComments.map((c) => {
+                      const range = c.start_line
+                        ? `${c.path}:${c.start_line}-${c.line}`
+                        : `${c.path}:${c.line}`;
+                      return `- \`${range}\`: ${stripSuggestionFence(c.body)}`;
+                    }),
+                    ...fallbackNotes,
+                  ];
+                  await github.rest.pulls.createReview({
+                    owner,
+                    repo,
+                    pull_number,
+                    event: 'COMMENT',
+                    body: `${reviewHeader}${formatNotesSection(allNotes)}\n\n${commitMarker}`,
+                    comments: [],
+                  });
+                } else {
+                  throw err;
+                }
+              }
+            }
+
             const existingComments = await github.paginate(github.rest.issues.listComments, {
               owner,
               repo,
@@ -872,50 +1007,4 @@ jobs:
                 issue_number: pull_number,
                 body: summaryBody,
               });
-            }
-
-            if (inlineComments.length === 0) {
-              return;
-            }
-
-            const reviewHeader = isIncremental
-              ? `Incremental inline review for commit \`${shortSha}\` (since \`${prevShort}\`) — see the updated summary comment above.`
-              : `Inline review comments for commit \`${shortSha}\` — see the summary comment above.`;
-            const reviewBody = `${reviewHeader}${formatNotesSection(fallbackNotes)}\n\n${commitMarker}`;
-
-            try {
-              await github.rest.pulls.createReview({
-                owner,
-                repo,
-                pull_number,
-                commit_id: headSha,
-                event: 'COMMENT',
-                body: reviewBody,
-                comments: inlineComments,
-              });
-            } catch (err) {
-              if (err?.status === 422) {
-                core.warning(
-                  'PR review placement failed with HTTP 422; retrying as summary-only review on current head.'
-                );
-                const allNotes = [
-                  ...inlineComments.map((c) => {
-                    const range = c.start_line
-                      ? `${c.path}:${c.start_line}-${c.line}`
-                      : `${c.path}:${c.line}`;
-                    return `- \`${range}\`: ${stripSuggestionFence(c.body)}`;
-                  }),
-                  ...fallbackNotes,
-                ];
-                await github.rest.pulls.createReview({
-                  owner,
-                  repo,
-                  pull_number,
-                  event: 'COMMENT',
-                  body: `${reviewHeader}${formatNotesSection(allNotes)}\n\n${commitMarker}`,
-                  comments: [],
-                });
-                return;
-              }
-              throw err;
             }
