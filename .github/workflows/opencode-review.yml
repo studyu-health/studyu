@@ -48,20 +48,20 @@ jobs:
         shell: bash
         env:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
-          OPENCODE_REVIEW_MODEL: ${{ vars.OPENCODE_REVIEW_MODEL }}
+          OPENROUTER_MODEL: ${{ vars.OPENROUTER_MODEL }}
         run: |
           set -euo pipefail
           if [[ -z "${OPENROUTER_API_KEY}" ]]; then
             echo "::error::Missing required repository secret: OPENROUTER_API_KEY" >&2
             exit 1
           fi
-          MODEL="$(printf '%s' "${OPENCODE_REVIEW_MODEL}" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
+          MODEL="$(printf '%s' "${OPENROUTER_MODEL}" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
           if [[ -z "${MODEL}" ]]; then
-            echo "::error::Missing required repository variable: OPENCODE_REVIEW_MODEL" >&2
+            echo "::error::Missing required repository variable: OPENROUTER_MODEL" >&2
             exit 1
           fi
           if [[ "${MODEL}" =~ [[:space:]] ]]; then
-            echo "::error::OPENCODE_REVIEW_MODEL must not contain whitespace or newlines." >&2
+            echo "::error::OPENROUTER_MODEL must not contain whitespace or newlines." >&2
             exit 1
           fi
           if [[ "${MODEL}" != openrouter/* ]]; then
