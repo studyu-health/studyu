@@ -24,6 +24,7 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: read
+      issues: read
       pull-requests: read
     if: >-
       (
@@ -41,6 +42,8 @@ jobs:
       should_publish: ${{ steps.parse.outputs.should_publish }}
       pr_number: ${{ steps.pr.outputs.pr_number }}
       head_sha: ${{ steps.pr.outputs.head_sha }}
+      review_mode: ${{ steps.diff.outputs.effective_mode }}
+      prev_sha: ${{ steps.diff.outputs.effective_prev_sha }}
       model: ${{ steps.config.outputs.model }}
     steps:
       - name: Verify OpenCode configuration
@@ -120,10 +123,71 @@ jobs:
               'utf8'
             );
 
+            let lastReviewedSha = '';
+            if (context.eventName === 'pull_request' && context.payload.action === 'synchronize') {
+              try {
+                const { owner, repo } = context.repo;
+                const commitMarkerRe = /<!-- opencode-review: commit=([0-9a-f]{40}) -->/i;
+                const candidates = [];
+
+                const comments = await github.paginate(github.rest.issues.listComments, {
+                  owner,
+                  repo,
+                  issue_number: pr.number,
+                  per_page: 100,
+                });
+                for (const comment of comments) {
+                  if (
+                    comment.user?.login === 'github-actions[bot]' &&
+                    typeof comment.body === 'string' &&
+                    comment.body.includes('<!-- opencode-review-summary -->')
+                  ) {
+                    const match = commitMarkerRe.exec(comment.body);
+                    if (match) {
+                      candidates.push({
+                        sha: match[1].toLowerCase(),
+                        time: Date.parse(comment.updated_at || comment.created_at || '') || 0,
+                      });
+                    }
+                  }
+                }
+
+                const reviews = await github.paginate(github.rest.pulls.listReviews, {
+                  owner,
+                  repo,
+                  pull_number: pr.number,
+                  per_page: 100,
+                });
+                for (const review of reviews) {
+                  if (
+                    review.user?.login === 'github-actions[bot]' &&
+                    typeof review.body === 'string'
+                  ) {
+                    const match = commitMarkerRe.exec(review.body);
+                    if (match) {
+                      candidates.push({
+                        sha: match[1].toLowerCase(),
+                        time: Date.parse(review.submitted_at || '') || 0,
+                      });
+                    }
+                  }
+                }
+
+                candidates.sort((a, b) => b.time - a.time);
+                const latest = candidates[0];
+                if (latest && latest.sha !== pr.head.sha.toLowerCase()) {
+                  lastReviewedSha = latest.sha;
+                }
+              } catch (err) {
+                core.warning(`Failed to look up previous review commit (${err.message}); running full review.`);
+              }
+            }
+
             core.setOutput('should_run', 'true');
             core.setOutput('pr_number', String(pr.number));
             core.setOutput('base_sha', pr.base.sha);
             core.setOutput('head_sha', pr.head.sha);
+            core.setOutput('last_reviewed_sha', lastReviewedSha);
 
       - name: Checkout PR head
         if: steps.pr.outputs.should_run == 'true'
@@ -140,14 +204,33 @@ jobs:
         env:
           BASE_SHA: ${{ steps.pr.outputs.base_sha }}
           HEAD_SHA: ${{ steps.pr.outputs.head_sha }}
+          LAST_REVIEWED_SHA: ${{ steps.pr.outputs.last_reviewed_sha }}
         run: |
           set -euo pipefail
           git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null || git fetch --no-tags origin "${BASE_SHA}"
           git cat-file -e "${HEAD_SHA}^{commit}" 2>/dev/null || git fetch --no-tags origin "${HEAD_SHA}"
 
-          git -c core.quotePath=false diff --stat "${BASE_SHA}...${HEAD_SHA}" > "${RUNNER_TEMP}/pr.stat"
+          git -c core.quotePath=false diff --stat "${BASE_SHA}...${HEAD_SHA}" > "${RUNNER_TEMP}/pr-full.stat"
           git -c core.quotePath=false diff --unified=3 --no-color "${BASE_SHA}...${HEAD_SHA}" > "${RUNNER_TEMP}/pr-full.diff"
-          git -c core.quotePath=false diff --unified=3 --no-color "${BASE_SHA}...${HEAD_SHA}" -- \
+
+          EFFECTIVE_MODE="full"
+          EFFECTIVE_PREV_SHA=""
+          DIFF_RANGE="${BASE_SHA}...${HEAD_SHA}"
+
+          if [[ -n "${LAST_REVIEWED_SHA}" ]]; then
+            git cat-file -e "${LAST_REVIEWED_SHA}^{commit}" 2>/dev/null || git fetch --no-tags origin "${LAST_REVIEWED_SHA}" 2>/dev/null || true
+            if git cat-file -e "${LAST_REVIEWED_SHA}^{commit}" 2>/dev/null && git merge-base --is-ancestor "${LAST_REVIEWED_SHA}" "${HEAD_SHA}"; then
+              EFFECTIVE_MODE="incremental"
+              EFFECTIVE_PREV_SHA="${LAST_REVIEWED_SHA}"
+              DIFF_RANGE="${LAST_REVIEWED_SHA}..${HEAD_SHA}"
+              echo "::notice::Running incremental review for ${DIFF_RANGE}."
+            else
+              echo "::notice::Previous reviewed commit ${LAST_REVIEWED_SHA} is not an ancestor of ${HEAD_SHA}; running full review."
+            fi
+          fi
+
+          git -c core.quotePath=false diff --stat "${DIFF_RANGE}" > "${RUNNER_TEMP}/pr.stat"
+          git -c core.quotePath=false diff --unified=3 --no-color "${DIFF_RANGE}" -- \
             . \
             ':!*.g.dart' \
             ':!*.freezed.dart' \
@@ -165,6 +248,9 @@ jobs:
             ':!*.ico' \
             ':!*.pdf' \
             > "${RUNNER_TEMP}/pr-filtered.diff"
+
+          echo "effective_mode=${EFFECTIVE_MODE}" >> "${GITHUB_OUTPUT}"
+          echo "effective_prev_sha=${EFFECTIVE_PREV_SHA}" >> "${GITHUB_OUTPUT}"
 
           if [[ ! -s "${RUNNER_TEMP}/pr-filtered.diff" ]]; then
             echo "::notice::No reviewable diff remained after excluding generated, lock, and binary files."
@@ -319,6 +405,9 @@ jobs:
         shell: bash
         env:
           CUSTOM_PROMPT: ${{ vars.OPENCODE_REVIEW_PROMPT }}
+          REVIEW_MODE: ${{ steps.diff.outputs.effective_mode }}
+          PREV_SHA: ${{ steps.diff.outputs.effective_prev_sha }}
+          HEAD_SHA: ${{ steps.pr.outputs.head_sha }}
         run: |
           set -euo pipefail
           node <<'EOF'
@@ -328,7 +417,16 @@ jobs:
           const tempDir = process.env.RUNNER_TEMP;
           const meta = JSON.parse(fs.readFileSync(path.join(tempDir, 'pr-meta.json'), 'utf8'));
           const diffStat = fs.readFileSync(path.join(tempDir, 'pr.stat'), 'utf8').trim();
+          const fullDiffStatPath = path.join(tempDir, 'pr-full.stat');
+          const fullDiffStat = fs.existsSync(fullDiffStatPath)
+            ? fs.readFileSync(fullDiffStatPath, 'utf8').trim()
+            : diffStat;
           const customPrompt = (process.env.CUSTOM_PROMPT || '').trim();
+          const reviewMode = (process.env.REVIEW_MODE || 'full').trim();
+          const prevSha = (process.env.PREV_SHA || '').trim();
+          const headSha = (process.env.HEAD_SHA || '').trim();
+          const prevShort = prevSha.slice(0, 7);
+          const headShort = headSha.slice(0, 7);
 
           const defaultInstructions = [
             'Review this StudyU pull request following AGENTS.md and the `code-review` skill.',
@@ -339,11 +437,30 @@ jobs:
             'Format each comment body using Conventional Comments (for example: "**issue (blocking):** ...", "**suggestion (non-blocking):** ...", "**question (non-blocking):** ...").',
           ].join('\n');
 
+          const MAX_DESC_CHARS = 20000;
+          const HEAD_DESC_CHARS = 13000;
+          const TAIL_DESC_CHARS = 6500;
           const description = (meta.body || '').trim();
           const truncatedDescription =
-            description.length > 8000
-              ? `${description.slice(0, 8000)}\n\n[PR description truncated at 8,000 characters.]`
+            description.length > MAX_DESC_CHARS
+              ? `${description.slice(0, HEAD_DESC_CHARS)}\n\n[...middle of PR description omitted...]\n\n${description.slice(-TAIL_DESC_CHARS)}`
               : description || '(No PR description provided.)';
+
+          const scopeSection =
+            reviewMode === 'incremental' && prevShort
+              ? [
+                  '',
+                  '## Incremental Review Scope',
+                  `This is an incremental re-review on commit \`${headShort}\`. The attached \`pr.diff\` contains only changes introduced since the previous reviewed commit \`${prevShort}\` (\`${prevShort}..${headShort}\`).`,
+                  '- Post inline comments only on newly introduced or remaining defects in this incremental diff.',
+                  '- Keep `summary` to a concise, up-to-date overview of the whole PR (2 to 4 sentences) plus what changed in this update.',
+                  '',
+                  '### Full PR Diff Stat',
+                  '```text',
+                  fullDiffStat || '(empty)',
+                  '```',
+                ]
+              : [];
 
           const prompt = [
             '## Setup',
@@ -351,6 +468,7 @@ jobs:
             '',
             '## Review Instructions',
             customPrompt || defaultInstructions,
+            ...scopeSection,
             '',
             '## Pull Request Context',
             `- PR: #${meta.number}`,
@@ -360,7 +478,7 @@ jobs:
             '### PR Description',
             truncatedDescription,
             '',
-            '### Diff Stat',
+            reviewMode === 'incremental' ? '### Incremental Diff Stat' : '### Diff Stat',
             '```text',
             diffStat || '(empty)',
             '```',
@@ -600,6 +718,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
+      issues: write
       pull-requests: write
     steps:
       - name: Download review artifacts
@@ -613,6 +732,8 @@ jobs:
         env:
           PR_NUMBER: ${{ needs.review.outputs.pr_number }}
           HEAD_SHA: ${{ needs.review.outputs.head_sha }}
+          REVIEW_MODE: ${{ needs.review.outputs.review_mode }}
+          PREV_SHA: ${{ needs.review.outputs.prev_sha }}
           REVIEW_MODEL: ${{ needs.review.outputs.model }}
           ARTIFACT_DIR: ${{ runner.temp }}/review-artifacts
         with:
@@ -692,11 +813,76 @@ jobs:
             const formatNotesSection = (notes) =>
               notes.length > 0 ? `\n\n### Additional notes\n\n${notes.join('\n\n')}` : '';
 
-            const footer = `\n\n---\nReviewed by OpenCode (\`${model}\`) on commit \`${shortSha}\`\n<!-- opencode-review: commit=${headSha} -->`;
+            const reviewMode = (process.env.REVIEW_MODE || 'full').trim();
+            const prevSha = (process.env.PREV_SHA || '').trim();
+            const prevShort = prevSha.slice(0, 7);
+            const isIncremental = reviewMode === 'incremental' && Boolean(prevShort);
+            const summaryMarker = '<!-- opencode-review-summary -->';
+            const commitMarker = `<!-- opencode-review: commit=${headSha} -->`;
+            const modeLabel = isIncremental
+              ? `Incremental review since \`${prevShort}\``
+              : 'Full review';
+            const findingLabel =
+              inlineComments.length > 0
+                ? `${inlineComments.length} inline comment(s)`
+                : 'No new inline findings';
+
             const baseBody = (review.summary || 'No summary provided.').trim();
-            const body = `${baseBody}${formatNotesSection(fallbackNotes)}${footer}`;
+            const summaryNotes =
+              inlineComments.length === 0 ? formatNotesSection(fallbackNotes) : '';
+            const summaryBody = [
+              '### OpenCode PR Review Summary',
+              '',
+              baseBody,
+              summaryNotes,
+              '',
+              '---',
+              `${modeLabel} on commit \`${shortSha}\` | Model: \`${model}\` | ${findingLabel}`,
+              summaryMarker,
+              commitMarker,
+            ]
+              .join('\n')
+              .replace(/\n{3,}/g, '\n\n');
 
             const { owner, repo } = context.repo;
+            const existingComments = await github.paginate(github.rest.issues.listComments, {
+              owner,
+              repo,
+              issue_number: pull_number,
+              per_page: 100,
+            });
+            const existingSummary = existingComments.find(
+              (comment) =>
+                comment.user?.login === 'github-actions[bot]' &&
+                typeof comment.body === 'string' &&
+                comment.body.includes(summaryMarker)
+            );
+
+            if (existingSummary) {
+              await github.rest.issues.updateComment({
+                owner,
+                repo,
+                comment_id: existingSummary.id,
+                body: summaryBody,
+              });
+            } else {
+              await github.rest.issues.createComment({
+                owner,
+                repo,
+                issue_number: pull_number,
+                body: summaryBody,
+              });
+            }
+
+            if (inlineComments.length === 0) {
+              return;
+            }
+
+            const reviewHeader = isIncremental
+              ? `Incremental inline review for commit \`${shortSha}\` (since \`${prevShort}\`) — see the updated summary comment above.`
+              : `Inline review comments for commit \`${shortSha}\` — see the summary comment above.`;
+            const reviewBody = `${reviewHeader}${formatNotesSection(fallbackNotes)}\n\n${commitMarker}`;
+
             try {
               await github.rest.pulls.createReview({
                 owner,
@@ -704,7 +890,7 @@ jobs:
                 pull_number,
                 commit_id: headSha,
                 event: 'COMMENT',
-                body,
+                body: reviewBody,
                 comments: inlineComments,
               });
             } catch (err) {
@@ -726,7 +912,7 @@ jobs:
                   repo,
                   pull_number,
                   event: 'COMMENT',
-                  body: `${baseBody}${formatNotesSection(allNotes)}${footer}`,
+                  body: `${reviewHeader}${formatNotesSection(allNotes)}\n\n${commitMarker}`,
                   comments: [],
                 });
                 return;

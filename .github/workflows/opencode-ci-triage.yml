@@ -28,7 +28,8 @@ jobs:
       actions: read
       pull-requests: read
     if: >-
-      github.event.workflow_run.conclusion == 'failure' &&
+      (github.event.workflow_run.conclusion == 'failure' ||
+        github.event.workflow_run.conclusion == 'timed_out') &&
       github.event.workflow_run.head_repository.full_name == github.repository &&
       github.event.workflow_run.actor.login != 'dependabot[bot]'
     outputs:
@@ -128,11 +129,11 @@ jobs:
               per_page: 100,
             });
             const failedJobs = (jobsData.jobs || [])
-              .filter((job) => job.conclusion === 'failure')
+              .filter((job) => job.conclusion === 'failure' || job.conclusion === 'timed_out')
               .slice(0, 5);
 
             if (failedJobs.length === 0) {
-              core.notice(`No failed jobs found for ${run.name} run ${run.id}; skipping triage.`);
+              core.notice(`No failed or timed-out jobs found for ${run.name} run ${run.id}; skipping triage.`);
               core.setOutput('should_run', 'false');
               return;
             }
@@ -208,8 +209,10 @@ jobs:
 
             for (const job of failedJobs) {
               const failedSteps = (job.steps || [])
-                .filter((step) => step.conclusion === 'failure')
-                .map((step) => step.name);
+                .filter((step) => step.conclusion === 'failure' || step.conclusion === 'timed_out')
+                .map((step) =>
+                  step.conclusion === 'timed_out' ? `${step.name} (timed out)` : step.name
+                );
               jobSummaries.push({
                 name: job.name,
                 htmlUrl: job.html_url || run.html_url,
@@ -764,7 +767,10 @@ jobs:
               per_page: 100,
             });
             const existing = existingComments.find(
-              (comment) => typeof comment.body === 'string' && comment.body.includes(marker)
+              (comment) =>
+                comment.user?.login === 'github-actions[bot]' &&
+                typeof comment.body === 'string' &&
+                comment.body.includes(marker)
             );
 
             if (existing) {
