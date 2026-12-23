@@ -6,9 +6,15 @@ class const FieldHint(final String text, {super.key}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    // InputDecorator applies this limit to hintText only.
+    final maxLines = context
+        .findAncestorWidgetOfExactType<TextField>()
+        ?.maxLines;
     return ExcludeSemantics(
       child: Text(
         text,
+        maxLines: maxLines,
+        overflow: maxLines == null ? null : TextOverflow.ellipsis,
         style: theme.textTheme.bodyLarge!.merge(
           theme.inputDecorationTheme.hintStyle,
         ),
