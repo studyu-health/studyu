@@ -923,8 +923,8 @@ jobs:
             const summaryMarker = '<!-- opencode-review-summary -->';
             const commitMarker = reviewParsed ? `<!-- opencode-review: commit=${headSha} -->` : '';
             const runMarker = `<!-- opencode-review-run: ${context.runId} -->`;
-            const modeLabel = isIncremental
-              ? `Incremental review since \`${prevShort}\``
+            const scopeLabel = isIncremental
+              ? `Incremental since \`${prevShort}\``
               : 'Full review';
             const findingLabel =
               inlineComments.length > 0
@@ -932,11 +932,7 @@ jobs:
                 : 'No new inline findings';
 
             const usageLabel = formatUsageLabel(review.usage, model);
-            const footerParts = [
-              `${modeLabel} on \`${shortSha}\``,
-              `Model: \`${model}\``,
-              findingLabel,
-            ];
+            const footerParts = [`Model: \`${model}\``];
             if (usageLabel) {
               footerParts.push(usageLabel);
             }
@@ -959,25 +955,65 @@ jobs:
               );
             }
             const noticeBlock = notices.length > 0 ? `\n\n${notices.join('\n\n')}` : '';
-            const summaryLines = [
-              '### StudyU Review Bot',
-              '',
-              baseBody,
-              summaryNotes,
-              noticeBlock,
-              '',
-              '---',
-              footerLine,
-              summaryMarker,
-            ];
-            if (commitMarker) {
-              summaryLines.push(commitMarker);
-            }
-            const summaryBody = summaryLines.join('\n').replace(/\n{3,}/g, '\n\n');
+
+            const buildSummaryBody = (markerForSummary) => {
+              const summaryLines = [
+                '## StudyU Review Bot: PR Summary',
+                '',
+                `> **Commit:** \`${shortSha}\` | **Scope:** ${scopeLabel} | **Findings:** ${findingLabel}`,
+                '',
+                baseBody,
+                summaryNotes,
+                noticeBlock,
+                '',
+                '---',
+                footerLine,
+                summaryMarker,
+              ];
+              if (markerForSummary) {
+                summaryLines.push(markerForSummary);
+              }
+              return summaryLines.join('\n').replace(/\n{3,}/g, '\n\n');
+            };
 
             const { owner, repo } = context.repo;
+            const existingComments = await github.paginate(github.rest.issues.listComments, {
+              owner,
+              repo,
+              issue_number: pull_number,
+              per_page: 100,
+            });
+            const existingSummary = existingComments.find(
+              (comment) =>
+                comment.user?.login === 'github-actions[bot]' &&
+                typeof comment.body === 'string' &&
+                comment.body.includes(summaryMarker)
+            );
+
+            const prevCommitMatch =
+              typeof existingSummary?.body === 'string'
+                ? /<!-- opencode-review: commit=([0-9a-f]{40}) -->/i.exec(existingSummary.body)
+                : null;
+            const preservedCommitMarker = prevCommitMatch
+              ? `<!-- opencode-review: commit=${prevCommitMatch[1].toLowerCase()} -->`
+              : '';
+            const summaryCommitMarker = reviewParsed ? commitMarker : preservedCommitMarker;
+
+            let summaryCommentId = existingSummary?.id || null;
+            let summaryUrl = existingSummary?.html_url || '';
 
             if (inlineComments.length > 0) {
+              if (!summaryCommentId) {
+                const { data: createdSummary } = await github.rest.issues.createComment({
+                  owner,
+                  repo,
+                  issue_number: pull_number,
+                  body: buildSummaryBody(''),
+                });
+                summaryCommentId = createdSummary.id;
+                summaryUrl = createdSummary.html_url || '';
+              }
+
               const existingReviews = await github.paginate(github.rest.pulls.listReviews, {
                 owner,
                 repo,
@@ -996,9 +1032,12 @@ jobs:
                   `Inline review for run ${context.runId} already exists; skipping duplicate createReview.`
                 );
               } else {
+                const summaryRef = summaryUrl
+                  ? `[PR summary comment](${summaryUrl})`
+                  : 'PR summary comment';
                 const reviewHeader = isIncremental
-                  ? `StudyU Review Bot: incremental review for commit \`${shortSha}\` (since \`${prevShort}\`). See the summary comment for the overview.`
-                  : `StudyU Review Bot: inline review for commit \`${shortSha}\`. See the summary comment for the overview.`;
+                  ? `StudyU Review Bot: incremental review for commit \`${shortSha}\` (since \`${prevShort}\`). See the ${summaryRef} for the overview.`
+                  : `StudyU Review Bot: inline review for commit \`${shortSha}\`. See the ${summaryRef} for the overview.`;
                 const reviewMarkers = [runMarker, commitMarker].filter(Boolean).join('\n');
                 const reviewBody = `${reviewHeader}${formatNotesSection(fallbackNotes)}\n\n${reviewMarkers}`;
 
@@ -1039,33 +1078,27 @@ jobs:
                   }
                 }
               }
-            }
 
-            const existingComments = await github.paginate(github.rest.issues.listComments, {
-              owner,
-              repo,
-              issue_number: pull_number,
-              per_page: 100,
-            });
-            const existingSummary = existingComments.find(
-              (comment) =>
-                comment.user?.login === 'github-actions[bot]' &&
-                typeof comment.body === 'string' &&
-                comment.body.includes(summaryMarker)
-            );
-
-            if (existingSummary) {
+              if (existingSummary || summaryCommitMarker) {
+                await github.rest.issues.updateComment({
+                  owner,
+                  repo,
+                  comment_id: summaryCommentId,
+                  body: buildSummaryBody(summaryCommitMarker),
+                });
+              }
+            } else if (summaryCommentId) {
               await github.rest.issues.updateComment({
                 owner,
                 repo,
-                comment_id: existingSummary.id,
-                body: summaryBody,
+                comment_id: summaryCommentId,
+                body: buildSummaryBody(summaryCommitMarker),
               });
             } else {
               await github.rest.issues.createComment({
                 owner,
                 repo,
                 issue_number: pull_number,
-                body: summaryBody,
+                body: buildSummaryBody(summaryCommitMarker),
               });
             }
