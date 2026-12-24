@@ -13,15 +13,14 @@ on:
 
 permissions: {}
 
-concurrency:
-  group: opencode-review-${{ github.event.pull_request.number || github.event.issue.number }}
-  cancel-in-progress: true
-
 jobs:
   review:
     name: Review PR
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    concurrency:
+      group: opencode-review-${{ github.event.pull_request.number || github.event.issue.number }}
+      cancel-in-progress: true
     permissions:
       contents: read
       issues: read
@@ -274,7 +273,8 @@ jobs:
             '\n\n[Diff truncated at 200 KB. Use read, glob, and grep tools to inspect additional changed files.]\n';
 
           const filtered = fs.readFileSync(path.join(tempDir, 'pr-filtered.diff'));
-          if (filtered.length > MAX_DIFF_BYTES) {
+          const diffTruncated = filtered.length > MAX_DIFF_BYTES;
+          if (diffTruncated) {
             let cut = MAX_DIFF_BYTES;
             while (cut > 0 && (filtered[cut] & 0xc0) === 0x80) {
               cut -= 1;
@@ -287,6 +287,11 @@ jobs:
           } else {
             fs.writeFileSync(path.join(tempDir, 'pr.diff'), filtered);
           }
+          fs.appendFileSync(
+            process.env.GITHUB_OUTPUT,
+            `diff_truncated=${diffTruncated}\n`,
+            'utf8'
+          );
 
           const fullDiff = fs.readFileSync(path.join(tempDir, 'pr-full.diff'), 'utf8');
           const hunks = Object.create(null);
@@ -547,6 +552,8 @@ jobs:
         id: parse
         if: steps.diff.outputs.has_diff == 'true'
         shell: bash
+        env:
+          DIFF_TRUNCATED: ${{ steps.diff.outputs.diff_truncated }}
         run: |
           set -euo pipefail
           node <<'EOF'
@@ -700,6 +707,8 @@ jobs:
           };
 
           const parsed = extractReview(lastMessageText) || extractReview(allText);
+          const reviewParsed = Boolean(parsed);
+          const diffTruncated = process.env.DIFF_TRUNCATED === 'true';
           let summary;
           let comments = [];
 
@@ -740,7 +749,11 @@ jobs:
 
           fs.writeFileSync(
             path.join(tempDir, 'review-result.json'),
-            JSON.stringify({ summary, comments, usage }, null, 2),
+            JSON.stringify(
+              { summary, comments, usage, parsed: reviewParsed, diffTruncated },
+              null,
+              2
+            ),
             'utf8'
           );
           fs.appendFileSync(process.env.GITHUB_OUTPUT, 'should_publish=true\n', 'utf8');
@@ -763,6 +776,9 @@ jobs:
     if: needs.review.outputs.should_publish == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    concurrency:
+      group: opencode-review-publish-${{ github.event.pull_request.number || github.event.issue.number }}
+      cancel-in-progress: false
     permissions:
       issues: write
       pull-requests: write
@@ -801,6 +817,11 @@ jobs:
             );
 
             const stripSuggestionFence = (text) => text.replace(/```suggestion\b/g, '```');
+            const stripControlMarkers = (text) =>
+              String(text || '').replace(
+                /<!--\s*opencode-(?:review(?:-summary|-run:\s*[^>]*|:\s*commit=[^>]*)|ci-triage:[^>]*)\s*-->/gi,
+                ''
+              );
 
             const findHunk = (fileHunks, line) => {
               if (!Array.isArray(fileHunks)) return null;
@@ -826,7 +847,9 @@ jobs:
                 const range = hasStartLine
                   ? `${comment.path}:${comment.start_line}-${comment.line}`
                   : `${comment.path}:${comment.line}`;
-                fallbackNotes.push(`- \`${range}\`: ${stripSuggestionFence(comment.body)}`);
+                fallbackNotes.push(
+                  `- \`${range}\`: ${stripControlMarkers(stripSuggestionFence(comment.body))}`
+                );
                 continue;
               }
 
@@ -896,8 +919,10 @@ jobs:
             const prevSha = (process.env.PREV_SHA || '').trim();
             const prevShort = prevSha.slice(0, 7);
             const isIncremental = reviewMode === 'incremental' && Boolean(prevShort);
+            const reviewParsed = review.parsed === true;
             const summaryMarker = '<!-- opencode-review-summary -->';
-            const commitMarker = `<!-- opencode-review: commit=${headSha} -->`;
+            const commitMarker = reviewParsed ? `<!-- opencode-review: commit=${headSha} -->` : '';
+            const runMarker = `<!-- opencode-review-run: ${context.runId} -->`;
             const modeLabel = isIncremental
               ? `Incremental review since \`${prevShort}\``
               : 'Full review';
@@ -917,65 +942,101 @@ jobs:
             }
             const footerLine = `<sub>${footerParts.join(' · ')}</sub>`;
 
-            const baseBody = (review.summary || 'No summary provided.').trim();
+            const baseBody =
+              stripControlMarkers(review.summary || 'No summary provided.').trim() ||
+              'No summary provided.';
             const summaryNotes =
               inlineComments.length === 0 ? formatNotesSection(fallbackNotes) : '';
-            const summaryBody = [
+            const notices = [];
+            if (!reviewParsed) {
+              notices.push(
+                `> Note: StudyU Review Bot returned unstructured output for commit \`${shortSha}\`. The incremental review baseline was not advanced.`
+              );
+            }
+            if (review.diffTruncated === true) {
+              notices.push(
+                '> Note: The attached diff exceeded 200 KB and was truncated. Files past the cutoff were only reviewed if inspected via repository tools.'
+              );
+            }
+            const noticeBlock = notices.length > 0 ? `\n\n${notices.join('\n\n')}` : '';
+            const summaryLines = [
               '### StudyU Review Bot',
               '',
               baseBody,
               summaryNotes,
+              noticeBlock,
               '',
               '---',
               footerLine,
               summaryMarker,
-              commitMarker,
-            ]
-              .join('\n')
-              .replace(/\n{3,}/g, '\n\n');
+            ];
+            if (commitMarker) {
+              summaryLines.push(commitMarker);
+            }
+            const summaryBody = summaryLines.join('\n').replace(/\n{3,}/g, '\n\n');
 
             const { owner, repo } = context.repo;
 
             if (inlineComments.length > 0) {
-              const reviewHeader = isIncremental
-                ? `StudyU Review Bot: incremental review for commit \`${shortSha}\` (since \`${prevShort}\`). See the summary comment for the overview.`
-                : `StudyU Review Bot: inline review for commit \`${shortSha}\`. See the summary comment for the overview.`;
-              const reviewBody = `${reviewHeader}${formatNotesSection(fallbackNotes)}\n\n${commitMarker}`;
+              const existingReviews = await github.paginate(github.rest.pulls.listReviews, {
+                owner,
+                repo,
+                pull_number,
+                per_page: 100,
+              });
+              const alreadyPosted = existingReviews.some(
+                (existingReview) =>
+                  existingReview.user?.login === 'github-actions[bot]' &&
+                  typeof existingReview.body === 'string' &&
+                  existingReview.body.includes(runMarker)
+              );
 
-              try {
-                await github.rest.pulls.createReview({
-                  owner,
-                  repo,
-                  pull_number,
-                  commit_id: headSha,
-                  event: 'COMMENT',
-                  body: reviewBody,
-                  comments: inlineComments,
-                });
-              } catch (err) {
-                if (err?.status === 422) {
-                  core.warning(
-                    'PR review placement failed with HTTP 422; retrying as summary-only review on current head.'
-                  );
-                  const allNotes = [
-                    ...inlineComments.map((c) => {
-                      const range = c.start_line
-                        ? `${c.path}:${c.start_line}-${c.line}`
-                        : `${c.path}:${c.line}`;
-                      return `- \`${range}\`: ${stripSuggestionFence(c.body)}`;
-                    }),
-                    ...fallbackNotes,
-                  ];
+              if (alreadyPosted) {
+                core.notice(
+                  `Inline review for run ${context.runId} already exists; skipping duplicate createReview.`
+                );
+              } else {
+                const reviewHeader = isIncremental
+                  ? `StudyU Review Bot: incremental review for commit \`${shortSha}\` (since \`${prevShort}\`). See the summary comment for the overview.`
+                  : `StudyU Review Bot: inline review for commit \`${shortSha}\`. See the summary comment for the overview.`;
+                const reviewMarkers = [runMarker, commitMarker].filter(Boolean).join('\n');
+                const reviewBody = `${reviewHeader}${formatNotesSection(fallbackNotes)}\n\n${reviewMarkers}`;
+
+                try {
                   await github.rest.pulls.createReview({
                     owner,
                     repo,
                     pull_number,
+                    commit_id: headSha,
                     event: 'COMMENT',
-                    body: `${reviewHeader}${formatNotesSection(allNotes)}\n\n${commitMarker}`,
-                    comments: [],
+                    body: reviewBody,
+                    comments: inlineComments,
                   });
-                } else {
-                  throw err;
+                } catch (err) {
+                  if (err?.status === 422) {
+                    core.warning(
+                      'PR review placement failed with HTTP 422; retrying as summary-only review on current head.'
+                    );
+                    const allNotes = [
+                      ...inlineComments.map((c) => {
+                        const range = c.start_line
+                          ? `${c.path}:${c.start_line}-${c.line}`
+                          : `${c.path}:${c.line}`;
+                        return `- \`${range}\`: ${stripControlMarkers(stripSuggestionFence(c.body))}`;
+                      }),
+                      ...fallbackNotes,
+                    ];
+                    await github.rest.pulls.createReview({
+                      owner,
+                      repo,
+                      pull_number,
+                      event: 'COMMENT',
+                      body: `${reviewHeader}${formatNotesSection(allNotes)}\n\n${reviewMarkers}`,
+                      comments: [],
+                    });
+                  } else {
+                    throw err;
+                  }
                 }
               }
             }

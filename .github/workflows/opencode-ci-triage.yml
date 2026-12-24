@@ -78,23 +78,7 @@ jobs:
                 }
               }
 
-              // 2. Check PRs associated with the exact commit SHA (covers on: push workflows)
-              try {
-                const { data: associated } =
-                  await github.rest.repos.listPullRequestsAssociatedWithCommit({
-                    owner,
-                    repo,
-                    commit_sha: headSha,
-                    per_page: 20,
-                  });
-                for (const candidate of associated) {
-                  if (isEligiblePr(candidate)) return candidate;
-                }
-              } catch (err) {
-                core.warning(`Failed to list PRs for commit ${headSha}: ${err.message}`);
-              }
-
-              // 3. Fallback to open PRs matching head branch
+              // 2. Check open PRs matching head branch before commit-SHA lookup
               if (headBranch) {
                 try {
                   const { data: branchPrs } = await github.rest.pulls.list({
@@ -110,6 +94,29 @@ jobs:
                 } catch (err) {
                   core.warning(`Failed to list PRs for branch ${headBranch}: ${err.message}`);
                 }
+              }
+
+              // 3. Fallback to PRs associated with the exact commit SHA (covers on: push workflows)
+              try {
+                const { data: associated } =
+                  await github.rest.repos.listPullRequestsAssociatedWithCommit({
+                    owner,
+                    repo,
+                    commit_sha: headSha,
+                    per_page: 20,
+                  });
+                if (headBranch) {
+                  for (const candidate of associated) {
+                    if (candidate.head?.ref === headBranch && isEligiblePr(candidate)) {
+                      return candidate;
+                    }
+                  }
+                }
+                for (const candidate of associated) {
+                  if (isEligiblePr(candidate)) return candidate;
+                }
+              } catch (err) {
+                core.warning(`Failed to list PRs for commit ${headSha}: ${err.message}`);
               }
 
               return null;
@@ -749,6 +756,30 @@ jobs:
             const runUrl = process.env.RUN_URL;
             const model = process.env.REVIEW_MODEL;
             const shortSha = headSha.slice(0, 7);
+            const { owner, repo } = context.repo;
+
+            const { data: currentPr } = await github.rest.pulls.get({
+              owner,
+              repo,
+              pull_number: issue_number,
+            });
+            if (
+              currentPr.state !== 'open' ||
+              currentPr.draft ||
+              currentPr.head?.sha !== headSha ||
+              currentPr.head?.repo?.full_name !== `${owner}/${repo}`
+            ) {
+              core.notice(
+                `Skipping stale CI triage comment for PR #${issue_number} (state=${currentPr.state}, draft=${currentPr.draft}, head=${currentPr.head?.sha}).`
+              );
+              return;
+            }
+
+            const stripControlMarkers = (text) =>
+              String(text || '').replace(
+                /<!--\s*opencode-(?:review(?:-summary|-run:\s*[^>]*|:\s*commit=[^>]*)|ci-triage:[^>]*)\s*-->/gi,
+                ''
+              );
 
             const result = JSON.parse(
               fs.readFileSync(path.join(artifactDir, 'triage-result.json'), 'utf8')
@@ -830,13 +861,18 @@ jobs:
 
             bodyParts.push(
               '',
-              result.summary || 'No summary provided.',
+              stripControlMarkers(result.summary || 'No summary provided.').trim() ||
+                'No summary provided.',
               '',
               '#### Root cause',
-              result.root_cause || 'No root cause details provided.',
+              stripControlMarkers(
+                result.root_cause || 'No root cause details provided.'
+              ).trim() || 'No root cause details provided.',
               '',
               '#### Suggested fix',
-              result.suggested_fix || 'Inspect the linked workflow logs for details.',
+              stripControlMarkers(
+                result.suggested_fix || 'Inspect the linked workflow logs for details.'
+              ).trim() || 'Inspect the linked workflow logs for details.',
               '',
               '---',
               footerLine,
@@ -844,7 +880,6 @@ jobs:
             );
 
             const body = bodyParts.join('\n');
-            const { owner, repo } = context.repo;
 
             const existingComments = await github.paginate(github.rest.issues.listComments, {
               owner,
