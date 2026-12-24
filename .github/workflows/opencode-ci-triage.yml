@@ -810,12 +810,15 @@ jobs:
             const verdictLabel = VERDICT_LABELS[result.verdict] || 'Uncertain';
             const confidence = result.confidence || 'low';
 
+            const safeWorkflowName = stripControlMarkers(workflowName).trim() || 'workflow';
+
             const failedJobsLines = (Array.isArray(result.failedJobs) ? result.failedJobs : []).map(
               (job) => {
                 const steps = job.failedSteps?.length ? ` (${job.failedSteps.join(', ')})` : '';
-                return job.htmlUrl
+                const line = job.htmlUrl
                   ? `- [${job.name}](${job.htmlUrl})${steps}`
                   : `- ${job.name}${steps}`;
+                return stripControlMarkers(line);
               }
             );
 
@@ -852,7 +855,7 @@ jobs:
               return '';
             };
 
-            const markerName = workflowName.replace(/-->/g, '').replace(/[\r\n]/g, ' ').trim();
+            const markerName = safeWorkflowName.replace(/-->/g, '').replace(/[\r\n]/g, ' ').trim();
             const marker = `<!-- opencode-ci-triage: workflow=${markerName} -->`;
 
             const usageLabel = formatUsageLabel(result.usage, model);
@@ -867,7 +870,7 @@ jobs:
             const footerLine = `<sub>${footerParts.join(' · ')}</sub>`;
 
             const bodyParts = [
-              `### StudyU Review Bot: CI Failure Triage (${workflowName})`,
+              `### StudyU Review Bot: CI Failure Triage (${safeWorkflowName})`,
               '',
               `**Verdict:** ${verdictLabel} (${confidence} confidence) | **Commit:** \`${shortSha}\` | [Workflow run](${runUrl})`,
             ];
@@ -895,7 +898,7 @@ jobs:
               })
               .join('; ');
             const triageAiPrompt = [
-              `Investigate the failing CI workflow "${workflowName}" for PR #${issue_number} at commit ${shortSha} before editing.`,
+              `Investigate the failing CI workflow "${safeWorkflowName}" for PR #${issue_number} at commit ${shortSha} before editing.`,
               `Verdict: ${verdictLabel} (${confidence} confidence)`,
               failedJobNames ? `Failed jobs: ${failedJobNames}` : '',
               `Root cause: ${safeRootCause}`,
@@ -915,7 +918,7 @@ jobs:
               '#### Suggested fix',
               safeSuggestedFix,
               '',
-              buildDetailsBlock('Prompt for AI Agents', triageAiPrompt),
+              buildDetailsBlock('Prompt for AI Agents', stripControlMarkers(triageAiPrompt)),
               '',
               '---',
               footerLine,

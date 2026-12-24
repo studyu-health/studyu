@@ -899,7 +899,7 @@ jobs:
                 allFindings.push({
                   location: formatLocation(
                     safePath,
-                    hasStartLine ? comment.start_line : null,
+                    targetHunk ? validStartLine : hasStartLine ? comment.start_line : null,
                     comment.line
                   ),
                   instruction: promptInstruction,
@@ -1035,7 +1035,6 @@ jobs:
                     `Prompt for AI Agents (${allFindings.length} finding${allFindings.length === 1 ? '' : 's'})`,
                     [
                       'Verify each finding against the current repository code before editing. Fix only still-valid issues, keep changes minimal, and run the relevant checks.',
-                      '',
                       ...allFindings.map(
                         (f, idx) => `${idx + 1}. File: ${f.location}\n${f.instruction}`
                       ),
@@ -1052,6 +1051,7 @@ jobs:
                 baseBody,
                 summaryNotes,
                 noticeBlock,
+                inlineComments.length === 0 ? reviewAiPromptBlock : '',
                 '',
                 '---',
                 footerLine,
@@ -1167,55 +1167,59 @@ jobs:
                 const reviewBody = `${reviewHeader}${formatNotesSection(fallbackNotes)}${reviewAiPromptBlock}\n\n${reviewMarkers}`;
 
                 try {
-                  await github.rest.pulls.createReview({
-                    owner,
-                    repo,
-                    pull_number,
-                    commit_id: headSha,
-                    event: 'COMMENT',
-                    body: reviewBody,
-                    comments: inlineComments,
-                  });
-                } catch (err) {
-                  if (err?.status === 422) {
-                    core.warning(
-                      'PR review placement failed with HTTP 422; retrying as summary-only review on current head.'
-                    );
-                    const allNotes = [
-                      ...inlineRawEntries.map((entry) => {
-                        const range = entry.start_line
-                          ? `${entry.safePath}:${entry.start_line}-${entry.line}`
-                          : `${entry.safePath}:${entry.line}`;
-                        return stripControlMarkers(
-                          `- \`${range}\`: ${stripSuggestionFence(entry.rawBody)}`
-                        );
-                      }),
-                      ...fallbackNotes,
-                    ];
+                  try {
                     await github.rest.pulls.createReview({
                       owner,
                       repo,
                       pull_number,
+                      commit_id: headSha,
                       event: 'COMMENT',
-                      body: `${reviewHeader}${formatNotesSection(allNotes)}${reviewAiPromptBlock}\n\n${reviewMarkers}`,
-                      comments: [],
+                      body: reviewBody,
+                      comments: inlineComments,
                     });
-                  } else {
-                    if (createdNewSummary && summaryCommentId) {
-                      try {
-                        await github.rest.issues.deleteComment({
-                          owner,
-                          repo,
-                          comment_id: summaryCommentId,
-                        });
-                      } catch (cleanupErr) {
-                        core.warning(
-                          `Failed to clean up pending summary comment: ${cleanupErr.message}`
-                        );
-                      }
+                  } catch (err) {
+                    if (err?.status === 422) {
+                      core.warning(
+                        'PR review placement failed with HTTP 422; retrying as summary-only review on current head.'
+                      );
+                      const allNotes = [
+                        ...inlineRawEntries.map((entry) => {
+                          const range = entry.start_line
+                            ? `${entry.safePath}:${entry.start_line}-${entry.line}`
+                            : `${entry.safePath}:${entry.line}`;
+                          return stripControlMarkers(
+                            `- \`${range}\`: ${stripSuggestionFence(entry.rawBody)}`
+                          );
+                        }),
+                        ...fallbackNotes,
+                      ];
+                      await github.rest.pulls.createReview({
+                        owner,
+                        repo,
+                        pull_number,
+                        event: 'COMMENT',
+                        body: `${reviewHeader}${formatNotesSection(allNotes)}${reviewAiPromptBlock}\n\n${reviewMarkers}`,
+                        comments: [],
+                      });
+                    } else {
+                      throw err;
                     }
-                    throw err;
                   }
+                } catch (publishErr) {
+                  if (createdNewSummary && summaryCommentId) {
+                    try {
+                      await github.rest.issues.deleteComment({
+                        owner,
+                        repo,
+                        comment_id: summaryCommentId,
+                      });
+                    } catch (cleanupErr) {
+                      core.warning(
+                        `Failed to clean up pending summary comment: ${cleanupErr.message}`
+                      );
+                    }
+                  }
+                  throw publishErr;
                 }
               }
 
