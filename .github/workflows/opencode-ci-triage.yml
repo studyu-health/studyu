@@ -775,11 +775,28 @@ jobs:
               return;
             }
 
-            const stripControlMarkers = (text) =>
-              String(text || '').replace(
-                /<!--\s*opencode-(?:review(?:-summary|-run:\s*[^>]*|:\s*commit=[^>]*)|ci-triage:[^>]*)\s*-->/gi,
-                ''
-              );
+            const stripControlMarkers = (text) => {
+              let out = String(text || '');
+              const re =
+                /<!--\s*opencode-(?:review(?:-summary|-run:\s*[^>]*|:\s*commit=[^>]*)|ci-triage:[^>]*)\s*-->/gi;
+              let prev;
+              do {
+                prev = out;
+                out = out.replace(re, '');
+              } while (out !== prev);
+              return out;
+            };
+
+            const wrapCodeFence = (content, lang = 'text') => {
+              const text = String(content || '').trim();
+              const matches = text.match(/`{3,}/g) || [];
+              const maxTicks = matches.reduce((max, s) => Math.max(max, s.length), 2);
+              const fence = '`'.repeat(maxTicks + 1);
+              return `${fence}${lang}\n${text}\n${fence}`;
+            };
+
+            const buildDetailsBlock = (summaryTitle, content) =>
+              `<details>\n<summary>${summaryTitle}</summary>\n\n${wrapCodeFence(content, 'text')}\n\n</details>`;
 
             const result = JSON.parse(
               fs.readFileSync(path.join(artifactDir, 'triage-result.json'), 'utf8')
@@ -859,20 +876,46 @@ jobs:
               bodyParts.push('', '**Failed jobs:**', ...failedJobsLines);
             }
 
-            bodyParts.push(
-              '',
+            const safeSummary =
               stripControlMarkers(result.summary || 'No summary provided.').trim() ||
-                'No summary provided.',
-              '',
-              '#### Root cause',
+              'No summary provided.';
+            const safeRootCause =
               stripControlMarkers(
                 result.root_cause || 'No root cause details provided.'
-              ).trim() || 'No root cause details provided.',
-              '',
-              '#### Suggested fix',
+              ).trim() || 'No root cause details provided.';
+            const safeSuggestedFix =
               stripControlMarkers(
                 result.suggested_fix || 'Inspect the linked workflow logs for details.'
-              ).trim() || 'Inspect the linked workflow logs for details.',
+              ).trim() || 'Inspect the linked workflow logs for details.';
+
+            const failedJobNames = (Array.isArray(result.failedJobs) ? result.failedJobs : [])
+              .map((job) => {
+                const steps = job.failedSteps?.length ? ` (${job.failedSteps.join(', ')})` : '';
+                return `${job.name}${steps}`;
+              })
+              .join('; ');
+            const triageAiPrompt = [
+              `Investigate the failing CI workflow "${workflowName}" for PR #${issue_number} at commit ${shortSha} before editing.`,
+              `Verdict: ${verdictLabel} (${confidence} confidence)`,
+              failedJobNames ? `Failed jobs: ${failedJobNames}` : '',
+              `Root cause: ${safeRootCause}`,
+              `Suggested fix: ${safeSuggestedFix}`,
+              'Verify against the current repository code and workflow logs. Apply a minimal fix only if the failure is caused by this PR, and run the relevant checks.',
+            ]
+              .filter(Boolean)
+              .join('\n');
+
+            bodyParts.push(
+              '',
+              safeSummary,
+              '',
+              '#### Root cause',
+              safeRootCause,
+              '',
+              '#### Suggested fix',
+              safeSuggestedFix,
+              '',
+              buildDetailsBlock('Prompt for AI Agents', triageAiPrompt),
               '',
               '---',
               footerLine,

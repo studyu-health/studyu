@@ -35,7 +35,13 @@ jobs:
         github.event_name == 'issue_comment' &&
         github.event.issue.pull_request &&
         contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association) &&
-        startsWith(github.event.comment.body, '/review')
+        (
+          github.event.comment.body == '/review' ||
+          startsWith(github.event.comment.body, '/review ') ||
+          startsWith(github.event.comment.body, fromJSON('"/review\n"')) ||
+          startsWith(github.event.comment.body, fromJSON('"/review\r"')) ||
+          startsWith(github.event.comment.body, fromJSON('"/review\t"'))
+        )
       )
     outputs:
       should_publish: ${{ steps.parse.outputs.should_publish }}
@@ -505,13 +511,15 @@ jobs:
             '    {',
             '      "path": "relative/path/from/repo/root",',
             '      "line": 42,',
-            '      "body": "**issue (blocking):** Evidence, impact, and concrete fix.\\n\\n```suggestion\\nreplacementLine();\\n```"',
+            '      "body": "**issue (blocking):** Evidence, impact, and concrete fix.\\n\\n```suggestion\\nreplacementLine();\\n```",',
+            '      "ai_prompt": "Verify whether value can be null at relative/path/from/repo/root:42, apply replacementLine() if valid, and add a unit test."',
             '    },',
             '    {',
             '      "path": "relative/path/from/repo/root",',
             '      "start_line": 50,',
             '      "line": 52,',
-            '      "body": "**suggestion (non-blocking):** Replace this block.\\n\\n```suggestion\\nlineA();\\nlineB();\\n```"',
+            '      "body": "**suggestion (non-blocking):** Replace this block.\\n\\n```suggestion\\nlineA();\\nlineB();\\n```",',
+            '      "ai_prompt": "Replace lines 50-52 in relative/path/from/repo/root with lineA() and lineB() if confirmed valid, then run relevant tests."',
             '    }',
             '  ]',
             '}',
@@ -523,6 +531,7 @@ jobs:
             '- Set `start_line` (a positive integer strictly less than `line`, both inside the same changed diff hunk) only when a comment or suggestion replaces a contiguous multi-line range (`start_line` through `line` inclusive).',
             '- When a concrete, self-contained fix fits cleanly on the commented diff line(s), include a GitHub ` ```suggestion ` block inside `body` preserving exact indentation so reviewers can commit it with one click.',
             '- Do not use ` ```suggestion ` when a fix spans multiple files or requires edits outside the diff hunk. Describe those in prose or a regular code block instead.',
+            '- Include an optional `ai_prompt` string (1 to 3 concise sentences naming exact file, line(s), defect, and concrete fix or verification step) so a reviewer can copy-paste it directly into an AI coding agent.',
             '- Include at most 15 highest-signal comments.',
             '- Return `"comments": []` when no actionable issues are found.',
             '- Output no markdown prose outside the JSON object.',
@@ -739,6 +748,9 @@ jobs:
                   if (Number.isInteger(c.start_line) && c.start_line > 0 && c.start_line < c.line) {
                     normalized.start_line = c.start_line;
                   }
+                  if (typeof c.ai_prompt === 'string' && c.ai_prompt.trim().length > 0) {
+                    normalized.ai_prompt = c.ai_prompt.trim();
+                  }
                   return normalized;
                 });
             }
@@ -817,11 +829,40 @@ jobs:
             );
 
             const stripSuggestionFence = (text) => text.replace(/```suggestion\b/g, '```');
-            const stripControlMarkers = (text) =>
-              String(text || '').replace(
-                /<!--\s*opencode-(?:review(?:-summary|-run:\s*[^>]*|:\s*commit=[^>]*)|ci-triage:[^>]*)\s*-->/gi,
-                ''
-              );
+            const stripControlMarkers = (text) => {
+              let out = String(text || '');
+              const re =
+                /<!--\s*opencode-(?:review(?:-summary|-run:\s*[^>]*|:\s*commit=[^>]*)|ci-triage:[^>]*)\s*-->/gi;
+              let prev;
+              do {
+                prev = out;
+                out = out.replace(re, '');
+              } while (out !== prev);
+              return out;
+            };
+
+            const wrapCodeFence = (content, lang = 'text') => {
+              const text = String(content || '').trim();
+              const matches = text.match(/`{3,}/g) || [];
+              const maxTicks = matches.reduce((max, s) => Math.max(max, s.length), 2);
+              const fence = '`'.repeat(maxTicks + 1);
+              return `${fence}${lang}\n${text}\n${fence}`;
+            };
+
+            const buildDetailsBlock = (summaryTitle, content) =>
+              `<details>\n<summary>${summaryTitle}</summary>\n\n${wrapCodeFence(content, 'text')}\n\n</details>`;
+
+            const fallbackAiPrompt = (commentBody) =>
+              stripControlMarkers(
+                String(commentBody || '')
+                  .replace(/```suggestion\b[\s\S]*?```/g, '')
+                  .replace(/^\*\*[a-z]+(?:\s*\([^)]+\))?:\*\*\s*/i, '')
+              )
+                .replace(/\n{3,}/g, '\n\n')
+                .trim();
+
+            const formatLocation = (safePath, startLine, line) =>
+              startLine ? `${safePath} (lines ${startLine}-${line})` : `${safePath} (line ${line})`;
 
             const findHunk = (fileHunks, line) => {
               if (!Array.isArray(fileHunks)) return null;
@@ -834,7 +875,9 @@ jobs:
             };
 
             const inlineComments = [];
+            const inlineRawEntries = [];
             const fallbackNotes = [];
+            const allFindings = [];
 
             for (const comment of Array.isArray(review.comments) ? review.comments : []) {
               const targetHunk = findHunk(diffHunks[comment.path], comment.line);
@@ -842,41 +885,71 @@ jobs:
                 Number.isInteger(comment.start_line) &&
                 comment.start_line > 0 &&
                 comment.start_line < comment.line;
+              const safePath = stripControlMarkers(comment.path).trim() || 'unknown';
+              const validStartLine =
+                hasStartLine && targetHunk && targetHunk.includes(comment.start_line)
+                  ? comment.start_line
+                  : null;
+              const promptInstruction =
+                (typeof comment.ai_prompt === 'string' &&
+                  stripControlMarkers(comment.ai_prompt).trim()) ||
+                fallbackAiPrompt(comment.body);
+
+              if (promptInstruction) {
+                allFindings.push({
+                  location: formatLocation(
+                    safePath,
+                    hasStartLine ? comment.start_line : null,
+                    comment.line
+                  ),
+                  instruction: promptInstruction,
+                });
+              }
 
               if (!targetHunk) {
                 const range = hasStartLine
-                  ? `${comment.path}:${comment.start_line}-${comment.line}`
-                  : `${comment.path}:${comment.line}`;
+                  ? `${safePath}:${comment.start_line}-${comment.line}`
+                  : `${safePath}:${comment.line}`;
                 fallbackNotes.push(
-                  `- \`${range}\`: ${stripControlMarkers(stripSuggestionFence(comment.body))}`
+                  stripControlMarkers(`- \`${range}\`: ${stripSuggestionFence(comment.body)}`)
                 );
                 continue;
               }
 
-              if (hasStartLine && targetHunk.includes(comment.start_line)) {
-                inlineComments.push({
-                  path: comment.path,
-                  start_line: comment.start_line,
-                  start_side: 'RIGHT',
-                  line: comment.line,
-                  side: 'RIGHT',
-                  body: comment.body,
-                });
-              } else if (hasStartLine) {
-                inlineComments.push({
-                  path: comment.path,
-                  line: comment.line,
-                  side: 'RIGHT',
-                  body: stripSuggestionFence(comment.body),
-                });
-              } else {
-                inlineComments.push({
-                  path: comment.path,
-                  line: comment.line,
-                  side: 'RIGHT',
-                  body: comment.body,
-                });
+              const inlineBodyBase = validStartLine
+                ? comment.body
+                : hasStartLine
+                  ? stripSuggestionFence(comment.body)
+                  : comment.body;
+              const inlineBody = promptInstruction
+                ? `${inlineBodyBase}\n\n${buildDetailsBlock(
+                    'Prompt for AI Agents',
+                    [
+                      'Verify this finding against the current repository code before editing.',
+                      '',
+                      `File: ${formatLocation(safePath, validStartLine, comment.line)}`,
+                      promptInstruction,
+                    ].join('\n')
+                  )}`
+                : inlineBodyBase;
+
+              const commentPayload = {
+                path: comment.path,
+                line: comment.line,
+                side: 'RIGHT',
+                body: inlineBody,
+              };
+              if (validStartLine) {
+                commentPayload.start_line = validStartLine;
+                commentPayload.start_side = 'RIGHT';
               }
+              inlineComments.push(commentPayload);
+              inlineRawEntries.push({
+                safePath,
+                start_line: validStartLine,
+                line: comment.line,
+                rawBody: inlineBodyBase,
+              });
             }
 
             const formatTokens = (n) => {
@@ -922,7 +995,7 @@ jobs:
             const reviewParsed = review.parsed === true;
             const summaryMarker = '<!-- opencode-review-summary -->';
             const commitMarker = reviewParsed ? `<!-- opencode-review: commit=${headSha} -->` : '';
-            const runMarker = `<!-- opencode-review-run: ${context.runId} -->`;
+            const runMarker = `<!-- opencode-review-run: ${context.runId}:${headSha} -->`;
             const scopeLabel = isIncremental
               ? `Incremental since \`${prevShort}\``
               : 'Full review';
@@ -956,6 +1029,20 @@ jobs:
             }
             const noticeBlock = notices.length > 0 ? `\n\n${notices.join('\n\n')}` : '';
 
+            const summaryAiPromptBlock =
+              allFindings.length > 0
+                ? `\n\n${buildDetailsBlock(
+                    `Prompt for AI Agents (${allFindings.length} finding${allFindings.length === 1 ? '' : 's'})`,
+                    [
+                      'Verify each finding against the current repository code before editing. Fix only still-valid issues, keep changes minimal, and run the relevant checks.',
+                      '',
+                      ...allFindings.map(
+                        (f, idx) => `${idx + 1}. File: ${f.location}\n${f.instruction}`
+                      ),
+                    ].join('\n\n')
+                  )}`
+                : '';
+
             const buildSummaryBody = (markerForSummary) => {
               const summaryLines = [
                 '## StudyU Review Bot: PR Summary',
@@ -965,6 +1052,7 @@ jobs:
                 baseBody,
                 summaryNotes,
                 noticeBlock,
+                summaryAiPromptBlock,
                 '',
                 '---',
                 footerLine,
@@ -990,37 +1078,75 @@ jobs:
                 comment.body.includes(summaryMarker)
             );
 
-            const prevCommitMatch =
-              typeof existingSummary?.body === 'string'
-                ? /<!-- opencode-review: commit=([0-9a-f]{40}) -->/i.exec(existingSummary.body)
-                : null;
-            const preservedCommitMarker = prevCommitMatch
-              ? `<!-- opencode-review: commit=${prevCommitMatch[1].toLowerCase()} -->`
-              : '';
-            const summaryCommitMarker = reviewParsed ? commitMarker : preservedCommitMarker;
-
-            let summaryCommentId = existingSummary?.id || null;
-            let summaryUrl = existingSummary?.html_url || '';
-
-            if (inlineComments.length > 0) {
-              if (!summaryCommentId) {
-                const { data: createdSummary } = await github.rest.issues.createComment({
-                  owner,
-                  repo,
-                  issue_number: pull_number,
-                  body: buildSummaryBody(''),
-                });
-                summaryCommentId = createdSummary.id;
-                summaryUrl = createdSummary.html_url || '';
-              }
-
-              const existingReviews = await github.paginate(github.rest.pulls.listReviews, {
+            let existingReviews = null;
+            if (inlineComments.length > 0 || !reviewParsed) {
+              existingReviews = await github.paginate(github.rest.pulls.listReviews, {
                 owner,
                 repo,
                 pull_number,
                 per_page: 100,
               });
-              const alreadyPosted = existingReviews.some(
+            }
+
+            const commitMarkerRe = /<!-- opencode-review: commit=([0-9a-f]{40}) -->/i;
+            let preservedCommitMarker = '';
+            if (!reviewParsed) {
+              const candidates = [];
+              if (typeof existingSummary?.body === 'string') {
+                const match = commitMarkerRe.exec(existingSummary.body);
+                if (match) {
+                  candidates.push({
+                    sha: match[1].toLowerCase(),
+                    time: Date.parse(existingSummary.updated_at || existingSummary.created_at || '') || 0,
+                  });
+                }
+              }
+              for (const existingReview of Array.isArray(existingReviews) ? existingReviews : []) {
+                if (
+                  existingReview.user?.login === 'github-actions[bot]' &&
+                  typeof existingReview.body === 'string'
+                ) {
+                  const match = commitMarkerRe.exec(existingReview.body);
+                  if (match) {
+                    candidates.push({
+                      sha: match[1].toLowerCase(),
+                      time: Date.parse(existingReview.submitted_at || '') || 0,
+                    });
+                  }
+                }
+              }
+              candidates.sort((a, b) => b.time - a.time);
+              if (candidates[0]) {
+                preservedCommitMarker = `<!-- opencode-review: commit=${candidates[0].sha} -->`;
+              }
+            }
+            const summaryCommitMarker = reviewParsed ? commitMarker : preservedCommitMarker;
+
+            let summaryCommentId = existingSummary?.id || null;
+            let summaryUrl = existingSummary?.html_url || '';
+            let createdNewSummary = false;
+
+            if (inlineComments.length > 0) {
+              if (!summaryCommentId) {
+                const pendingSummaryBody = [
+                  '## StudyU Review Bot: PR Summary',
+                  '',
+                  `> **Commit:** \`${shortSha}\` | **Scope:** ${scopeLabel} | **Status:** Publishing inline review...`,
+                  '',
+                  summaryMarker,
+                ].join('\n');
+                const { data: createdSummary } = await github.rest.issues.createComment({
+                  owner,
+                  repo,
+                  issue_number: pull_number,
+                  body: pendingSummaryBody,
+                });
+                summaryCommentId = createdSummary.id;
+                summaryUrl = createdSummary.html_url || '';
+                createdNewSummary = true;
+              }
+
+              const alreadyPosted = (existingReviews || []).some(
                 (existingReview) =>
                   existingReview.user?.login === 'github-actions[bot]' &&
                   typeof existingReview.body === 'string' &&
@@ -1029,7 +1155,7 @@ jobs:
 
               if (alreadyPosted) {
                 core.notice(
-                  `Inline review for run ${context.runId} already exists; skipping duplicate createReview.`
+                  `Inline review for run ${context.runId} on ${shortSha} already exists; skipping duplicate createReview.`
                 );
               } else {
                 const summaryRef = summaryUrl
@@ -1057,11 +1183,13 @@ jobs:
                       'PR review placement failed with HTTP 422; retrying as summary-only review on current head.'
                     );
                     const allNotes = [
-                      ...inlineComments.map((c) => {
-                        const range = c.start_line
-                          ? `${c.path}:${c.start_line}-${c.line}`
-                          : `${c.path}:${c.line}`;
-                        return `- \`${range}\`: ${stripControlMarkers(stripSuggestionFence(c.body))}`;
+                      ...inlineRawEntries.map((entry) => {
+                        const range = entry.start_line
+                          ? `${entry.safePath}:${entry.start_line}-${entry.line}`
+                          : `${entry.safePath}:${entry.line}`;
+                        return stripControlMarkers(
+                          `- \`${range}\`: ${stripSuggestionFence(entry.rawBody)}`
+                        );
                       }),
                       ...fallbackNotes,
                     ];
@@ -1074,19 +1202,30 @@ jobs:
                       comments: [],
                     });
                   } else {
+                    if (createdNewSummary && summaryCommentId) {
+                      try {
+                        await github.rest.issues.deleteComment({
+                          owner,
+                          repo,
+                          comment_id: summaryCommentId,
+                        });
+                      } catch (cleanupErr) {
+                        core.warning(
+                          `Failed to clean up pending summary comment: ${cleanupErr.message}`
+                        );
+                      }
+                    }
                     throw err;
                   }
                 }
               }
 
-              if (existingSummary || summaryCommitMarker) {
-                await github.rest.issues.updateComment({
-                  owner,
-                  repo,
-                  comment_id: summaryCommentId,
-                  body: buildSummaryBody(summaryCommitMarker),
-                });
-              }
+              await github.rest.issues.updateComment({
+                owner,
+                repo,
+                comment_id: summaryCommentId,
+                body: buildSummaryBody(summaryCommitMarker),
+              });
             } else if (summaryCommentId) {
               await github.rest.issues.updateComment({
                 owner,
