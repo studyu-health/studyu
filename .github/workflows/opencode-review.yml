@@ -1029,7 +1029,7 @@ jobs:
             }
             const noticeBlock = notices.length > 0 ? `\n\n${notices.join('\n\n')}` : '';
 
-            const summaryAiPromptBlock =
+            const reviewAiPromptBlock =
               allFindings.length > 0
                 ? `\n\n${buildDetailsBlock(
                     `Prompt for AI Agents (${allFindings.length} finding${allFindings.length === 1 ? '' : 's'})`,
@@ -1052,7 +1052,6 @@ jobs:
                 baseBody,
                 summaryNotes,
                 noticeBlock,
-                summaryAiPromptBlock,
                 '',
                 '---',
                 footerLine,
@@ -1165,7 +1164,7 @@ jobs:
                   ? `StudyU Review Bot: incremental review for commit \`${shortSha}\` (since \`${prevShort}\`). See the ${summaryRef} for the overview.`
                   : `StudyU Review Bot: inline review for commit \`${shortSha}\`. See the ${summaryRef} for the overview.`;
                 const reviewMarkers = [runMarker, commitMarker].filter(Boolean).join('\n');
-                const reviewBody = `${reviewHeader}${formatNotesSection(fallbackNotes)}\n\n${reviewMarkers}`;
+                const reviewBody = `${reviewHeader}${formatNotesSection(fallbackNotes)}${reviewAiPromptBlock}\n\n${reviewMarkers}`;
 
                 try {
                   await github.rest.pulls.createReview({
@@ -1198,7 +1197,7 @@ jobs:
                       repo,
                       pull_number,
                       event: 'COMMENT',
-                      body: `${reviewHeader}${formatNotesSection(allNotes)}\n\n${reviewMarkers}`,
+                      body: `${reviewHeader}${formatNotesSection(allNotes)}${reviewAiPromptBlock}\n\n${reviewMarkers}`,
                       comments: [],
                     });
                   } else {
