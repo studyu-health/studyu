@@ -80,6 +80,9 @@ class _StudiesTableItemState() extends State<StudiesTableItem> {
       return Icon(iconData, color: Colors.grey, size: 25);
     }
 
+    // Keeps a cell out of the row label, so the row is named by its title.
+    Widget ownSemantics(Widget cell) => Semantics(container: true, child: cell);
+
     Widget getRespectivePinIcon(Set<WidgetState> state) {
       if (isHoveringPin) {
         return widget.isPinned ? icon(MdiIcons.pinOff) : icon(MdiIcons.pin);
@@ -122,155 +125,170 @@ class _StudiesTableItemState() extends State<StudiesTableItem> {
             });
           },
           hoverColor: widget.isHighlighted ? highlightColor : baseColor,
-          child: Padding(
-            padding: EdgeInsets.symmetric(vertical: widget.itemPadding),
-            child: Row(
-              children: [
-                widget.columnSizes[0].createContainer(
-                  height: widget.itemHeight,
-                  child: MouseEventsRegion(
-                    key: ValueKey('pin_icon_${widget.study.id}'),
-                    onTap: widget.isBusy
-                        ? null
-                        : () => widget.onPinnedChanged?.call(
-                            widget.study,
-                            !widget.isPinned,
-                          ),
-                    onEnter: (_) => setState(() => isHoveringPin = true),
-                    onExit: (_) => setState(() => isHoveringPin = false),
-                    builder: (context, mouseEventState) {
-                      return getRespectivePinIcon(mouseEventState);
-                    },
+          child: Semantics(
+            button: true,
+            child: Padding(
+              padding: EdgeInsets.symmetric(vertical: widget.itemPadding),
+              child: Row(
+                children: [
+                  widget.columnSizes[0].createContainer(
+                    height: widget.itemHeight,
+                    child: MouseEventsRegion(
+                      key: ValueKey('pin_icon_${widget.study.id}'),
+                      onTap: widget.isBusy
+                          ? null
+                          : () => widget.onPinnedChanged?.call(
+                              widget.study,
+                              !widget.isPinned,
+                            ),
+                      onEnter: (_) => setState(() => isHoveringPin = true),
+                      onExit: (_) => setState(() => isHoveringPin = false),
+                      builder: (context, mouseEventState) {
+                        return getRespectivePinIcon(mouseEventState);
+                      },
+                    ),
                   ),
-                ),
-                SizedBox(
-                  width: widget.columnSizes[0].collapsed
-                      ? 0
-                      : widget.columnSpacing,
-                ),
-                widget.columnSizes[1].createContainer(
-                  child: widget.isCopied
-                      ? Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              _studyTitle,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            Text(
-                              tr.studies_copied_draft,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: theme.hintColor,
+                  SizedBox(
+                    width: widget.columnSizes[0].collapsed
+                        ? 0
+                        : widget.columnSpacing,
+                  ),
+                  widget.columnSizes[1].createContainer(
+                    child: widget.isCopied
+                        ? Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                _studyTitle,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                               ),
-                            ),
-                          ],
-                        )
-                      : Text(
-                          _studyTitle,
+                              Text(
+                                tr.studies_copied_draft,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: theme.hintColor,
+                                ),
+                              ),
+                            ],
+                          )
+                        : Text(
+                            _studyTitle,
+                            maxLines: 3,
+                            overflow: TextOverflow.fade,
+                          ),
+                  ),
+                  SizedBox(
+                    width: widget.columnSizes[1].collapsed
+                        ? 0
+                        : widget.columnSpacing,
+                  ),
+                  widget.columnSizes[2].createContainer(
+                    child: ownSemantics(
+                      Center(
+                        child: StudyStatusBadge(
+                          status: widget.study.status,
+                          showPrefixIcon: false,
+                          showTooltip: false,
+                        ),
+                      ),
+                    ),
+                  ),
+                  SizedBox(
+                    width: widget.columnSizes[2].collapsed
+                        ? 0
+                        : widget.columnSpacing,
+                  ),
+                  widget.columnSizes[3].createContainer(
+                    child: ownSemantics(
+                      StudyParticipationBadge(
+                        participation: widget.study.participation,
+                      ),
+                    ),
+                  ),
+                  SizedBox(
+                    width: widget.columnSizes[3].collapsed
+                        ? 0
+                        : widget.columnSpacing,
+                  ),
+                  widget.columnSizes[4].createContainer(
+                    child: ownSemantics(
+                      Center(
+                        child: Text(
+                          widget.study.createdAt?.toTimeAgoString() ?? '',
                           maxLines: 3,
                           overflow: TextOverflow.fade,
+                          textAlign: TextAlign.center,
                         ),
-                ),
-                SizedBox(
-                  width: widget.columnSizes[1].collapsed
-                      ? 0
-                      : widget.columnSpacing,
-                ),
-                widget.columnSizes[2].createContainer(
-                  child: Center(
-                    child: StudyStatusBadge(
-                      status: widget.study.status,
-                      showPrefixIcon: false,
-                      showTooltip: false,
-                    ),
-                  ),
-                ),
-                SizedBox(
-                  width: widget.columnSizes[2].collapsed
-                      ? 0
-                      : widget.columnSpacing,
-                ),
-                widget.columnSizes[3].createContainer(
-                  child: StudyParticipationBadge(
-                    participation: widget.study.participation,
-                  ),
-                ),
-                SizedBox(
-                  width: widget.columnSizes[3].collapsed
-                      ? 0
-                      : widget.columnSpacing,
-                ),
-                widget.columnSizes[4].createContainer(
-                  child: Center(
-                    child: Text(
-                      widget.study.createdAt?.toTimeAgoString() ?? '',
-                      maxLines: 3,
-                      overflow: TextOverflow.fade,
-                      textAlign: TextAlign.center,
-                    ),
-                  ),
-                ),
-                SizedBox(
-                  width: widget.columnSizes[4].collapsed
-                      ? 0
-                      : widget.columnSpacing,
-                ),
-                widget.columnSizes[5].createContainer(
-                  child: Center(
-                    child: Text(
-                      widget.study.participantCount.toString(),
-                      style: mutedTextStyleIfZero(
-                        widget.study.participantCount,
                       ),
                     ),
                   ),
-                ),
-                SizedBox(
-                  width: widget.columnSizes[5].collapsed
-                      ? 0
-                      : widget.columnSpacing,
-                ),
-                widget.columnSizes[6].createContainer(
-                  child: Center(
-                    child: Text(
-                      widget.study.activeSubjectCount.toString(),
-                      style: mutedTextStyleIfZero(
-                        widget.study.activeSubjectCount,
+                  SizedBox(
+                    width: widget.columnSizes[4].collapsed
+                        ? 0
+                        : widget.columnSpacing,
+                  ),
+                  widget.columnSizes[5].createContainer(
+                    child: ownSemantics(
+                      Center(
+                        child: Text(
+                          widget.study.participantCount.toString(),
+                          style: mutedTextStyleIfZero(
+                            widget.study.participantCount,
+                          ),
+                        ),
                       ),
                     ),
                   ),
-                ),
-                SizedBox(
-                  width: widget.columnSizes[6].collapsed
-                      ? 0
-                      : widget.columnSpacing,
-                ),
-                widget.columnSizes[7].createContainer(
-                  child: Center(
-                    child: Text(
-                      widget.study.endedCount.toString(),
-                      style: mutedTextStyleIfZero(widget.study.endedCount),
+                  SizedBox(
+                    width: widget.columnSizes[5].collapsed
+                        ? 0
+                        : widget.columnSpacing,
+                  ),
+                  widget.columnSizes[6].createContainer(
+                    child: ownSemantics(
+                      Center(
+                        child: Text(
+                          widget.study.activeSubjectCount.toString(),
+                          style: mutedTextStyleIfZero(
+                            widget.study.activeSubjectCount,
+                          ),
+                        ),
+                      ),
                     ),
                   ),
-                ),
-                SizedBox(
-                  width: widget.columnSizes[7].collapsed
-                      ? 0
-                      : widget.columnSpacing,
-                ),
-                widget.columnSizes[8].createContainer(
-                  child: _buildActionMenu(context, widget.actions),
-                ),
-                SizedBox(
-                  width: widget.columnSizes[8].collapsed
-                      ? 0
-                      : widget.columnSpacing,
-                ),
-              ],
+                  SizedBox(
+                    width: widget.columnSizes[6].collapsed
+                        ? 0
+                        : widget.columnSpacing,
+                  ),
+                  widget.columnSizes[7].createContainer(
+                    child: ownSemantics(
+                      Center(
+                        child: Text(
+                          widget.study.endedCount.toString(),
+                          style: mutedTextStyleIfZero(widget.study.endedCount),
+                        ),
+                      ),
+                    ),
+                  ),
+                  SizedBox(
+                    width: widget.columnSizes[7].collapsed
+                        ? 0
+                        : widget.columnSpacing,
+                  ),
+                  widget.columnSizes[8].createContainer(
+                    child: _buildActionMenu(context, widget.actions),
+                  ),
+                  SizedBox(
+                    width: widget.columnSizes[8].collapsed
+                        ? 0
+                        : widget.columnSpacing,
+                  ),
+                ],
+              ),
             ),
           ),
         ),

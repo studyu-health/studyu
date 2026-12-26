@@ -1,6 +1,8 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:studyu_designer_v2/common_views/form_table_layout.dart';
 import 'package:studyu_designer_v2/features/design/interventions/study_schedule_form_controller_mixin.dart';
 import 'package:studyu_designer_v2/features/design/interventions/study_schedule_form_data.dart';
 import 'package:studyu_designer_v2/features/design/interventions/study_schedule_form_view.dart';
@@ -118,6 +120,68 @@ void main() {
 
     expect(controls.numCyclesControl.value, 9);
   });
+
+  testWidgets('schedule controls are labelled, tappable and not table cells', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1200, 1600);
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: StudyScheduleFormView(
+              formViewModel: _StudyScheduleTestControls(),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final root = tester.getSemantics(find.byType(FormTableLayout));
+    for (final label in [
+      tr.form_field_crossover_schedule_sequence,
+      tr.form_field_crossover_schedule_phase_length,
+      tr.form_field_crossover_schedule_num_cycles,
+      tr.form_field_crossover_schedule_include_baseline,
+    ]) {
+      final labelled = _nodesContainingLabel(root, label);
+      expect(labelled, isNotEmpty, reason: 'no semantics node "$label"');
+      expect(
+        labelled.any(
+          (node) => node.role != SemanticsRole.cell && _subtreeHasTap(node),
+        ),
+        isTrue,
+        reason: '"$label" has no tappable node that is not a table cell',
+      );
+    }
+
+    semantics.dispose();
+  });
+}
+
+List<SemanticsNode> _nodesContainingLabel(SemanticsNode node, String label) {
+  final matches = <SemanticsNode>[];
+  if (node.getSemanticsData().label.contains(label)) matches.add(node);
+  node.visitChildren((child) {
+    matches.addAll(_nodesContainingLabel(child, label));
+    return true;
+  });
+  return matches;
+}
+
+bool _subtreeHasTap(SemanticsNode node) {
+  if (node.getSemanticsData().hasAction(SemanticsAction.tap)) return true;
+  var found = false;
+  node.visitChildren((child) {
+    found = _subtreeHasTap(child);
+    return !found;
+  });
+  return found;
 }
 
 class _StudyScheduleTestControls() with StudyScheduleControls;
