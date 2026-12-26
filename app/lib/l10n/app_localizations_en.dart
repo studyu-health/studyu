@@ -1794,6 +1794,21 @@ class AppLocalizationsEn extends AppLocalizations {
       'StudyU could not read what you copied. Allow pasting or type your invite code instead.';
 
   @override
+  String get invite_paste_banner_link_title => 'Link copied?';
+
+  @override
+  String get invite_paste_banner_title => 'Paste a link or code';
+
+  @override
+  String get invite_paste_banner_subtitle => 'Fill it in with one tap';
+
+  @override
+  String get invite_code_or_divider => 'or';
+
+  @override
+  String get invite_code_example_hint => 'e.g. JOIN2026';
+
+  @override
   String get camera_starting => 'Starting camera…';
 
   @override

@@ -3313,6 +3313,36 @@ abstract class AppLocalizations {
   /// **'StudyU could not read what you copied. Allow pasting or type your invite code instead.'**
   String get invite_paste_error;
 
+  /// No description provided for @invite_paste_banner_link_title.
+  ///
+  /// In en, this message translates to:
+  /// **'Link copied?'**
+  String get invite_paste_banner_link_title;
+
+  /// No description provided for @invite_paste_banner_title.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste a link or code'**
+  String get invite_paste_banner_title;
+
+  /// No description provided for @invite_paste_banner_subtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill it in with one tap'**
+  String get invite_paste_banner_subtitle;
+
+  /// No description provided for @invite_code_or_divider.
+  ///
+  /// In en, this message translates to:
+  /// **'or'**
+  String get invite_code_or_divider;
+
+  /// No description provided for @invite_code_example_hint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. JOIN2026'**
+  String get invite_code_example_hint;
+
   /// No description provided for @camera_starting.
   ///
   /// In en, this message translates to:

@@ -34,6 +34,7 @@ import flutter_local_notifications
         InvitePasteControlFactory(messenger: registrar.messenger()),
         withId: InvitePasteControlFactory.viewType
       )
+      InviteClipboardHintChannel.register(with: registrar.messenger())
     }
   }
 }

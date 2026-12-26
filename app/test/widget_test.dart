@@ -23,6 +23,7 @@ import 'package:studyu_app/screens/app_onboarding/terms.dart';
 import 'package:studyu_app/screens/app_onboarding/welcome.dart';
 import 'package:studyu_app/screens/study/dashboard/dashboard.dart';
 import 'package:studyu_app/screens/study/onboarding/study_selection.dart';
+import 'package:studyu_app/services/invite_clipboard_hint.dart';
 import 'package:studyu_app/services/invite_code_parser.dart';
 import 'package:studyu_app/widgets/invite_paste_control.dart';
 import 'package:studyu_core/core.dart';
@@ -100,6 +101,8 @@ Widget setup(Widget child, {AppState? appState, AppLanguage? appLanguage}) {
 Future<void> openInviteDialog(
   WidgetTester tester, {
   AppState? appState,
+  bool useSheetHelper = false,
+  Future<ClipboardInviteHint> Function()? detectClipboardHint,
   required Future<(StudyInvite?, Study?)> Function(String) lookupInvite,
 }) async {
   await tester.pumpWidget(
@@ -107,10 +110,19 @@ Future<void> openInviteDialog(
       Builder(
         builder: (context) => Scaffold(
           body: TextButton(
-            onPressed: () => showDialog<void>(
-              context: context,
-              builder: (_) => InviteCodeDialog(lookupInvite: lookupInvite),
-            ),
+            onPressed: () => useSheetHelper
+                ? showInviteCodeSheet(
+                    context,
+                    lookupInvite: lookupInvite,
+                    detectClipboardHint: detectClipboardHint,
+                  )
+                : showDialog<void>(
+                    context: context,
+                    builder: (_) => InviteCodeDialog(
+                      lookupInvite: lookupInvite,
+                      detectClipboardHint: detectClipboardHint,
+                    ),
+                  ),
             child: const Text('Open invite'),
           ),
         ),
@@ -143,7 +155,10 @@ void main() {
         ),
       );
       expect(input.autofocus, isFalse);
+      expect(input.autocorrect, isFalse);
+      expect(input.enableSuggestions, isFalse);
       expect(find.byKey(const ValueKey('invite_code_input')), findsOneWidget);
+      expect(find.byKey(const ValueKey('invite_paste_banner')), findsOneWidget);
       expect(find.byKey(const ValueKey('invite_code_paste')), findsOneWidget);
       expect(find.byKey(const ValueKey('invite_code_scan')), findsOneWidget);
       expect(find.byKey(const ValueKey('invite_code_cancel')), findsOneWidget);
@@ -162,11 +177,11 @@ void main() {
         isNull,
       );
       expect(
-        tester.getTopLeft(find.byKey(const ValueKey('invite_code_paste'))).dy,
-        greaterThanOrEqualTo(
-          tester
-              .getBottomLeft(find.byKey(const ValueKey('invite_code_input')))
-              .dy,
+        tester
+            .getBottomLeft(find.byKey(const ValueKey('invite_paste_banner')))
+            .dy,
+        lessThanOrEqualTo(
+          tester.getTopLeft(find.byKey(const ValueKey('invite_code_input'))).dy,
         ),
       );
     },
@@ -187,7 +202,7 @@ void main() {
     expect(lookups, 0);
   });
 
-  testWidgets('typing disables paste and scan until clear is tapped', (
+  testWidgets('typing hides paste banner and disables scan until clear', (
     tester,
   ) async {
     await openInviteDialog(tester, lookupInvite: (_) async => (null, null));
@@ -195,12 +210,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byKey(const ValueKey('invite_code_clear')), findsOneWidget);
-    expect(
-      tester
-          .widget<FilledButton>(find.byKey(const ValueKey('invite_code_paste')))
-          .onPressed,
-      isNull,
-    );
+    expect(find.byKey(const ValueKey('invite_paste_banner')), findsNothing);
+    expect(find.byKey(const ValueKey('invite_code_paste')), findsNothing);
     expect(
       tester
           .widget<FilledButton>(find.byKey(const ValueKey('invite_code_scan')))
@@ -219,9 +230,10 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('invite_code_clear')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('invite_code_clear')), findsNothing);
+    expect(find.byKey(const ValueKey('invite_paste_banner')), findsOneWidget);
     expect(
       tester
-          .widget<FilledButton>(find.byKey(const ValueKey('invite_code_paste')))
+          .widget<IconButton>(find.byKey(const ValueKey('invite_code_paste')))
           .onPressed,
       isNotNull,
     );
@@ -368,7 +380,6 @@ void main() {
     int? viewId;
     Map<Object?, Object?>? creationParams;
     final messenger = tester.binding.defaultBinaryMessenger;
-    final setEnabledCalls = <bool>[];
     messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
       if (call.method == 'Clipboard.getData') reads++;
       return null;
@@ -385,12 +396,7 @@ void main() {
         ) as Map<Object?, Object?>?;
         messenger.setMockMethodCallHandler(
           MethodChannel('${invitePasteControlViewType}_$viewId'),
-          (platformCall) async {
-            if (platformCall.method == 'setEnabled') {
-              setEnabledCalls.add(platformCall.arguments as bool);
-            }
-            return null;
-          },
+          (platformCall) async => null,
         );
       }
       return null;
@@ -411,32 +417,43 @@ void main() {
     );
 
     expect(find.byType(InvitePasteControl), findsOneWidget);
-    expect(find.byIcon(Icons.content_paste), findsNothing);
+    expect(find.byIcon(Icons.content_paste_rounded), findsNothing);
     expect(viewId, isNotNull);
     expect(creationParams?['label'], 'Paste');
     expect(creationParams?['enabled'], isTrue);
-    final dialogColorScheme = Theme.of(tester.element(find.byType(AlertDialog)))
-        .colorScheme;
+    final dialogColorScheme = Theme.of(
+      tester.element(find.byKey(const ValueKey('invite_code_input'))),
+    ).colorScheme;
     expect(
       creationParams?['backgroundColor'],
-      dialogColorScheme.secondaryContainer.toARGB32(),
+      dialogColorScheme.primary.toARGB32(),
     );
     expect(
       creationParams?['foregroundColor'],
-      dialogColorScheme.onSecondaryContainer.toARGB32(),
+      dialogColorScheme.onPrimary.toARGB32(),
     );
     final firstViewId = viewId;
 
-    // Platform can resize UIPasteControl dynamically for German/Korean/XXXL.
+    // Platform can resize the icon-only UIPasteControl dynamically.
     await messenger.handlePlatformMessage(
       '${invitePasteControlViewType}_$viewId',
       const StandardMethodCodec().encodeMethodCall(
-        const MethodCall('sizeChanged', {'width': 196.0, 'height': 62.0}),
+        const MethodCall('sizeChanged', {'width': 44.0, 'height': 44.0}),
       ),
       (_) {},
     );
     await tester.pumpAndSettle();
-    expect(tester.getSize(find.byType(UiKitView)), const Size(196, 62));
+    expect(tester.getSize(find.byType(UiKitView)), const Size(44, 44));
+
+    await messenger.handlePlatformMessage(
+      '${invitePasteControlViewType}_$viewId',
+      const StandardMethodCodec().encodeMethodCall(
+        const MethodCall('sizeChanged', {'width': 48.0, 'height': 48.0}),
+      ),
+      (_) {},
+    );
+    await tester.pumpAndSettle();
+    expect(tester.getSize(find.byType(UiKitView)), const Size(48, 48));
 
     Future<void> nativePaste(String? text) => messenger.handlePlatformMessage(
       '${invitePasteControlViewType}_$viewId',
@@ -457,12 +474,12 @@ void main() {
       find.textContaining('This is not a StudyU invitation'),
       findsNothing,
     );
+    expect(find.byKey(const ValueKey('invite_paste_banner')), findsNothing);
     expect(reads, 0);
-    expect(setEnabledCalls, [false]);
 
     await tester.tap(find.byKey(const ValueKey('invite_code_clear')));
     await tester.pumpAndSettle();
-    expect(setEnabledCalls, [false, true]);
+    expect(find.byKey(const ValueKey('invite_paste_banner')), findsOneWidget);
 
     await nativePaste('https://app.studyu.health/invite/AbC%252F123');
     await tester.pumpAndSettle();
@@ -483,6 +500,53 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     expect(lateReply, isNull, reason: 'the handler is removed on dispose');
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+  testWidgets('InvitePasteControl forwards enabled state changes to native', (
+    tester,
+  ) async {
+    final messenger = tester.binding.defaultBinaryMessenger;
+    final setEnabledCalls = <bool>[];
+    messenger.setMockMethodCallHandler(SystemChannels.platform_views, (
+      call,
+    ) async {
+      if (call.method != 'create') return null;
+      final args = call.arguments as Map<Object?, Object?>;
+      if (args['viewType'] == invitePasteControlViewType) {
+        final viewId = args['id']! as int;
+        messenger.setMockMethodCallHandler(
+          MethodChannel('${invitePasteControlViewType}_$viewId'),
+          (platformCall) async {
+            if (platformCall.method == 'setEnabled') {
+              setEnabledCalls.add(platformCall.arguments as bool);
+            }
+            return null;
+          },
+        );
+      }
+      return null;
+    });
+    addTearDown(
+      () => messenger.setMockMethodCallHandler(
+        SystemChannels.platform_views,
+        null,
+      ),
+    );
+
+    Widget buildControl(bool enabled) => MaterialApp(
+      home: Scaffold(
+        body: InvitePasteControl(
+          label: 'Paste',
+          enabled: enabled,
+          onPaste: (_) {},
+        ),
+      ),
+    );
+
+    await tester.pumpWidget(buildControl(true));
+    await tester.pumpWidget(buildControl(false));
+    await tester.pumpWidget(buildControl(true));
+    expect(setEnabledCalls, [false, true]);
   }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
   for (final code in ['study.2026', 'study:2026', 'Studie /2026+#%2F']) {
@@ -563,7 +627,7 @@ void main() {
     final pasteMaterial = materialOf('invite_code_paste');
     final scanMaterial = materialOf('invite_code_scan');
     expect(
-      contrast(pasteMaterial.textStyle!.color!, pasteMaterial.color!),
+      contrast(Colors.white, pasteMaterial.color!),
       greaterThanOrEqualTo(4.5),
     );
     expect(
@@ -616,7 +680,7 @@ void main() {
     await openInviteDialog(tester, lookupInvite: (_) async => (null, null));
 
     final scrollable = find.descendant(
-      of: find.byType(AlertDialog),
+      of: find.byType(InviteCodeDialog),
       matching: find.byType(Scrollable),
     );
     for (final key in ['invite_code_input', 'invite_code_paste']) {
@@ -645,6 +709,7 @@ void main() {
         MediaQuery.textScalerOf(tester.element(field)).scale(10),
         lessThanOrEqualTo(20),
       );
+      await tester.ensureVisible(field);
       await tester.tap(field);
       await tester.pumpAndSettle();
       for (var inset = 0.0; inset <= 340; inset += 34) {
@@ -656,7 +721,100 @@ void main() {
       final viewport = tester.getRect(
         find
             .descendant(
-              of: find.byType(AlertDialog),
+              of: find.byType(InviteCodeDialog),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      final input = tester.getRect(
+        find.descendant(of: field, matching: find.byType(EditableText)),
+      );
+      expect(input.top, greaterThanOrEqualTo(viewport.top));
+      expect(input.bottom, lessThanOrEqualTo(viewport.bottom));
+    },
+  );
+
+  testWidgets('showInviteCodeSheet adapts between bottom sheet and dialog', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 844);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+
+    await openInviteDialog(
+      tester,
+      useSheetHelper: true,
+      lookupInvite: (_) async => (null, null),
+    );
+    expect(find.byKey(const ValueKey('invite_code_sheet')), findsOneWidget);
+    expect(find.byKey(const ValueKey('invite_code_dialog')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('invite_code_cancel')));
+    await tester.pumpAndSettle();
+
+    tester.view.physicalSize = const Size(1280, 800);
+    await openInviteDialog(
+      tester,
+      useSheetHelper: true,
+      lookupInvite: (_) async => (null, null),
+    );
+    expect(find.byKey(const ValueKey('invite_code_dialog')), findsOneWidget);
+    expect(find.byKey(const ValueKey('invite_code_sheet')), findsNothing);
+  });
+
+  testWidgets('paste banner highlights URL hint and refreshes on resume', (
+    tester,
+  ) async {
+    var hint = ClipboardInviteHint.empty;
+    await openInviteDialog(
+      tester,
+      detectClipboardHint: () async => hint,
+      lookupInvite: (_) async => (null, null),
+    );
+    expect(find.text('Paste a link or code'), findsOneWidget);
+    expect(find.text('Link copied?'), findsNothing);
+
+    hint = ClipboardInviteHint.url;
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(find.text('Link copied?'), findsOneWidget);
+    expect(find.text('Paste a link or code'), findsNothing);
+  });
+
+  testWidgets(
+    'mobile bottom sheet keeps input visible with rising keyboard at huge text',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(390, 844);
+      tester.platformDispatcher.textScaleFactorTestValue = 3.1;
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetViewInsets);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+      await openInviteDialog(
+        tester,
+        useSheetHelper: true,
+        detectClipboardHint: () async => ClipboardInviteHint.url,
+        lookupInvite: (_) async => (null, null),
+      );
+      expect(find.byKey(const ValueKey('invite_code_sheet')), findsOneWidget);
+
+      final field = find.byKey(const ValueKey('invite_code_input'));
+      await tester.ensureVisible(field);
+      await tester.tap(field);
+      await tester.pumpAndSettle();
+      for (var inset = 0.0; inset <= 340; inset += 34) {
+        tester.view.viewInsets = FakeViewPadding(bottom: inset);
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      final viewport = tester.getRect(
+        find
+            .descendant(
+              of: find.byType(InviteCodeDialog),
               matching: find.byType(Scrollable),
             )
             .first,

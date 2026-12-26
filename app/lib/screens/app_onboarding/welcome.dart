@@ -76,16 +76,7 @@ class _WelcomeScreenState() extends State<WelcomeScreen> {
     _inviteDialogShown = false;
   }
 
-  Future<void> _showInviteCodeDialog() => showDialog<void>(
-    context: context,
-    animationStyle: const AnimationStyle(
-      duration: Duration(milliseconds: 220),
-      reverseDuration: Duration(milliseconds: 140),
-      curve: Curves.easeOutCubic,
-      reverseCurve: Curves.easeInCubic,
-    ),
-    builder: (_) => const InviteCodeDialog(),
-  );
+  Future<void> _showInviteCodeDialog() => showInviteCodeSheet(context);
 
   @override
   Widget build(BuildContext context) {

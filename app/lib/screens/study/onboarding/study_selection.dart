@@ -10,6 +10,7 @@ import 'package:studyu_app/app_router.dart';
 import 'package:studyu_app/l10n/app_localizations.dart';
 import 'package:studyu_app/models/app_state.dart';
 import 'package:studyu_app/screens/study/onboarding/invite_qr_scanner.dart';
+import 'package:studyu_app/services/invite_clipboard_hint.dart';
 import 'package:studyu_app/services/invite_code_parser.dart';
 import 'package:studyu_app/theme.dart';
 import 'package:studyu_app/widgets/invite_paste_control.dart';
@@ -248,19 +249,69 @@ class const NoPublicStudiesWidget({super.key}) extends StatelessWidget {
   }
 }
 
+const _inviteSheetDesktopBreakpoint = 600.0;
+
+Future<void> showInviteCodeSheet(
+  BuildContext context, {
+  @visibleForTesting
+  Future<(StudyInvite?, Study?)> Function(String)? lookupInvite,
+  @visibleForTesting
+  Future<ClipboardInviteHint> Function()? detectClipboardHint,
+}) {
+  if (MediaQuery.sizeOf(context).width < _inviteSheetDesktopBreakpoint) {
+    return showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
+      sheetAnimationStyle: const AnimationStyle(
+        duration: Duration(milliseconds: 260),
+        reverseDuration: Duration(milliseconds: 180),
+        curve: Curves.easeOutCubic,
+        reverseCurve: Curves.easeInCubic,
+      ),
+      builder: (_) => InviteCodeDialog(
+        isBottomSheet: true,
+        lookupInvite: lookupInvite,
+        detectClipboardHint: detectClipboardHint,
+      ),
+    );
+  }
+  return showDialog<void>(
+    context: context,
+    animationStyle: const AnimationStyle(
+      duration: Duration(milliseconds: 220),
+      reverseDuration: Duration(milliseconds: 140),
+      curve: Curves.easeOutCubic,
+      reverseCurve: Curves.easeInCubic,
+    ),
+    builder: (_) => InviteCodeDialog(
+      lookupInvite: lookupInvite,
+      detectClipboardHint: detectClipboardHint,
+    ),
+  );
+}
+
 class const InviteCodeDialog({
   super.key,
+  final bool isBottomSheet = false,
   @visibleForTesting
   final Future<(StudyInvite?, Study?)> Function(String)? lookupInvite,
+  @visibleForTesting
+  final Future<ClipboardInviteHint> Function()? detectClipboardHint,
 }) extends StatefulWidget {
   @override
   State<InviteCodeDialog> createState() => _InviteCodeDialogState();
 }
 
-class _InviteCodeDialogState() extends State<InviteCodeDialog> {
+class _InviteCodeDialogState()
+    extends State<InviteCodeDialog>
+    with WidgetsBindingObserver {
   final _controller = TextEditingController();
   final _focusNode = FocusNode();
   final _fieldKey = GlobalKey();
+  ClipboardInviteHint _clipboardHint = ClipboardInviteHint.unknown;
+  int _hintRequestId = 0;
   String? _errorMessage;
   bool _pastingInvite = false;
   bool _submitting = false;
@@ -274,8 +325,33 @@ class _InviteCodeDialogState() extends State<InviteCodeDialog> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _controller.addListener(_onTextChanged);
     _focusNode.addListener(_onFocusChanged);
+    unawaited(_refreshClipboardHint());
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(_refreshClipboardHint());
+    }
+  }
+
+  @override
+  void didChangeMetrics() {
+    if (_focusNode.hasFocus) {
+      _scrollFieldIntoView();
+    }
+  }
+
+  Future<void> _refreshClipboardHint() async {
+    final requestId = ++_hintRequestId;
+    final detect = widget.detectClipboardHint ?? detectClipboardInviteHint;
+    final hint = await detect();
+    if (mounted && requestId == _hintRequestId && hint != _clipboardHint) {
+      setState(() => _clipboardHint = hint);
+    }
   }
 
   void _onTextChanged() {
@@ -293,6 +369,10 @@ class _InviteCodeDialogState() extends State<InviteCodeDialog> {
 
   void _onFocusChanged() {
     if (!_focusNode.hasFocus) return;
+    _scrollFieldIntoView();
+  }
+
+  void _scrollFieldIntoView() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final fieldContext = _fieldKey.currentContext;
       if (fieldContext != null && fieldContext.mounted) {
@@ -366,6 +446,7 @@ class _InviteCodeDialogState() extends State<InviteCodeDialog> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _controller
       ..removeListener(_onTextChanged)
       ..dispose();
@@ -449,19 +530,134 @@ class _InviteCodeDialogState() extends State<InviteCodeDialog> {
     }
   }
 
+  Widget _buildPasteBanner(
+    BuildContext context,
+    ThemeData theme,
+    AppLocalizations l10n,
+  ) {
+    final isUrlHint = _clipboardHint == ClipboardInviteHint.url;
+    final isIos = !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
+
+    final titleStyle = theme.textTheme.titleSmall?.copyWith(
+      fontWeight: FontWeight.w700,
+      color: Colors.blue.shade900,
+    );
+    final Widget title = isUrlHint
+        ? Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.link_rounded, size: 16, color: inviteActionColor),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  l10n.invite_paste_banner_link_title,
+                  style: titleStyle,
+                ),
+              ),
+            ],
+          )
+        : Text(l10n.invite_paste_banner_title, style: titleStyle);
+
+    final textColumn = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        title,
+        const SizedBox(height: 2),
+        Text(
+          l10n.invite_paste_banner_subtitle,
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: Colors.blue.shade900.withValues(alpha: 0.85),
+          ),
+        ),
+      ],
+    );
+
+    // iOS refuses a direct clipboard read, so it gets the system paste button.
+    final Widget pasteControl = isIos
+        ? InvitePasteControl(
+            key: const ValueKey('invite_code_paste'),
+            label: l10n.invite_paste,
+            enabled: _canUseHelpers,
+            backgroundColor: inviteActionColor,
+            foregroundColor: Colors.white,
+            onPaste: _applyPastedInvite,
+          )
+        : IconButton.filled(
+            key: const ValueKey('invite_code_paste'),
+            tooltip: l10n.invite_paste,
+            onPressed: _canUseHelpers && !_pastingInvite ? _pasteInvite : null,
+            style: IconButton.styleFrom(
+              backgroundColor: inviteActionColor,
+              foregroundColor: Colors.white,
+              fixedSize: const Size(44, 44),
+              padding: EdgeInsets.zero,
+            ),
+            icon: const Icon(Icons.content_paste_rounded, size: 20),
+          );
+
+    final row = Row(
+      children: [
+        Expanded(child: textColumn),
+        const SizedBox(width: 12),
+        pasteControl,
+      ],
+    );
+
+    const bannerPadding = EdgeInsets.symmetric(horizontal: 14, vertical: 12);
+
+    return AnimatedContainer(
+      key: const ValueKey('invite_paste_banner'),
+      duration: const Duration(milliseconds: 180),
+      curve: Curves.easeOutCubic,
+      decoration: BoxDecoration(
+        color: isUrlHint
+            ? Colors.blue.shade50
+            : Colors.blue.shade50.withValues(alpha: 0.65),
+        border: Border.all(
+          color: isUrlHint ? Colors.blue.shade300 : Colors.blue.shade100,
+          width: isUrlHint ? 1.4 : 1,
+        ),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: isIos
+          ? Padding(padding: bannerPadding, child: row)
+          : Material(
+              type: MaterialType.transparency,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(16),
+                onTap: _canUseHelpers && !_pastingInvite ? _pasteInvite : null,
+                child: Padding(padding: bannerPadding, child: row),
+              ),
+            ),
+    );
+  }
+
+  OutlineInputBorder _inputBorder({required Color color, double width = 1}) =>
+      OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide(color: color, width: width),
+      );
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final dialogColorScheme = Theme.of(context).colorScheme.copyWith(
+    final theme = Theme.of(context);
+    final dialogColorScheme = theme.colorScheme.copyWith(
       primary: inviteActionColor,
       onPrimary: Colors.white,
       primaryContainer: Colors.blue.shade50,
       onPrimaryContainer: Colors.blue.shade900,
       secondaryContainer: Colors.blue.shade100,
       onSecondaryContainer: Colors.blue.shade900,
+      surface: Colors.white,
+      surfaceContainerHigh: Colors.white,
+      surfaceContainerHighest: const Color(0xFFF1F5F9),
+      outlineVariant: const Color(0xFFE2E8F0),
     );
-    // Dialog animates its keyboard inset, which clips the field after Flutter
-    // scrolls it into view. Apply the inset directly instead.
+    final themedData = theme.copyWith(colorScheme: dialogColorScheme);
+
+    // Apply the keyboard inset directly so scrolling the field stays aligned.
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: MediaQuery.removeViewInsets(
@@ -471,111 +667,250 @@ class _InviteCodeDialogState() extends State<InviteCodeDialog> {
         child: MediaQuery.withClampedTextScaling(
           maxScaleFactor: 2,
           child: Theme(
-            data: Theme.of(context).copyWith(colorScheme: dialogColorScheme),
-            child: AlertDialog(
-              scrollable: true,
-              insetPadding: const EdgeInsets.symmetric(
-                horizontal: 16,
-                vertical: 12,
-              ),
-              title: Text(l10n.private_study_invite_code),
-              content: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(l10n.private_study_invite_code_description),
-                  const SizedBox(height: 16),
-                  KeyedSubtree(
-                    key: _fieldKey,
-                    child: TextFormField(
-                      key: const ValueKey('invite_code_input'),
-                      controller: _controller,
-                      focusNode: _focusNode,
-                      enabled: !_submitting,
-                      validator: (_) => _errorMessage,
-                      autovalidateMode: AutovalidateMode.always,
-                      textInputAction: TextInputAction.done,
-                      onFieldSubmitted: (_) {
-                        if (_canSubmit) unawaited(_submitInviteCode());
-                      },
-                      decoration: InputDecoration(
-                        labelText: l10n.invite_code,
-                        errorMaxLines: 6,
-                        suffixIcon: _hasText
-                            ? IconButton(
-                                key: const ValueKey('invite_code_clear'),
-                                tooltip: l10n.invite_clear,
-                                onPressed: _submitting ? null : _clearInput,
-                                icon: const Icon(Icons.clear),
-                              )
-                            : null,
+            data: themedData,
+            child: Builder(
+              builder: (context) {
+                final content = Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Semantics(
+                            header: true,
+                            child: Text(
+                              l10n.private_study_invite_code,
+                              style: theme.textTheme.titleLarge?.copyWith(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        IconButton(
+                          key: const ValueKey('invite_code_cancel'),
+                          tooltip: l10n.cancel,
+                          onPressed: _submitting
+                              ? null
+                              : () => Navigator.of(context).pop(),
+                          style: IconButton.styleFrom(
+                            backgroundColor: dialogColorScheme
+                                .surfaceContainerHighest
+                                .withValues(alpha: 0.65),
+                            fixedSize: const Size(40, 40),
+                          ),
+                          icon: const Icon(Icons.close),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      l10n.private_study_invite_code_description,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: dialogColorScheme.onSurfaceVariant,
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 12),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      // iOS refuses a direct clipboard read, so it gets the system paste button.
-                      if (!kIsWeb &&
-                          defaultTargetPlatform == TargetPlatform.iOS)
-                        InvitePasteControl(
-                          key: const ValueKey('invite_code_paste'),
-                          label: l10n.invite_paste,
-                          enabled: _canUseHelpers,
-                          onPaste: _applyPastedInvite,
-                        )
-                      else
-                        FilledButton.tonalIcon(
-                          key: const ValueKey('invite_code_paste'),
-                          style: FilledButton.styleFrom(
-                            minimumSize: const Size(0, 48),
+                    const SizedBox(height: 16),
+                    AnimatedSize(
+                      duration: const Duration(milliseconds: 180),
+                      curve: Curves.easeOutCubic,
+                      alignment: Alignment.topCenter,
+                      child: _hasText
+                          ? const SizedBox.shrink()
+                          : Padding(
+                              padding: const EdgeInsets.only(bottom: 16),
+                              child: _buildPasteBanner(context, theme, l10n),
+                            ),
+                    ),
+                    KeyedSubtree(
+                      key: _fieldKey,
+                      child: TextFormField(
+                        key: const ValueKey('invite_code_input'),
+                        controller: _controller,
+                        focusNode: _focusNode,
+                        enabled: !_submitting,
+                        autocorrect: false,
+                        enableSuggestions: false,
+                        validator: (_) => _errorMessage,
+                        autovalidateMode: AutovalidateMode.always,
+                        textInputAction: TextInputAction.done,
+                        onFieldSubmitted: (_) {
+                          if (_canSubmit) unawaited(_submitInviteCode());
+                        },
+                        style: _hasText
+                            ? theme.textTheme.titleMedium?.copyWith(
+                                fontWeight: FontWeight.w600,
+                                letterSpacing: 0.6,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                              )
+                            : null,
+                        decoration: InputDecoration(
+                          labelText: l10n.invite_code,
+                          hintText: l10n.invite_code_example_hint,
+                          filled: true,
+                          fillColor: _hasText
+                              ? Colors.white
+                              : const Color(0xFFF8FAFC),
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 16,
                           ),
-                          onPressed: _canUseHelpers && !_pastingInvite
-                              ? _pasteInvite
+                          border: _inputBorder(
+                            color: const Color(0xFFCBD5E1),
+                            width: 1.2,
+                          ),
+                          enabledBorder: _inputBorder(
+                            color: _hasText
+                                ? inviteActionColor.withValues(alpha: 0.55)
+                                : const Color(0xFFCBD5E1),
+                            width: _hasText ? 1.5 : 1.2,
+                          ),
+                          focusedBorder: _inputBorder(
+                            color: inviteActionColor,
+                            width: 2,
+                          ),
+                          errorBorder: _inputBorder(
+                            color: dialogColorScheme.error,
+                          ),
+                          focusedErrorBorder: _inputBorder(
+                            color: dialogColorScheme.error,
+                            width: 2,
+                          ),
+                          disabledBorder: _inputBorder(
+                            color: Colors.grey.shade200,
+                          ),
+                          errorMaxLines: 6,
+                          suffixIcon: _hasText
+                              ? IconButton(
+                                  key: const ValueKey('invite_code_clear'),
+                                  tooltip: l10n.invite_clear,
+                                  onPressed: _submitting ? null : _clearInput,
+                                  icon: const Icon(Icons.close_rounded),
+                                )
                               : null,
-                          icon: const Icon(Icons.content_paste),
-                          label: Text(l10n.invite_paste),
                         ),
-                      FilledButton.tonalIcon(
-                        key: const ValueKey('invite_code_scan'),
-                        style: FilledButton.styleFrom(
-                          minimumSize: const Size(0, 48),
-                        ),
-                        onPressed: _canUseHelpers ? _scanInviteCode : null,
-                        icon: const Icon(Icons.qr_code_scanner),
-                        label: Text(l10n.scan_invite_code),
                       ),
-                    ],
-                  ),
-                ],
-              ),
-              actions: [
-                TextButton(
-                  key: const ValueKey('invite_code_cancel'),
-                  style: TextButton.styleFrom(minimumSize: const Size(0, 48)),
-                  onPressed: _submitting
-                      ? null
-                      : () => Navigator.of(context).pop(),
-                  child: Text(l10n.cancel),
-                ),
-                FilledButton(
-                  key: const ValueKey('invite_code_continue'),
-                  style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
-                  onPressed: _canSubmit ? _submitInviteCode : null,
-                  child: _submitting
-                      ? const SizedBox.square(
-                          dimension: 18,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Colors.white,
+                    ),
+                    const SizedBox(height: 16),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: ExcludeSemantics(
+                            child: Divider(
+                              color: dialogColorScheme.outlineVariant,
+                            ),
                           ),
-                        )
-                      : Text(l10n.continue_label),
-                ),
-              ],
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          child: Text(
+                            l10n.invite_code_or_divider,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: dialogColorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                        Expanded(
+                          child: ExcludeSemantics(
+                            child: Divider(
+                              color: dialogColorScheme.outlineVariant,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    FilledButton.tonalIcon(
+                      key: const ValueKey('invite_code_scan'),
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size.fromHeight(48),
+                      ),
+                      onPressed: _canUseHelpers ? _scanInviteCode : null,
+                      icon: const Icon(Icons.qr_code_scanner),
+                      label: Text(l10n.scan_invite_code),
+                    ),
+                    const SizedBox(height: 12),
+                    FilledButton(
+                      key: const ValueKey('invite_code_continue'),
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size.fromHeight(52),
+                      ),
+                      onPressed: _canSubmit ? _submitInviteCode : null,
+                      child: _submitting
+                          ? const SizedBox.square(
+                              dimension: 18,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : Text(l10n.continue_label),
+                    ),
+                  ],
+                );
+
+                if (widget.isBottomSheet) {
+                  return Material(
+                    key: const ValueKey('invite_code_sheet'),
+                    color: dialogColorScheme.surface,
+                    shape: const RoundedRectangleBorder(
+                      borderRadius: BorderRadius.vertical(
+                        top: Radius.circular(28),
+                      ),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    elevation: 6,
+                    child: SafeArea(
+                      top: false,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          ExcludeSemantics(
+                            child: Container(
+                              width: 40,
+                              height: 4,
+                              margin: const EdgeInsets.only(top: 12, bottom: 4),
+                              decoration: BoxDecoration(
+                                color: Colors.grey.shade300,
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                            ),
+                          ),
+                          Flexible(
+                            child: SingleChildScrollView(
+                              padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+                              child: content,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                }
+
+                return Dialog(
+                  key: const ValueKey('invite_code_dialog'),
+                  backgroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(24),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  insetPadding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 12,
+                  ),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 440),
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(24, 20, 24, 24),
+                      child: content,
+                    ),
+                  ),
+                );
+              },
             ),
           ),
         ),

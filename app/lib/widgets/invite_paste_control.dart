@@ -11,6 +11,8 @@ class const InvitePasteControl({
   required final String label,
   required final ValueChanged<String?> onPaste,
   final bool enabled = true,
+  final Color? backgroundColor,
+  final Color? foregroundColor,
 }) extends StatefulWidget {
   @override
   State<InvitePasteControl> createState() => _InvitePasteControlState();
@@ -18,8 +20,8 @@ class const InvitePasteControl({
 
 class _InvitePasteControlState() extends State<InvitePasteControl> {
   MethodChannel? _channel;
-  double _width = 148;
-  double _height = 48;
+  double _width = 44;
+  double _height = 44;
 
   @override
   void didUpdateWidget(InvitePasteControl oldWidget) {
@@ -58,6 +60,8 @@ class _InvitePasteControlState() extends State<InvitePasteControl> {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     return Semantics(
+      label: widget.label,
+      button: true,
       enabled: widget.enabled,
       child: IgnorePointer(
         ignoring: !widget.enabled,
@@ -76,9 +80,11 @@ class _InvitePasteControlState() extends State<InvitePasteControl> {
               creationParams: {
                 'label': widget.label,
                 'enabled': widget.enabled,
-                // Match FilledButton.tonalIcon so Paste and Scan QR have equal weight.
-                'backgroundColor': colorScheme.secondaryContainer.toARGB32(),
-                'foregroundColor': colorScheme.onSecondaryContainer.toARGB32(),
+                'backgroundColor':
+                    (widget.backgroundColor ?? colorScheme.primary).toARGB32(),
+                'foregroundColor':
+                    (widget.foregroundColor ?? colorScheme.onPrimary)
+                        .toARGB32(),
               },
               creationParamsCodec: const StandardMessageCodec(),
               onPlatformViewCreated: (id) {

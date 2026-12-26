@@ -2,6 +2,39 @@ import Flutter
 import UIKit
 import UniformTypeIdentifiers
 
+/// Checks clipboard content metadata without reading text or triggering the iOS paste prompt.
+final class InviteClipboardHintChannel {
+  static let channelName = "studyu/invite_clipboard_hint"
+
+  static func register(with messenger: FlutterBinaryMessenger) {
+    let channel = FlutterMethodChannel(name: channelName, binaryMessenger: messenger)
+    channel.setMethodCallHandler { call, result in
+      guard call.method == "detectHint" else {
+        result(FlutterMethodNotImplemented)
+        return
+      }
+      let pasteboard = UIPasteboard.general
+      guard pasteboard.hasStrings else {
+        result("empty")
+        return
+      }
+      if #available(iOS 14.0, *) {
+        pasteboard.detectPatterns(for: [.probableWebURL]) { detection in
+          DispatchQueue.main.async {
+            if case .success(let patterns) = detection, patterns.contains(.probableWebURL) {
+              result("url")
+            } else {
+              result("text")
+            }
+          }
+        }
+      } else {
+        result("text")
+      }
+    }
+  }
+}
+
 /// Shows the system paste button. iOS lets it read the clipboard without a prompt.
 final class InvitePasteControlFactory: NSObject, FlutterPlatformViewFactory {
   static let viewType = "studyu/invite_paste_control"
@@ -57,7 +90,7 @@ private final class InvitePasteControl: NSObject, FlutterPlatformView {
     let initialEnabled = arguments["enabled"] as? Bool ?? true
     if #available(iOS 16.0, *) {
       let configuration = UIPasteControl.Configuration()
-      configuration.displayMode = .iconAndLabel
+      configuration.displayMode = .iconOnly
       configuration.cornerStyle = .capsule
       configuration.baseBackgroundColor = background
       configuration.baseForegroundColor = foreground
@@ -69,7 +102,6 @@ private final class InvitePasteControl: NSObject, FlutterPlatformView {
       // iOS 15 reads the clipboard without a prompt, so a plain button is enough.
       var configuration = UIButton.Configuration.filled()
       configuration.image = UIImage(systemName: "doc.on.clipboard")
-      configuration.title = arguments["label"] as? String
       configuration.cornerStyle = .capsule
       configuration.baseBackgroundColor = background
       configuration.baseForegroundColor = foreground
@@ -84,8 +116,8 @@ private final class InvitePasteControl: NSObject, FlutterPlatformView {
 
     super.init()
 
-    // The system paste button draws nothing when its content does not fit the frame.
-    control.maximumContentSizeCategory = .extraExtraExtraLarge
+    // Keep the icon-only button compact and uniform across text sizes.
+    control.maximumContentSizeCategory = .large
     control.translatesAutoresizingMaskIntoConstraints = false
     target.attach(control: control)
     target.addSubview(control)
@@ -175,13 +207,14 @@ private final class PasteTarget: UIView {
     if measured.width <= 0 || measured.height <= 0 {
       measured = control.intrinsicContentSize
     }
+    if measured.width <= 0 || measured.height <= 0 {
+      measured = control.systemLayoutSizeFitting(UIView.layoutFittingCompressedSize)
+    }
     guard measured.width > 0, measured.height > 0 else { return }
 
-    // Extra padding keeps out-of-process UIPasteControl text unclipped at XXXL.
-    let targetSize = CGSize(
-      width: max(ceil(measured.width) + 6, 112),
-      height: max(ceil(measured.height) + 4, 48)
-    )
+    // Keep the icon-only button square and at least the system minimum size.
+    let side = max(ceil(max(measured.width, measured.height)), 44)
+    let targetSize = CGSize(width: side, height: side)
     if abs(targetSize.width - lastReportedSize.width) >= 0.5
       || abs(targetSize.height - lastReportedSize.height) >= 0.5
     {

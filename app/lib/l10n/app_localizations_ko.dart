@@ -1737,6 +1737,21 @@ class AppLocalizationsKo extends AppLocalizations {
       '복사한 내용을 읽지 못했습니다. 붙여넣기를 허용하거나 초대 코드를 직접 입력해 주세요.';
 
   @override
+  String get invite_paste_banner_link_title => '링크를 복사하셨나요?';
+
+  @override
+  String get invite_paste_banner_title => '링크나 코드 붙여넣기';
+
+  @override
+  String get invite_paste_banner_subtitle => '한 번 눌러 바로 입력하세요';
+
+  @override
+  String get invite_code_or_divider => '또는';
+
+  @override
+  String get invite_code_example_hint => '예: JOIN2026';
+
+  @override
   String get camera_starting => '카메라를 시작하는 중…';
 
   @override
