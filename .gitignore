@@ -164,6 +164,9 @@ generated/
 # Megalinter
 megalinter-reports/
 
+# SonarScanner
+.scannerwork/
+
 # FVM Version Cache
 .fvm/
 

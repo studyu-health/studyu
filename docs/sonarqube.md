@@ -175,7 +175,8 @@ secret-tool store --label='StudyU SonarScanner' service studyu-sonar-scanner acc
 ### Run the scanner
 
 Run the scanner from the repository root. It uploads source code and reports to the StudyU server.
-The commands use a separate SonarQube branch for your OS account and current Git branch.
+The commands use a separate SonarQube branch for your OS account and current Git branch. On a
+detached HEAD, they use the short commit hash instead of the Git branch.
 
 On macOS or Linux, run this block to generate fresh reports and scan. The scanner receives the
 saved token in its process environment.
@@ -190,7 +191,7 @@ saved token in its process environment.
     Linux) sonar_token="$(secret-tool lookup service studyu-sonar-scanner account "$(id -un)")" ;;
   esac
   test -n "${sonar_token:-}"
-  git_branch="$(git rev-parse --abbrev-ref HEAD)"
+  git_branch="$(git symbolic-ref --quiet --short HEAD || git rev-parse --short=12 HEAD)"
 
   fvm dart run melos test:coverage
   fvm dart scripts/normalize_lcov.dart coverage/sonar/lcov.info
@@ -204,12 +205,29 @@ saved token in its process environment.
 The workspace coverage command uses a POSIX shell and the coverage normalizer expects POSIX
 paths. For the full scan with fresh reports on Windows, use GitHub Actions or run the Linux
 procedure in WSL with the Linux SDK and a Secret Service keyring. For a native Windows scanner
-run with reports already prepared for the current checkout, use PowerShell.
+run with reports already prepared for the current checkout, use PowerShell. The block stops when
+a command or a report is missing. It cannot detect reports from a different commit.
 
 ```powershell
 & {
+    # Stop when a command is missing. A missing command does not update $LASTEXITCODE.
+    $ErrorActionPreference = 'Stop'
+
     $branch = git rev-parse --abbrev-ref HEAD
     if ($LASTEXITCODE -ne 0) { throw 'Open the StudyU repository root first.' }
+    if ($branch -eq 'HEAD') { $branch = git rev-parse --short=12 HEAD }
+
+    $reports = @(
+        'coverage/sonar/lcov.info'
+        'coverage/sonar/dart-analyze.txt'
+        'app/coverage/tests.output'
+        'core/coverage/tests.output'
+        'designer_v2/coverage/tests.output'
+        'flutter_common/coverage/tests.output'
+    )
+    foreach ($report in $reports) {
+        if (-not (Test-Path -PathType Leaf $report)) { throw "Missing report: $report" }
+    }
 
     $token = keyring -b keyring.backends.Windows.WinVaultKeyring get studyu-sonar-scanner scanner
     if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($token)) {
