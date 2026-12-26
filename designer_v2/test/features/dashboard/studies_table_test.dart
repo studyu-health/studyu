@@ -47,6 +47,36 @@ void main() {
     expect(loadMoreCalls, greaterThan(0));
   });
 
+  testWidgets('study row is a button named by the study title', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: StudiesTable(
+            studies: [_study(1)],
+            onSelect: (_) {},
+            getActions: (_) => const [],
+            emptyWidget: const SizedBox.shrink(),
+            pinnedStudies: const [],
+            dashboardController: _DashboardController(),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.semantics.byPredicate((node) {
+        final data = node.getSemanticsData();
+        return data.label == 'Study 1' &&
+            data.flagsCollection.isButton &&
+            data.hasAction(SemanticsAction.tap);
+      }),
+      findsOneWidget,
+    );
+    semantics.dispose();
+  });
+
   testWidgets('copied study stays labeled and opens with Enter', (
     tester,
   ) async {
