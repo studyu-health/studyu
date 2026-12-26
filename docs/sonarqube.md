@@ -206,7 +206,8 @@ The workspace coverage command uses a POSIX shell and the coverage normalizer ex
 paths. For the full scan with fresh reports on Windows, use GitHub Actions or run the Linux
 procedure in WSL with the Linux SDK and a Secret Service keyring. For a native Windows scanner
 run with reports already prepared for the current checkout, use PowerShell. The block stops when
-a command or a report is missing. It cannot detect reports from a different commit.
+a command or a report is missing, or when a coverage or test report is empty. It cannot detect
+reports from a different commit.
 
 ```powershell
 & {
@@ -227,6 +228,10 @@ a command or a report is missing. It cannot detect reports from a different comm
     )
     foreach ($report in $reports) {
         if (-not (Test-Path -PathType Leaf $report)) { throw "Missing report: $report" }
+        # The analyzer report is empty when the analyzer finds no issues.
+        if ($report -notlike '*dart-analyze.txt' -and (Get-Item $report).Length -eq 0) {
+            throw "Empty report: $report"
+        }
     }
 
     $token = keyring -b keyring.backends.Windows.WinVaultKeyring get studyu-sonar-scanner scanner
