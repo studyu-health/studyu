@@ -126,6 +126,8 @@
   "study_team_email_unavailable": "This study has no contact email.",
   "copy_all_information": "Copy all",
   "all_information_copied": "All information copied to clipboard.",
+  "copy_failed": "Could not copy. Select the text to copy it manually.",
+  "secure_storage_read_failed": "Could not read secure storage.",
   "participant_information_email_subject": "[StudyU] Participant information",
   "participant_information_email_intro": "Hello,\n\nI am contacting you about my participation in the study. These are my StudyU details:",
   "email_app_unavailable": "No email app is available.",
