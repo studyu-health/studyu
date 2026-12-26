@@ -1,6 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
 import 'package:studyu_app/app_router.dart';
+import 'package:studyu_app/l10n/app_localizations.dart';
 import 'package:studyu_app/models/app_state.dart';
 import 'package:studyu_app/screens/app_onboarding/terms.dart';
 import 'package:studyu_core/core.dart';
@@ -91,5 +95,45 @@ void main() {
     await tester.tap(find.text('I agree'));
 
     expect(isChecked, isTrue);
+  });
+
+  Widget termsApp(Future<bool> Function() signIn) =>
+      ChangeNotifierProvider.value(
+        value: AppState()..selectedStudy = Study('study-1', 'owner-1'),
+        child: MaterialApp(
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: TermsScreen(signIn: signIn, onAccepted: (_) async {}),
+        ),
+      );
+
+  bool continueEnabled(WidgetTester tester) => tester
+      .widget<ButtonStyleButton>(find.byKey(const ValueKey('terms_continue')))
+      .enabled;
+
+  testWidgets('continue is enabled again when signIn returns false', (
+    tester,
+  ) async {
+    final pending = Completer<bool>();
+    await tester.pumpWidget(termsApp(() => pending.future));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('terms_continue')));
+    await tester.pump();
+    expect(continueEnabled(tester), isFalse);
+    pending.complete(false);
+    await tester.pump();
+    expect(continueEnabled(tester), isTrue);
+  });
+
+  testWidgets('dispose during a pending signIn does not throw', (tester) async {
+    final pending = Completer<bool>();
+    await tester.pumpWidget(termsApp(() => pending.future));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('terms_continue')));
+    await tester.pump();
+    await tester.pumpWidget(const SizedBox());
+    pending.complete(true);
+    await tester.pump();
+    expect(tester.takeException(), isNull);
   });
 }

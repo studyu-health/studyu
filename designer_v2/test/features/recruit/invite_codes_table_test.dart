@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:studyu_core/core.dart';
 import 'package:studyu_designer_v2/common_views/action_popup_menu.dart';
@@ -110,6 +111,56 @@ void main() {
     expect(copied, isTrue);
   });
 
+  testWidgets('invite table renders code copy action before link action', (
+    tester,
+  ) async {
+    final invite = StudyInvite('invite-4', 'study-1');
+    final executed = <ModelActionType>[];
+    await tester.binding.setSurfaceSize(const Size(1600, 1200));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    await tester.pumpWidget(
+      buildSubject(
+        invites: [invite],
+        getInlineActions: (_) => [
+          ModelAction(
+            type: ModelActionType.copyLink,
+            label: tr.action_copy_invite_link,
+            icon: Icons.link_rounded,
+            onExecute: () => executed.add(ModelActionType.copyLink),
+          ),
+          ModelAction(
+            type: ModelActionType.clipboard,
+            label: tr.action_copy_invite_code,
+            icon: Icons.copy_rounded,
+            onExecute: () => executed.add(ModelActionType.clipboard),
+          ),
+        ],
+        getActions: (_) => const <ModelAction>[],
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final copyCode = find.byTooltip(tr.action_copy_invite_code);
+    final copyLink = find.byTooltip(tr.action_copy_invite_link);
+    expect(copyCode, findsOneWidget);
+    expect(copyLink, findsOneWidget);
+    expect(
+      tester.getCenter(copyCode).dx,
+      lessThan(tester.getCenter(copyLink).dx),
+    );
+    expect(tester.getSize(copyCode), tester.getSize(copyLink));
+    final codeIcon = tester.widget<Icon>(find.byIcon(Icons.copy_rounded));
+    final linkIcon = tester.widget<Icon>(find.byIcon(Icons.link_rounded));
+    expect(codeIcon.size, linkIcon.size);
+    expect(codeIcon.color, linkIcon.color);
+
+    await tester.tap(copyCode);
+    await tester.pumpAndSettle();
+
+    expect(executed, [ModelActionType.clipboard]);
+  });
+
   testWidgets('invite table scrolls horizontally at 375 px', (tester) async {
     final invite = StudyInvite('invite-narrow', 'study-1');
     await tester.binding.setSurfaceSize(const Size(375, 800));
@@ -173,4 +224,49 @@ void main() {
     expect(find.text(tr.action_delete_code), findsOneWidget);
     expect(find.byType(PopupMenuDivider), findsNothing);
   });
+
+  for (final width in [600.0, 650.0, 700.0]) {
+    testWidgets(
+      'invite table leaves room for a 17-char code at $width px',
+      variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+      (tester) async {
+        const code = 'abcdef12-abcdef12';
+        final invite = StudyInvite(code, 'study-1');
+        await tester.binding.setSurfaceSize(Size(width, 800));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        await tester.pumpWidget(
+          buildSubject(
+            invites: [invite],
+            getInlineActions: (_) => [
+              ModelAction(
+                type: ModelActionType.clipboard,
+                label: tr.action_copy_invite_code,
+                icon: Icons.copy_rounded,
+                onExecute: () {},
+              ),
+              ModelAction(
+                type: ModelActionType.copyLink,
+                label: tr.action_copy_invite_link,
+                icon: Icons.link_rounded,
+                onExecute: () {},
+              ),
+            ],
+            getActions: (_) => const <ModelAction>[],
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final codeText = find.text(code.toUpperCase());
+        expect(codeText, findsOneWidget);
+        // Widget tests render with the Ahem font, so measure the space the
+        // cell gives the code instead: an uppercase 17-char code needs about
+        // 150px in bodyMedium with the real font.
+        final paragraph = tester.renderObject<RenderParagraph>(codeText);
+        expect(paragraph.constraints.maxWidth, greaterThanOrEqualTo(150));
+        expect(find.byTooltip(tr.action_copy_invite_code), findsOneWidget);
+        expect(find.byTooltip(tr.action_copy_invite_link), findsOneWidget);
+      },
+    );
+  }
 }
