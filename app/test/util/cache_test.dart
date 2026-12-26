@@ -95,4 +95,34 @@ void main() {
     expect(logs.join('\n'), contains('Failed to parse cached subject'));
     expect(logs.join('\n'), isNot(contains('sentinel-subject-data')));
   });
+
+  test('does not expose the contents of malformed cached JSON', () async {
+    messenger.setMockMethodCallHandler(storageChannel, (call) async {
+      return switch (call.method) {
+        'containsKey' => true,
+        'read' => '{"private-subject-data"',
+        _ => null,
+      };
+    });
+    final logs = <String>[];
+    Object? error;
+
+    await runZoned(
+      () async {
+        try {
+          await Cache.loadSubject();
+        } catch (e) {
+          error = e;
+        }
+      },
+      zoneSpecification: ZoneSpecification(
+        print: (_, _, _, line) => logs.add(line),
+      ),
+    );
+
+    expect(error, isA<Exception>());
+    expect(error.toString(), isNot(contains('private-subject-data')));
+    expect(logs.join('\n'), contains('Failed to parse cached subject'));
+    expect(logs.join('\n'), isNot(contains('private-subject-data')));
+  });
 }

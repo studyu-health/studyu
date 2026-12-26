@@ -69,6 +69,11 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    // Loading Error shows the cached report only.
+    expect(find.textContaining('Cached User Data Debug Info'), findsOneWidget);
+    expect(find.textContaining('Secure storage'), findsNothing);
+    expect(find.text('Copy all'), findsNothing);
+
     await tester.scrollUntilVisible(
       find.text('Contact study team'),
       200,
@@ -77,7 +82,11 @@ void main() {
     await tester.tap(find.text('Contact study team'));
     await tester.pumpAndSettle();
 
-    expect(Uri.parse(launchedUrl!).path, 'researcher@example.org');
+    final emailUri = Uri.parse(launchedUrl!);
+    expect(emailUri.path, 'researcher@example.org');
+    final body = emailUri.queryParameters['body'];
+    expect(body, contains('User Email: EXISTS'));
+    expect(body, isNot(contains('participant@example.org')));
   });
 
   testWidgets(

@@ -22,8 +22,14 @@ class Cache() {
     // debugPrint("Load subject from cache");
     if (await SecureStorage.containsKey(cacheSubjectKey)) {
       final cachedSubjectStr = await SecureStorage.read(cacheSubjectKey);
-      final cachedSubject =
-          jsonDecode(cachedSubjectStr!) as Map<String, dynamic>;
+      final Map<String, dynamic> cachedSubject;
+      try {
+        cachedSubject = jsonDecode(cachedSubjectStr!) as Map<String, dynamic>;
+      } on FormatException {
+        // A FormatException quotes the cached JSON, and callers log exceptions.
+        StudyULogger.warning("Failed to parse cached subject");
+        throw Exception("Cached subject is not valid JSON");
+      }
       try {
         return StudySubject.fromJson(cachedSubject);
       } catch (_) {

@@ -75,6 +75,7 @@ class _SecureStorageDebugCardState() extends State<SecureStorageDebugCard> {
     }
     final otherKeys = keys?.difference(accountKeys).map(_keyLabel).toList()
       ?..sort();
+    // Support staff read this report, so it stays in English in all locales.
     return [
       if (keys == null)
         'Secure storage (could not list other entries)'
