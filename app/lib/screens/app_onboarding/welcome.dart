@@ -7,6 +7,7 @@ import 'package:studyu_app/models/app_state.dart';
 import 'package:studyu_app/screens/app_onboarding/welcome_entry_hub.dart';
 import 'package:studyu_app/screens/study/onboarding/study_selection.dart';
 import 'package:studyu_app/services/pending_deep_link_service.dart';
+import 'package:studyu_app/theme.dart';
 import 'package:studyu_app/util/debug_screen.dart';
 import 'package:studyu_flutter_common/studyu_flutter_common.dart';
 
@@ -40,21 +41,27 @@ class _WelcomeScreenState() extends State<WelcomeScreen> {
       final accepted = await showDialog<bool>(
         context: context,
         barrierDismissible: false,
-        builder: (context) => AlertDialog(
-          title: Text(l10n.you_have_been_invited),
-          content: Text(state.selectedStudy?.title ?? ''),
-          actions: [
-            TextButton(
-              key: const ValueKey('invite_dialog_decline'),
-              onPressed: () => context.pop(false),
-              child: Text(l10n.decline),
-            ),
-            FilledButton(
-              key: const ValueKey('invite_dialog_accept'),
-              onPressed: () => context.pop(true),
-              child: Text(l10n.accept),
-            ),
-          ],
+        builder: (context) => Theme(
+          data: Theme.of(context).copyWith(
+            colorScheme: Theme.of(context).colorScheme
+                .copyWith(primary: inviteActionColor, onPrimary: Colors.white),
+          ),
+          child: AlertDialog(
+            title: Text(l10n.you_have_been_invited),
+            content: Text(state.selectedStudy?.title ?? ''),
+            actions: [
+              TextButton(
+                key: const ValueKey('invite_dialog_decline'),
+                onPressed: () => context.pop(false),
+                child: Text(l10n.decline),
+              ),
+              FilledButton(
+                key: const ValueKey('invite_dialog_accept'),
+                onPressed: () => context.pop(true),
+                child: Text(l10n.accept),
+              ),
+            ],
+          ),
         ),
       );
 

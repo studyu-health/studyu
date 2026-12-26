@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -8,6 +10,7 @@ class const InvitePasteControl({
   super.key,
   required final String label,
   required final ValueChanged<String?> onPaste,
+  final bool enabled = true,
 }) extends StatefulWidget {
   @override
   State<InvitePasteControl> createState() => _InvitePasteControlState();
@@ -15,6 +18,16 @@ class const InvitePasteControl({
 
 class _InvitePasteControlState() extends State<InvitePasteControl> {
   MethodChannel? _channel;
+  double _width = 148;
+  double _height = 48;
+
+  @override
+  void didUpdateWidget(InvitePasteControl oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.enabled != oldWidget.enabled) {
+      unawaited(_channel?.invokeMethod<void>('setEnabled', widget.enabled));
+    }
+  }
 
   @override
   void dispose() {
@@ -22,29 +35,67 @@ class _InvitePasteControlState() extends State<InvitePasteControl> {
     super.dispose();
   }
 
+  void _handleSizeChanged(Object? arguments) {
+    if (!mounted || arguments is! Map) return;
+    final rawWidth = arguments['width'];
+    final rawHeight = arguments['height'];
+    if (rawWidth is! num || rawHeight is! num) return;
+
+    final nextWidth = rawWidth.toDouble();
+    final nextHeight = rawHeight.toDouble();
+    if ((nextWidth - _width).abs() < 0.5 &&
+        (nextHeight - _height).abs() < 0.5) {
+      return;
+    }
+
+    setState(() {
+      _width = nextWidth;
+      _height = nextHeight;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: 132,
-      height: 44,
-      child: UiKitView(
-        viewType: invitePasteControlViewType,
-        creationParams: {
-          'label': widget.label,
-          // Low emphasis like the TextButton on Android and web: Continue stays the main action.
-          'backgroundColor': Theme.of(context).colorScheme.surfaceContainerHigh
-              .toARGB32(),
-          'foregroundColor': Theme.of(context).colorScheme.primary.toARGB32(),
-        },
-        creationParamsCodec: const StandardMessageCodec(),
-        onPlatformViewCreated: (id) {
-          _channel = MethodChannel('${invitePasteControlViewType}_$id')
-            ..setMethodCallHandler((call) async {
-              if (call.method == 'paste') {
-                widget.onPaste(call.arguments as String?);
-              }
-            });
-        },
+    final colorScheme = Theme.of(context).colorScheme;
+    return Semantics(
+      enabled: widget.enabled,
+      child: IgnorePointer(
+        ignoring: !widget.enabled,
+        // Avoid LayoutBuilder inside AlertDialog(scrollable: true), which asks children for dry layout.
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxWidth: _width,
+            minHeight: _height,
+            maxHeight: _height,
+          ),
+          child: SizedBox(
+            width: _width,
+            height: _height,
+            child: UiKitView(
+              viewType: invitePasteControlViewType,
+              creationParams: {
+                'label': widget.label,
+                'enabled': widget.enabled,
+                // Match FilledButton.tonalIcon so Paste and Scan QR have equal weight.
+                'backgroundColor': colorScheme.secondaryContainer.toARGB32(),
+                'foregroundColor': colorScheme.onSecondaryContainer.toARGB32(),
+              },
+              creationParamsCodec: const StandardMessageCodec(),
+              onPlatformViewCreated: (id) {
+                _channel = MethodChannel('${invitePasteControlViewType}_$id')
+                  ..setMethodCallHandler((call) async {
+                    if (call.method == 'paste') {
+                      if (widget.enabled) {
+                        widget.onPaste(call.arguments as String?);
+                      }
+                    } else if (call.method == 'sizeChanged') {
+                      _handleSizeChanged(call.arguments);
+                    }
+                  });
+              },
+            ),
+          ),
+        ),
       ),
     );
   }

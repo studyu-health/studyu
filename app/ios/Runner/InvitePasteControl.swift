@@ -29,21 +29,32 @@ final class InvitePasteControlFactory: NSObject, FlutterPlatformViewFactory {
     return InvitePasteControl(
       frame: frame,
       arguments: args as? [String: Any] ?? [:],
-      onPaste: { channel.invokeMethod("paste", arguments: $0) }
+      channel: channel
     )
   }
 }
 
 private final class InvitePasteControl: NSObject, FlutterPlatformView {
   private let target: PasteTarget
+  private let control: UIControl
+  private let channel: FlutterMethodChannel
 
-  init(frame: CGRect, arguments: [String: Any], onPaste: @escaping (String?) -> Void) {
-    target = PasteTarget(frame: frame, onPaste: onPaste)
-    super.init()
+  init(frame: CGRect, arguments: [String: Any], channel: FlutterMethodChannel) {
+    self.channel = channel
+    target = PasteTarget(
+      frame: frame,
+      onPaste: { channel.invokeMethod("paste", arguments: $0) },
+      onSizeChanged: { size in
+        channel.invokeMethod(
+          "sizeChanged",
+          arguments: ["width": Double(size.width), "height": Double(size.height)]
+        )
+      }
+    )
 
     let background = (arguments["backgroundColor"] as? Int).map(UIColor.init(argb:))
     let foreground = (arguments["foregroundColor"] as? Int).map(UIColor.init(argb:))
-    let control: UIControl
+    let initialEnabled = arguments["enabled"] as? Bool ?? true
     if #available(iOS 16.0, *) {
       let configuration = UIPasteControl.Configuration()
       configuration.displayMode = .iconAndLabel
@@ -65,33 +76,69 @@ private final class InvitePasteControl: NSObject, FlutterPlatformView {
       let button = UIButton(configuration: configuration)
       button.accessibilityLabel = arguments["label"] as? String
       button.addAction(
-        UIAction { _ in onPaste(UIPasteboard.general.string) },
+        UIAction { _ in channel.invokeMethod("paste", arguments: UIPasteboard.general.string) },
         for: .touchUpInside
       )
       control = button
     }
+
+    super.init()
+
     // The system paste button draws nothing when its content does not fit the frame.
     control.maximumContentSizeCategory = .extraExtraExtraLarge
-    // Leading-aligned at its natural width, like the Material TextButton on Android and web.
     control.translatesAutoresizingMaskIntoConstraints = false
+    target.attach(control: control)
     target.addSubview(control)
     NSLayoutConstraint.activate([
       control.leadingAnchor.constraint(equalTo: target.leadingAnchor),
-      control.trailingAnchor.constraint(lessThanOrEqualTo: target.trailingAnchor),
+      control.trailingAnchor.constraint(equalTo: target.trailingAnchor),
       control.topAnchor.constraint(equalTo: target.topAnchor),
       control.bottomAnchor.constraint(equalTo: target.bottomAnchor),
     ])
+
+    applyEnabled(initialEnabled)
+    channel.setMethodCallHandler { [weak self] call, result in
+      guard let self else {
+        result(nil)
+        return
+      }
+      if call.method == "setEnabled" {
+        let enabled = call.arguments as? Bool ?? true
+        self.applyEnabled(enabled)
+        result(nil)
+      } else {
+        result(FlutterMethodNotImplemented)
+      }
+    }
+
+    DispatchQueue.main.async { [weak self] in
+      self?.target.reportPreferredSize()
+    }
+  }
+
+  private func applyEnabled(_ enabled: Bool) {
+    control.isEnabled = enabled
+    control.isUserInteractionEnabled = enabled
+    control.alpha = enabled ? 1.0 : 0.38
   }
 
   func view() -> UIView { target }
 }
 
-/// Receives the items from the system paste button.
+/// Receives the items from the system paste button and reports its fitted size.
 private final class PasteTarget: UIView {
   private let onPaste: (String?) -> Void
+  private let onSizeChanged: (CGSize) -> Void
+  private weak var measuredControl: UIControl?
+  private var lastReportedSize: CGSize = .zero
 
-  init(frame: CGRect, onPaste: @escaping (String?) -> Void) {
+  init(
+    frame: CGRect,
+    onPaste: @escaping (String?) -> Void,
+    onSizeChanged: @escaping (CGSize) -> Void
+  ) {
     self.onPaste = onPaste
+    self.onSizeChanged = onSizeChanged
     super.init(frame: frame)
     pasteConfiguration = UIPasteConfiguration(
       acceptableTypeIdentifiers: [UTType.url.identifier, UTType.plainText.identifier]
@@ -99,6 +146,49 @@ private final class PasteTarget: UIView {
   }
 
   required init?(coder: NSCoder) { nil }
+
+  func attach(control: UIControl) {
+    measuredControl = control
+  }
+
+  override func layoutSubviews() {
+    super.layoutSubviews()
+    reportPreferredSize()
+  }
+
+  override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
+    super.traitCollectionDidChange(previousTraitCollection)
+    if previousTraitCollection?.preferredContentSizeCategory
+      != traitCollection.preferredContentSizeCategory
+    {
+      reportPreferredSize()
+    }
+  }
+
+  func reportPreferredSize() {
+    guard let control = measuredControl else { return }
+    let unbounded = CGSize(
+      width: CGFloat.greatestFiniteMagnitude,
+      height: CGFloat.greatestFiniteMagnitude
+    )
+    var measured = control.sizeThatFits(unbounded)
+    if measured.width <= 0 || measured.height <= 0 {
+      measured = control.intrinsicContentSize
+    }
+    guard measured.width > 0, measured.height > 0 else { return }
+
+    // Extra padding keeps out-of-process UIPasteControl text unclipped at XXXL.
+    let targetSize = CGSize(
+      width: max(ceil(measured.width) + 6, 112),
+      height: max(ceil(measured.height) + 4, 48)
+    )
+    if abs(targetSize.width - lastReportedSize.width) >= 0.5
+      || abs(targetSize.height - lastReportedSize.height) >= 0.5
+    {
+      lastReportedSize = targetSize
+      onSizeChanged(targetSize)
+    }
+  }
 
   override func paste(itemProviders: [NSItemProvider]) {
     guard let provider = itemProviders.first else { return onPaste(nil) }

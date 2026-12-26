@@ -1676,15 +1676,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get invite_landing_step_join => 'Join the study in the app';
 
   @override
-  String get invite_landing_step_join_description =>
-      'Open StudyU Health on your phone and tap Join with an invite code. Enter, paste or scan the invite code, then tap Continue.';
-
-  @override
   String get invite_landing_invited_title => 'You’re invited to join';
 
   @override
   String get invite_landing_phone_instruction =>
-      'Enter this invite code in the StudyU Health app.';
+      'Enter or paste this invite code in the StudyU Health app.';
 
   @override
   String get invite_landing_other_device_instruction =>
@@ -1735,7 +1731,34 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get invite_landing_paste_after_install =>
-      'This button copies your invite link. After installation, open the app and complete the introduction. Tap “Join with an invite code”, paste, then continue.';
+      'Your invitation will be copied. After installing StudyU, open the app and tap Paste when joining a study.';
+
+  @override
+  String get invite_landing_already_installed_open =>
+      'Already installed? Open StudyU';
+
+  @override
+  String get invite_landing_download_app => 'Download StudyU Health';
+
+  @override
+  String get invite_landing_unavailable_title => 'Invitation unavailable';
+
+  @override
+  String get study_landing_unavailable_title => 'Study unavailable';
+
+  @override
+  String get study_landing_invalid =>
+      'This study is no longer available. Please check the link and try again.';
+
+  @override
+  String get invite_landing_open_studyu => 'Open StudyU Health';
+
+  @override
+  String get invite_landing_public_open_title => 'Open in the app';
+
+  @override
+  String get invite_landing_public_step_join_description =>
+      'Open StudyU Health on your phone and tap Browse public studies, or scan this QR code.';
 
   @override
   String get invite_landing_troubleshoot => 'Link did not work?';
@@ -1753,15 +1776,29 @@ class AppLocalizationsEn extends AppLocalizations {
       'Could not open the app or store. Please try again.';
 
   @override
+  String get invite_clear => 'Clear';
+
+  @override
   String get invite_paste => 'Paste';
 
   @override
+  String get invite_paste_empty =>
+      'Nothing was copied yet. Copy your invitation link or code first, then tap Paste.';
+
+  @override
   String get invite_paste_invalid =>
-      'Copy a StudyU invite link or invite code, then try again.';
+      'This is not a StudyU invitation. Copy your study link or invite code and try again.';
 
   @override
   String get invite_paste_error =>
-      'Could not read the clipboard. Allow pasting or enter your invite code manually.';
+      'StudyU could not read what you copied. Allow pasting or type your invite code instead.';
+
+  @override
+  String get camera_starting => 'Starting camera…';
+
+  @override
+  String get camera_starting_web_hint =>
+      'If your browser asked for camera access, allow it. Otherwise tap Cancel to enter your code manually.';
 
   @override
   String get slider_click_to_answer => 'Click the scale to answer';

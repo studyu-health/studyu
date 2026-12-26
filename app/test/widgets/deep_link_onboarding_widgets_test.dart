@@ -5,10 +5,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:studyu_app/l10n/app_localizations.dart';
+import 'package:studyu_app/theme.dart';
 import 'package:studyu_app/widgets/deep_link_onboarding_widgets.dart';
 import 'package:studyu_core/core.dart';
 import 'package:supabase/supabase.dart';
 import 'package:url_launcher/link.dart';
+
+double _contrast(Color a, Color b) {
+  final l1 = a.computeLuminance();
+  final l2 = b.computeLuminance();
+  return (l1 > l2 ? l1 + 0.05 : l2 + 0.05) / (l1 > l2 ? l2 + 0.05 : l1 + 0.05);
+}
 
 void main() {
   setUpAll(() {
@@ -49,14 +56,29 @@ void main() {
 
         final context = tester.element(find.byType(DeepLinkWebLandingPage));
         final l10n = AppLocalizations.of(context)!;
-        expect(
-          find.byKey(const ValueKey('invite-open-or-download')),
-          findsOneWidget,
-        );
-        expect(
-          find.text(l10n.invite_landing_paste_after_install),
-          findsOneWidget,
-        );
+        if (platform == TargetPlatform.iOS) {
+          expect(
+            find.byKey(const ValueKey('invite-download-app')),
+            findsOneWidget,
+          );
+          expect(
+            find.byKey(const ValueKey('invite-open-existing-app')),
+            findsOneWidget,
+          );
+          expect(
+            find.text(l10n.invite_landing_paste_after_install),
+            findsOneWidget,
+          );
+        } else {
+          expect(
+            find.byKey(const ValueKey('invite-open-or-download')),
+            findsOneWidget,
+          );
+          expect(
+            find.text(l10n.invite_landing_paste_after_install),
+            findsNothing,
+          );
+        }
         expect(find.byKey(const Key('invite-static-steps')), findsNothing);
         expect(find.byKey(const Key('invite-qr')), findsNothing);
         expect(find.text(l10n.invite_landing_scan_qr_title), findsNothing);
@@ -69,8 +91,11 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byKey(const ValueKey('invite-store-link')), findsOneWidget);
         expect(find.text('study.2026'), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('invite-manual-copy')),
+          findsOneWidget,
+        );
         expect(find.byKey(const Key('invite-qr')), findsNothing);
-        expect(find.text(l10n.invite_landing_scan_qr_title), findsNothing);
 
         await tester.pumpWidget(const SizedBox());
         debugDefaultTargetPlatformOverride = null;
@@ -125,11 +150,12 @@ void main() {
         },
       );
     }
+  }
 
-    testWidgets('$platform uses one button and copies only after a tap', (
-      tester,
-    ) async {
-      debugDefaultTargetPlatformOverride = platform;
+  testWidgets(
+    'iOS download copies invite and opens App Store without scheme popup',
+    (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
       addTearDown(() => debugDefaultTargetPlatformOverride = null);
       final opened = <Uri>[];
       String? copied;
@@ -160,64 +186,134 @@ void main() {
       );
       expect(opened, isEmpty);
       expect(copied, isNull);
+      await tester.tap(find.byKey(const ValueKey('invite-download-app')));
+      await tester.pumpAndSettle();
+      expect(copied, 'https://app.studyu.health/invite/AbC-123');
+      expect(
+        opened.single.toString(),
+        'https://apps.apple.com/app/id123456789',
+      );
+      await tester.pumpWidget(const SizedBox());
+      debugDefaultTargetPlatformOverride = null;
+    },
+  );
+
+  testWidgets(
+    'iOS already-installed button opens app without overwriting clipboard',
+    (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      final opened = <Uri>[];
+      String? copied;
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          if (call.method == 'Clipboard.setData') {
+            copied = (call.arguments as Map)['text'] as String;
+          }
+          return null;
+        },
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          null,
+        ),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: DeepLinkWebLandingPage(
+            inviteCode: 'AbC-123',
+            navigate: opened.add,
+          ),
+        ),
+      );
+      await tester.tap(find.byKey(const ValueKey('invite-open-existing-app')));
+      await tester.pumpAndSettle();
+      expect(copied, isNull);
+      expect(opened.single.toString(), 'studyu-app://invite/AbC-123');
+      expect(find.byKey(const ValueKey('invite-store-link')), findsOneWidget);
+      final tile = tester.widget<ExpansionTile>(find.byType(ExpansionTile));
+      expect(tile.backgroundColor, Colors.blue.shade50);
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('invite-store-link')),
+          matching: find.byType(FilledButton),
+        ),
+        findsOneWidget,
+      );
+
+      // Manual copy icon copies the raw code.
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('invite-manual-copy')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('invite-manual-copy')));
+      await tester.pumpAndSettle();
+      expect(copied, 'AbC-123');
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpWidget(const SizedBox());
+      debugDefaultTargetPlatformOverride = null;
+    },
+  );
+
+  testWidgets(
+    'Android uses intent fallback without unnecessary clipboard write',
+    (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      final opened = <Uri>[];
+      String? copied;
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          if (call.method == 'Clipboard.setData') {
+            copied = (call.arguments as Map)['text'] as String;
+          }
+          return null;
+        },
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          null,
+        ),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: DeepLinkWebLandingPage(
+            inviteCode: 'AbC-123',
+            navigate: opened.add,
+          ),
+        ),
+      );
       expect(find.byType(FilledButton), findsOneWidget);
       expect(find.byType(OutlinedButton), findsNothing);
       expect(find.byKey(const ValueKey('invite-manual-code')), findsNothing);
       await tester.tap(find.byKey(const ValueKey('invite-open-or-download')));
       await tester.pumpAndSettle();
-      expect(copied, 'https://app.studyu.health/invite/AbC-123');
+      expect(copied, isNull);
       final appLink = opened.single;
-      if (platform == TargetPlatform.android) {
-        expect(appLink.scheme, 'intent');
-        expect(appLink.toString(), contains('package=health.studyu.app'));
-        expect(
-          appLink.toString(),
-          contains(Uri.encodeComponent('referrer=invite%3DAbC-123')),
-        );
-      } else {
-        expect(appLink.toString(), 'studyu-app://invite/AbC-123');
-      }
-      // The page cannot see whether the app opened, so it shows the fallback.
+      expect(appLink.scheme, 'intent');
+      expect(appLink.toString(), contains('package=health.studyu.app'));
+      expect(
+        appLink.toString(),
+        contains(Uri.encodeComponent('referrer=invite%3DAbC-123')),
+      );
       expect(find.byKey(const ValueKey('invite-store-link')), findsOneWidget);
       expect(find.text('AbC-123'), findsOneWidget);
-      await tester.pump(const Duration(seconds: 5));
-      expect(opened, [appLink]);
+      await tester.tap(find.byKey(const ValueKey('invite-manual-copy')));
+      await tester.pumpAndSettle();
+      expect(copied, 'AbC-123');
+      await tester.pump(const Duration(seconds: 2));
       await tester.pumpWidget(const SizedBox());
       debugDefaultTargetPlatformOverride = null;
-    });
-  }
-
-  testWidgets('a tap highlights the fallback section and its store button', (
-    tester,
-  ) async {
-    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
-    addTearDown(() => debugDefaultTargetPlatformOverride = null);
-    await tester.pumpWidget(
-      MaterialApp(
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        home: DeepLinkWebLandingPage(inviteCode: 'smoke2026', navigate: (_) {}),
-      ),
-    );
-    expect(
-      tester.widget<ExpansionTile>(find.byType(ExpansionTile)).backgroundColor,
-      isNull,
-    );
-
-    await tester.tap(find.byKey(const ValueKey('invite-open-or-download')));
-    await tester.pumpAndSettle();
-
-    final tile = tester.widget<ExpansionTile>(find.byType(ExpansionTile));
-    expect(tile.backgroundColor, Colors.blue.shade50);
-    expect(
-      find.descendant(
-        of: find.byKey(const ValueKey('invite-store-link')),
-        matching: find.byType(FilledButton),
-      ),
-      findsOneWidget,
-    );
-    debugDefaultTargetPlatformOverride = null;
-  });
+    },
+  );
 
   testWidgets('mobile invite action stays tappable at 320px and large text', (
     tester,
@@ -252,8 +348,10 @@ void main() {
     debugDefaultTargetPlatformOverride = null;
   });
 
-  testWidgets('clipboard failure does not block app handoff', (tester) async {
-    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+  testWidgets('clipboard failure does not block iOS store download', (
+    tester,
+  ) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
     final opened = <Uri>[];
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
@@ -278,12 +376,37 @@ void main() {
         home: DeepLinkWebLandingPage(inviteCode: 'code', navigate: opened.add),
       ),
     );
-    await tester.tap(find.byKey(const ValueKey('invite-open-or-download')));
+    await tester.tap(find.byKey(const ValueKey('invite-download-app')));
     await tester.pump();
-    expect(opened.single.scheme, 'intent');
+    expect(opened.single.host, 'apps.apple.com');
     expect(find.textContaining('Could not copy'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     debugDefaultTargetPlatformOverride = null;
+  });
+
+  testWidgets('invite landing restores percent-encoded URL in address bar', (
+    tester,
+  ) async {
+    final previousPlatform = debugDefaultTargetPlatformOverride;
+    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+    try {
+      String? replacedUrl;
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: DeepLinkWebLandingPage(
+            inviteCode: 'studie /2026+#%2f',
+            lookupInvite: (_) async => (null, null),
+            replaceBrowserUrl: (url) => replacedUrl = url,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(replacedUrl, '/invite/studie%20%2F2026%2B%23%252f');
+    } finally {
+      debugDefaultTargetPlatformOverride = previousPlatform;
+    }
   });
 
   group('buildAppLaunchLink', () {
@@ -295,7 +418,7 @@ void main() {
     });
   });
 
-  testWidgets('desktop invite landing renders the resolved study handoff', (
+  testWidgets('desktop invite landing renders WCAG AA buttons and handoff', (
     tester,
   ) async {
     final previousPlatform = debugDefaultTargetPlatformOverride;
@@ -344,12 +467,22 @@ void main() {
       expect(find.textContaining('Invite study'), findsOneWidget);
       expect(find.text('Study description'), findsOneWidget);
       expect(find.text('invite-123'), findsOneWidget);
+
+      final playButtonMaterial = tester.widget<Material>(
+        find
+            .descendant(
+              of: find.byKey(const ValueKey('invite-play-store')),
+              matching: find.byType(Material),
+            )
+            .first,
+      );
+      expect(playButtonMaterial.color, inviteActionColor);
       expect(
-        find.widgetWithText(FilledButton, 'Get it on Google Play'),
-        findsOneWidget,
+        _contrast(Colors.white, playButtonMaterial.color!),
+        greaterThanOrEqualTo(4.5),
       );
       expect(
-        find.widgetWithText(FilledButton, 'Download on the App Store'),
+        find.text('Enter or paste this invite code in the StudyU Health app.'),
         findsOneWidget,
       );
     } finally {
@@ -383,12 +516,6 @@ void main() {
       expect(find.textContaining('Closed study'), findsOneWidget);
       expect(find.byKey(const Key('invite-static-steps')), findsOneWidget);
       expect(find.byKey(const Key('invite-code')), findsOneWidget);
-      expect(
-        find.text(
-          'This invitation is no longer available. Please check the link or code and try again.',
-        ),
-        findsNothing,
-      );
     } finally {
       debugDefaultTargetPlatformOverride = previousPlatform;
     }
@@ -423,6 +550,43 @@ void main() {
     }
   });
 
+  testWidgets(
+    'desktop invite error shows unavailable heading and open action',
+    (tester) async {
+      final previousPlatform = debugDefaultTargetPlatformOverride;
+      debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+      var openedApp = false;
+      try {
+        await tester.pumpWidget(
+          MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: DeepLinkWebLandingPage(
+              inviteCode: 'invite-invalid',
+              lookupInvite: (_) async => (null, null),
+              onOpenAppFallback: () => openedApp = true,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final context = tester.element(find.byType(DeepLinkWebLandingPage));
+        final l10n = AppLocalizations.of(context)!;
+        expect(
+          find.text(l10n.invite_landing_unavailable_title),
+          findsOneWidget,
+        );
+        expect(find.text(l10n.you_have_been_invited), findsNothing);
+        expect(find.text(l10n.invite_landing_invalid), findsOneWidget);
+        expect(find.byKey(const Key('invite-static-steps')), findsNothing);
+        await tester.tap(find.byKey(const ValueKey('invite-landing-open-app')));
+        expect(openedApp, isTrue);
+      } finally {
+        debugDefaultTargetPlatformOverride = previousPlatform;
+      }
+    },
+  );
+
   testWidgets('desktop invite landing shows localized load error message', (
     tester,
   ) async {
@@ -443,6 +607,7 @@ void main() {
 
       final context = tester.element(find.byType(DeepLinkWebLandingPage));
       final l10n = AppLocalizations.of(context)!;
+      expect(find.text(l10n.invite_landing_unavailable_title), findsOneWidget);
       expect(find.text(l10n.invite_landing_load_error), findsOneWidget);
       expect(find.byKey(const Key('invite-static-steps')), findsNothing);
     } finally {
@@ -451,19 +616,24 @@ void main() {
   });
 
   testWidgets(
-    'desktop invite landing shows invalid invite message when missing study',
+    'desktop public study deep link renders full study landing without invite code',
     (tester) async {
       final previousPlatform = debugDefaultTargetPlatformOverride;
       debugDefaultTargetPlatformOverride = TargetPlatform.linux;
       try {
+        final study = Study('study-123', 'owner-123')
+          ..title = 'Public demo study'
+          ..description = 'Open study description'
+          ..participation = Participation.open
+          ..iconName = 'accountHeart';
+
         await tester.pumpWidget(
           MaterialApp(
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
             home: DeepLinkWebLandingPage(
-              inviteCode: 'invite-invalid',
-              lookupInvite: (_) async =>
-                  (StudyInvite('invite-invalid', 'study'), null),
+              studyId: study.id,
+              lookupStudy: (_) async => study,
             ),
           ),
         );
@@ -471,8 +641,17 @@ void main() {
 
         final context = tester.element(find.byType(DeepLinkWebLandingPage));
         final l10n = AppLocalizations.of(context)!;
-        expect(find.text(l10n.invite_landing_invalid), findsOneWidget);
-        expect(find.byKey(const Key('invite-static-steps')), findsNothing);
+        expect(find.textContaining('Public demo study'), findsOneWidget);
+        expect(find.text('Open study description'), findsOneWidget);
+        expect(find.byKey(const Key('invite-static-steps')), findsOneWidget);
+        expect(find.byKey(const ValueKey('invite-play-store')), findsOneWidget);
+        expect(find.byKey(const ValueKey('invite-app-store')), findsOneWidget);
+        expect(find.byKey(const Key('invite-qr')), findsOneWidget);
+        expect(
+          find.text(l10n.invite_landing_public_step_join_description),
+          findsOneWidget,
+        );
+        expect(find.byKey(const Key('invite-code')), findsNothing);
       } finally {
         debugDefaultTargetPlatformOverride = previousPlatform;
       }
@@ -480,28 +659,35 @@ void main() {
   );
 
   testWidgets(
-    'desktop study deep link shows join description without invite options',
+    'desktop missing or invite-only study link shows unavailable state',
     (tester) async {
       final previousPlatform = debugDefaultTargetPlatformOverride;
       debugDefaultTargetPlatformOverride = TargetPlatform.linux;
       try {
+        final privateStudy = Study('private-1', 'owner-1')
+          ..participation = Participation.invite;
+
         await tester.pumpWidget(
-          const MaterialApp(
+          MaterialApp(
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
-            home: DeepLinkWebLandingPage(studyId: 'study-123'),
+            home: DeepLinkWebLandingPage(
+              studyId: privateStudy.id,
+              lookupStudy: (_) async => privateStudy,
+            ),
           ),
         );
         await tester.pumpAndSettle();
 
         final context = tester.element(find.byType(DeepLinkWebLandingPage));
         final l10n = AppLocalizations.of(context)!;
+        expect(find.text(l10n.study_landing_unavailable_title), findsOneWidget);
+        expect(find.text(l10n.study_landing_invalid), findsOneWidget);
         expect(
-          find.text(l10n.invite_landing_step_join_description),
+          find.byKey(const ValueKey('invite-landing-open-app')),
           findsOneWidget,
         );
         expect(find.byKey(const Key('invite-static-steps')), findsNothing);
-        expect(find.byKey(const Key('invite-code')), findsNothing);
       } finally {
         debugDefaultTargetPlatformOverride = previousPlatform;
       }

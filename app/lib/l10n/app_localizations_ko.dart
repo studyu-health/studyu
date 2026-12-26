@@ -1622,15 +1622,11 @@ class AppLocalizationsKo extends AppLocalizations {
   String get invite_landing_step_join => '앱에서 연구 참여';
 
   @override
-  String get invite_landing_step_join_description =>
-      '휴대전화에서 StudyU Health를 열고 “초대 코드로 참여”를 누르세요. 코드를 입력하거나 붙여넣거나 QR 코드를 스캔한 뒤 “계속”을 누르세요.';
-
-  @override
   String get invite_landing_invited_title => '연구 참여 초대를 받았습니다';
 
   @override
   String get invite_landing_phone_instruction =>
-      '이 초대 코드를 StudyU Health 앱에 입력하세요.';
+      'StudyU Health 앱에서 이 초대 코드를 입력하거나 붙여넣으세요.';
 
   @override
   String get invite_landing_other_device_instruction =>
@@ -1680,7 +1676,33 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get invite_landing_paste_after_install =>
-      '초대 링크가 복사됩니다. 설치 후 앱을 열어 소개를 마치고, “초대 코드로 참여”에서 링크를 붙여넣고 계속하세요.';
+      '초대 링크가 복사됩니다. 앱을 설치한 뒤 열고, 연구에 참여할 때 “붙여넣기”를 누르세요.';
+
+  @override
+  String get invite_landing_already_installed_open => '이미 설치하셨나요? StudyU 열기';
+
+  @override
+  String get invite_landing_download_app => 'StudyU Health 다운로드';
+
+  @override
+  String get invite_landing_unavailable_title => '초대를 사용할 수 없습니다';
+
+  @override
+  String get study_landing_unavailable_title => '연구를 사용할 수 없습니다';
+
+  @override
+  String get study_landing_invalid =>
+      '이 연구는 더 이상 사용할 수 없습니다. 링크를 확인한 뒤 다시 시도해 주세요.';
+
+  @override
+  String get invite_landing_open_studyu => 'StudyU Health 열기';
+
+  @override
+  String get invite_landing_public_open_title => '앱에서 열기';
+
+  @override
+  String get invite_landing_public_step_join_description =>
+      '휴대전화에서 StudyU Health를 열고 “공개 연구 둘러보기”를 누르거나 이 QR 코드를 스캔하세요.';
 
   @override
   String get invite_landing_troubleshoot => '링크가 작동하지 않나요?';
@@ -1697,14 +1719,29 @@ class AppLocalizationsKo extends AppLocalizations {
   String get invite_landing_open_error => '앱이나 스토어를 열지 못했습니다. 다시 시도해 주세요.';
 
   @override
+  String get invite_clear => '지우기';
+
+  @override
   String get invite_paste => '붙여넣기';
 
   @override
-  String get invite_paste_invalid => 'StudyU 초대 링크 또는 초대 코드를 복사한 후 다시 시도해 주세요.';
+  String get invite_paste_empty =>
+      '복사된 내용이 없습니다. 초대 링크나 코드를 먼저 복사한 뒤 붙여넣기를 눌러 주세요.';
+
+  @override
+  String get invite_paste_invalid =>
+      'StudyU 초대가 아닙니다. 연구 초대 링크나 초대 코드를 복사한 뒤 다시 시도해 주세요.';
 
   @override
   String get invite_paste_error =>
-      '클립보드를 읽지 못했습니다. 붙여넣기를 허용하거나 초대 코드를 직접 입력해 주세요.';
+      '복사한 내용을 읽지 못했습니다. 붙여넣기를 허용하거나 초대 코드를 직접 입력해 주세요.';
+
+  @override
+  String get camera_starting => '카메라를 시작하는 중…';
+
+  @override
+  String get camera_starting_web_hint =>
+      '브라우저에서 카메라 권한을 요청하면 허용해 주세요. 그렇지 않으면 취소를 눌러 코드를 직접 입력하세요.';
 
   @override
   String get slider_click_to_answer => '척도를 클릭해 응답해 주세요';
