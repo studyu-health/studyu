@@ -158,7 +158,10 @@ void main() {
       expect(input.autocorrect, isFalse);
       expect(input.enableSuggestions, isFalse);
       expect(find.byKey(const ValueKey('invite_code_input')), findsOneWidget);
-      expect(find.byKey(const ValueKey('invite_paste_banner')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('invite_clipboard_link_chip')),
+        findsNothing,
+      );
       expect(find.byKey(const ValueKey('invite_code_paste')), findsOneWidget);
       expect(find.byKey(const ValueKey('invite_code_scan')), findsOneWidget);
       expect(find.byKey(const ValueKey('invite_code_cancel')), findsOneWidget);
@@ -176,13 +179,24 @@ void main() {
             .onPressed,
         isNull,
       );
+      final pasteRect = tester.getRect(
+        find.byKey(const ValueKey('invite_code_paste')),
+      );
+      final scanRect = tester.getRect(
+        find.byKey(const ValueKey('invite_code_scan')),
+      );
       expect(
-        tester
-            .getBottomLeft(find.byKey(const ValueKey('invite_paste_banner')))
-            .dy,
-        lessThanOrEqualTo(
-          tester.getTopLeft(find.byKey(const ValueKey('invite_code_input'))).dy,
+        pasteRect.top,
+        greaterThanOrEqualTo(
+          tester
+              .getBottomLeft(find.byKey(const ValueKey('invite_code_input')))
+              .dy,
         ),
+      );
+      expect((pasteRect.width - scanRect.width).abs(), lessThanOrEqualTo(1));
+      expect(
+        (pasteRect.center.dy - scanRect.center.dy).abs(),
+        lessThanOrEqualTo(1),
       );
     },
   );
@@ -202,7 +216,7 @@ void main() {
     expect(lookups, 0);
   });
 
-  testWidgets('typing hides paste banner and disables scan until clear', (
+  testWidgets('typing disables paste and scan until clear is tapped', (
     tester,
   ) async {
     await openInviteDialog(tester, lookupInvite: (_) async => (null, null));
@@ -210,8 +224,12 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byKey(const ValueKey('invite_code_clear')), findsOneWidget);
-    expect(find.byKey(const ValueKey('invite_paste_banner')), findsNothing);
-    expect(find.byKey(const ValueKey('invite_code_paste')), findsNothing);
+    expect(
+      tester
+          .widget<FilledButton>(find.byKey(const ValueKey('invite_code_paste')))
+          .onPressed,
+      isNull,
+    );
     expect(
       tester
           .widget<FilledButton>(find.byKey(const ValueKey('invite_code_scan')))
@@ -230,10 +248,9 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('invite_code_clear')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('invite_code_clear')), findsNothing);
-    expect(find.byKey(const ValueKey('invite_paste_banner')), findsOneWidget);
     expect(
       tester
-          .widget<IconButton>(find.byKey(const ValueKey('invite_code_paste')))
+          .widget<FilledButton>(find.byKey(const ValueKey('invite_code_paste')))
           .onPressed,
       isNotNull,
     );
@@ -426,34 +443,24 @@ void main() {
     ).colorScheme;
     expect(
       creationParams?['backgroundColor'],
-      dialogColorScheme.primary.toARGB32(),
+      dialogColorScheme.secondaryContainer.toARGB32(),
     );
     expect(
       creationParams?['foregroundColor'],
-      dialogColorScheme.onPrimary.toARGB32(),
+      dialogColorScheme.onSecondaryContainer.toARGB32(),
     );
     final firstViewId = viewId;
 
-    // Platform can resize the icon-only UIPasteControl dynamically.
+    // Platform height updates resize the expanded UIPasteControl slot.
     await messenger.handlePlatformMessage(
       '${invitePasteControlViewType}_$viewId',
       const StandardMethodCodec().encodeMethodCall(
-        const MethodCall('sizeChanged', {'width': 44.0, 'height': 44.0}),
+        const MethodCall('sizeChanged', {'width': 196.0, 'height': 62.0}),
       ),
       (_) {},
     );
     await tester.pumpAndSettle();
-    expect(tester.getSize(find.byType(UiKitView)), const Size(44, 44));
-
-    await messenger.handlePlatformMessage(
-      '${invitePasteControlViewType}_$viewId',
-      const StandardMethodCodec().encodeMethodCall(
-        const MethodCall('sizeChanged', {'width': 48.0, 'height': 48.0}),
-      ),
-      (_) {},
-    );
-    await tester.pumpAndSettle();
-    expect(tester.getSize(find.byType(UiKitView)), const Size(48, 48));
+    expect(tester.getSize(find.byType(UiKitView)).height, 62.0);
 
     Future<void> nativePaste(String? text) => messenger.handlePlatformMessage(
       '${invitePasteControlViewType}_$viewId',
@@ -474,12 +481,18 @@ void main() {
       find.textContaining('This is not a StudyU invitation'),
       findsNothing,
     );
-    expect(find.byKey(const ValueKey('invite_paste_banner')), findsNothing);
     expect(reads, 0);
+    expect(find.byType(InvitePasteControl), findsNothing);
+    expect(
+      tester
+          .widget<FilledButton>(find.byKey(const ValueKey('invite_code_paste')))
+          .onPressed,
+      isNull,
+    );
 
     await tester.tap(find.byKey(const ValueKey('invite_code_clear')));
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('invite_paste_banner')), findsOneWidget);
+    expect(find.byType(InvitePasteControl), findsOneWidget);
 
     await nativePaste('https://app.studyu.health/invite/AbC%252F123');
     await tester.pumpAndSettle();
@@ -627,7 +640,7 @@ void main() {
     final pasteMaterial = materialOf('invite_code_paste');
     final scanMaterial = materialOf('invite_code_scan');
     expect(
-      contrast(Colors.white, pasteMaterial.color!),
+      contrast(pasteMaterial.textStyle!.color!, pasteMaterial.color!),
       greaterThanOrEqualTo(4.5),
     );
     expect(
@@ -762,24 +775,37 @@ void main() {
     expect(find.byKey(const ValueKey('invite_code_sheet')), findsNothing);
   });
 
-  testWidgets('paste banner highlights URL hint and refreshes on resume', (
-    tester,
-  ) async {
-    var hint = ClipboardInviteHint.empty;
-    await openInviteDialog(
-      tester,
-      detectClipboardHint: () async => hint,
-      lookupInvite: (_) async => (null, null),
-    );
-    expect(find.text('Paste a link or code'), findsOneWidget);
-    expect(find.text('Link copied?'), findsNothing);
+  testWidgets(
+    'clipboard link chip appears on URL hint and refreshes on resume',
+    (tester) async {
+      var hint = ClipboardInviteHint.empty;
+      await openInviteDialog(
+        tester,
+        detectClipboardHint: () async => hint,
+        lookupInvite: (_) async => (null, null),
+      );
+      expect(
+        find.byKey(const ValueKey('invite_clipboard_link_chip')),
+        findsNothing,
+      );
 
-    hint = ClipboardInviteHint.url;
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-    await tester.pumpAndSettle();
-    expect(find.text('Link copied?'), findsOneWidget);
-    expect(find.text('Paste a link or code'), findsNothing);
-  });
+      hint = ClipboardInviteHint.url;
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('invite_clipboard_link_chip')),
+        findsOneWidget,
+      );
+      expect(find.text('Link copied'), findsOneWidget);
+
+      await tester.enterText(find.byType(TextFormField), 'JOIN2026');
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('invite_clipboard_link_chip')),
+        findsNothing,
+      );
+    },
+  );
 
   testWidgets(
     'mobile bottom sheet keeps input visible with rising keyboard at huge text',

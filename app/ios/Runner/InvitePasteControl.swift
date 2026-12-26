@@ -90,7 +90,7 @@ private final class InvitePasteControl: NSObject, FlutterPlatformView {
     let initialEnabled = arguments["enabled"] as? Bool ?? true
     if #available(iOS 16.0, *) {
       let configuration = UIPasteControl.Configuration()
-      configuration.displayMode = .iconOnly
+      configuration.displayMode = .iconAndLabel
       configuration.cornerStyle = .capsule
       configuration.baseBackgroundColor = background
       configuration.baseForegroundColor = foreground
@@ -102,6 +102,7 @@ private final class InvitePasteControl: NSObject, FlutterPlatformView {
       // iOS 15 reads the clipboard without a prompt, so a plain button is enough.
       var configuration = UIButton.Configuration.filled()
       configuration.image = UIImage(systemName: "doc.on.clipboard")
+      configuration.title = arguments["label"] as? String
       configuration.cornerStyle = .capsule
       configuration.baseBackgroundColor = background
       configuration.baseForegroundColor = foreground
@@ -116,8 +117,8 @@ private final class InvitePasteControl: NSObject, FlutterPlatformView {
 
     super.init()
 
-    // Keep the icon-only button compact and uniform across text sizes.
-    control.maximumContentSizeCategory = .large
+    // The system paste button draws nothing when its content does not fit the frame.
+    control.maximumContentSizeCategory = .extraExtraExtraLarge
     control.translatesAutoresizingMaskIntoConstraints = false
     target.attach(control: control)
     target.addSubview(control)
@@ -212,9 +213,11 @@ private final class PasteTarget: UIView {
     }
     guard measured.width > 0, measured.height > 0 else { return }
 
-    // Keep the icon-only button square and at least the system minimum size.
-    let side = max(ceil(max(measured.width, measured.height)), 44)
-    let targetSize = CGSize(width: side, height: side)
+    // Extra padding keeps out-of-process UIPasteControl text unclipped at XXXL.
+    let targetSize = CGSize(
+      width: max(ceil(measured.width) + 6, 112),
+      height: max(ceil(measured.height) + 4, 48)
+    )
     if abs(targetSize.width - lastReportedSize.width) >= 0.5
       || abs(targetSize.height - lastReportedSize.height) >= 0.5
     {

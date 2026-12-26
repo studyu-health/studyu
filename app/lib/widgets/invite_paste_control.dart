@@ -11,6 +11,7 @@ class const InvitePasteControl({
   required final String label,
   required final ValueChanged<String?> onPaste,
   final bool enabled = true,
+  final bool expand = false,
   final Color? backgroundColor,
   final Color? foregroundColor,
 }) extends StatefulWidget {
@@ -20,8 +21,8 @@ class const InvitePasteControl({
 
 class _InvitePasteControlState() extends State<InvitePasteControl> {
   MethodChannel? _channel;
-  double _width = 44;
-  double _height = 44;
+  double _width = 148;
+  double _height = 48;
 
   @override
   void didUpdateWidget(InvitePasteControl oldWidget) {
@@ -59,6 +60,33 @@ class _InvitePasteControlState() extends State<InvitePasteControl> {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final view = UiKitView(
+      viewType: invitePasteControlViewType,
+      creationParams: {
+        'label': widget.label,
+        'enabled': widget.enabled,
+        'backgroundColor':
+            (widget.backgroundColor ?? colorScheme.secondaryContainer)
+                .toARGB32(),
+        'foregroundColor':
+            (widget.foregroundColor ?? colorScheme.onSecondaryContainer)
+                .toARGB32(),
+      },
+      creationParamsCodec: const StandardMessageCodec(),
+      onPlatformViewCreated: (id) {
+        _channel = MethodChannel('${invitePasteControlViewType}_$id')
+          ..setMethodCallHandler((call) async {
+            if (call.method == 'paste') {
+              if (widget.enabled) {
+                widget.onPaste(call.arguments as String?);
+              }
+            } else if (call.method == 'sizeChanged') {
+              _handleSizeChanged(call.arguments);
+            }
+          });
+      },
+    );
+
     return Semantics(
       label: widget.label,
       button: true,
@@ -67,39 +95,17 @@ class _InvitePasteControlState() extends State<InvitePasteControl> {
         ignoring: !widget.enabled,
         // Avoid LayoutBuilder inside AlertDialog(scrollable: true), which asks children for dry layout.
         child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxWidth: _width,
-            minHeight: _height,
-            maxHeight: _height,
-          ),
+          constraints: widget.expand
+              ? BoxConstraints(minHeight: _height, maxHeight: _height)
+              : BoxConstraints(
+                  maxWidth: _width,
+                  minHeight: _height,
+                  maxHeight: _height,
+                ),
           child: SizedBox(
-            width: _width,
+            width: widget.expand ? double.infinity : _width,
             height: _height,
-            child: UiKitView(
-              viewType: invitePasteControlViewType,
-              creationParams: {
-                'label': widget.label,
-                'enabled': widget.enabled,
-                'backgroundColor':
-                    (widget.backgroundColor ?? colorScheme.primary).toARGB32(),
-                'foregroundColor':
-                    (widget.foregroundColor ?? colorScheme.onPrimary)
-                        .toARGB32(),
-              },
-              creationParamsCodec: const StandardMessageCodec(),
-              onPlatformViewCreated: (id) {
-                _channel = MethodChannel('${invitePasteControlViewType}_$id')
-                  ..setMethodCallHandler((call) async {
-                    if (call.method == 'paste') {
-                      if (widget.enabled) {
-                        widget.onPaste(call.arguments as String?);
-                      }
-                    } else if (call.method == 'sizeChanged') {
-                      _handleSizeChanged(call.arguments);
-                    }
-                  });
-              },
-            ),
+            child: view,
           ),
         ),
       ),
