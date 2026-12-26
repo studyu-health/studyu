@@ -329,7 +329,7 @@ class _InviteCodeDialogState() extends State<InviteCodeDialog> {
 
       if (!mounted) return;
 
-      if (study == null) {
+      if (invite == null || study == null) {
         setState(() {
           _errorMessage = AppLocalizations.of(context)!.invalid_invite_code;
         });
@@ -353,8 +353,8 @@ class _InviteCodeDialogState() extends State<InviteCodeDialog> {
       await navigateToStudyOverview(
         context,
         study,
-        inviteCode: invite?.code ?? code,
-        preselectedIds: invite?.preselectedInterventionIds,
+        inviteCode: invite.code,
+        preselectedIds: invite.preselectedInterventionIds,
       );
     } catch (e) {
       if (!mounted) return;

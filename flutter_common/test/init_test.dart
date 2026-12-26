@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -192,6 +194,31 @@ void main() {
     );
   });
 
+  test(
+    'concurrent participant requests share one signup and allow retries',
+    () async {
+      final pending = Completer<bool>();
+      var attempts = 0;
+      Future<bool> authenticate() => ensureParticipantSignedIn(
+        isSignedIn: () => false,
+        signIn: () async => false,
+        signUp: () {
+          attempts++;
+          return pending.future;
+        },
+      );
+
+      final first = authenticate();
+      final second = authenticate();
+      expect(second, same(first));
+      pending.complete(false);
+      expect(await first, isFalse);
+      expect(attempts, 1);
+      await authenticate();
+      expect(attempts, 2);
+    },
+  );
+
   test('ensureParticipantSignedIn returns true for existing session', () async {
     var signInCalls = 0;
     var signUpCalls = 0;
@@ -250,4 +277,45 @@ void main() {
       expect(signUpCalls, 1);
     },
   );
+
+  group('shared participant sign-in', () {
+    tearDown(resetParticipantSignInForTesting);
+
+    test(
+      'a throwing signUp reaches both callers, clears state, allows retry',
+      () async {
+        final gate = Completer<void>();
+        var signUpCalls = 0;
+        Future<bool> failing() async {
+          signUpCalls++;
+          await gate.future;
+          throw StateError('signup failed');
+        }
+
+        final first = ensureParticipantSignedIn(
+          isSignedIn: () => false,
+          signIn: () async => false,
+          signUp: failing,
+        );
+        final second = ensureParticipantSignedIn(
+          isSignedIn: () => false,
+          signIn: () async => false,
+          signUp: failing,
+        );
+        final expectFirst = expectLater(first, throwsStateError);
+        final expectSecond = expectLater(second, throwsStateError);
+        gate.complete();
+        await expectFirst;
+        await expectSecond;
+        expect(signUpCalls, 1);
+
+        final retry = await ensureParticipantSignedIn(
+          isSignedIn: () => false,
+          signIn: () async => false,
+          signUp: () async => true,
+        );
+        expect(retry, isTrue);
+      },
+    );
+  });
 }

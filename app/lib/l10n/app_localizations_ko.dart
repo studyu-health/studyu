@@ -1705,4 +1705,20 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get invite_paste_error =>
       '클립보드를 읽지 못했습니다. 붙여넣기를 허용하거나 초대 코드를 직접 입력해 주세요.';
+
+  @override
+  String get slider_click_to_answer => '척도를 클릭해 응답해 주세요';
+
+  @override
+  String get slider_tap_to_answer => '척도를 눌러 응답해 주세요';
+
+  @override
+  String journey_blind_summary(num days, num phases) {
+    return '총 $phases단계 · 단계당 $days일. 각 단계가 시작되면 해당 중재를 확인할 수 있습니다.';
+  }
+
+  @override
+  String journey_phase_number(Object number) {
+    return '$number단계';
+  }
 }

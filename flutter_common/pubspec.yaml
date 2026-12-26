@@ -1,5 +1,5 @@
 name: studyu_flutter_common
-version: 1.11.0
+version: 1.12.0
 description: >-
   StudyU common flutter components and functions for app and designer
 homepage: https://studyu.health
@@ -18,7 +18,7 @@ dependencies:
   intl: ^0.20.2
   lint: ^2.14.0
   shared_preferences: ^2.5.5
-  studyu_core: ^4.10.0
+  studyu_core: ^4.11.0
   supabase_flutter: ^2.17.2
   synchronized: ^3.4.2
   uuid: ^4.6.0

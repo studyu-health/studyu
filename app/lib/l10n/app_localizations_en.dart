@@ -1762,4 +1762,32 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get invite_paste_error =>
       'Could not read the clipboard. Allow pasting or enter your invite code manually.';
+
+  @override
+  String get slider_click_to_answer => 'Click the scale to answer';
+
+  @override
+  String get slider_tap_to_answer => 'Tap the scale to answer';
+
+  @override
+  String journey_blind_summary(num days, num phases) {
+    String _temp0 = intl.Intl.pluralLogic(
+      phases,
+      locale: localeName,
+      other: '$phases phases',
+      one: '1 phase',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: '$days days',
+      one: '1 day',
+    );
+    return '$_temp0 · $_temp1 per phase. You will see each intervention when its phase starts.';
+  }
+
+  @override
+  String journey_phase_number(Object number) {
+    return 'Phase $number';
+  }
 }

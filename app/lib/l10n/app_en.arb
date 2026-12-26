@@ -655,5 +655,9 @@
   "invite_landing_open_error": "Could not open the app or store. Please try again.",
   "invite_paste": "Paste",
   "invite_paste_invalid": "Copy a StudyU invite link or invite code, then try again.",
-  "invite_paste_error": "Could not read the clipboard. Allow pasting or enter your invite code manually."
+  "invite_paste_error": "Could not read the clipboard. Allow pasting or enter your invite code manually.",
+  "slider_click_to_answer": "Click the scale to answer",
+  "slider_tap_to_answer": "Tap the scale to answer",
+  "journey_blind_summary": "{phases, plural, =1{1 phase} other{{phases} phases}} · {days, plural, =1{1 day} other{{days} days}} per phase. You will see each intervention when its phase starts.",
+  "journey_phase_number": "Phase {number}"
 }

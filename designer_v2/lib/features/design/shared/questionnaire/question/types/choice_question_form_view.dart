@@ -28,16 +28,24 @@ class const ChoiceQuestionFormView({
               FormTableRow(
                 label: tr.form_field_response_choice_multiple,
                 labelHelpText: tr.form_field_response_choice_multiple_tooltip,
-                input: ReactiveSwitch(
-                  formControl: formViewModel.isMultipleChoiceControl,
+                input: Semantics(
+                  container: true,
+                  label: tr.form_field_response_choice_multiple,
+                  child: ReactiveSwitch(
+                    formControl: formViewModel.isMultipleChoiceControl,
+                  ),
                 ),
               ),
               if (control.value == true)
                 FormTableRow(
                   label: tr.form_field_response_choice_required,
                   labelHelpText: tr.form_field_response_choice_required_tooltip,
-                  input: ReactiveSwitch(
-                    formControl: formViewModel.isSelectionRequiredControl,
+                  input: Semantics(
+                    container: true,
+                    label: tr.form_field_response_choice_required,
+                    child: ReactiveSwitch(
+                      formControl: formViewModel.isSelectionRequiredControl,
+                    ),
                   ),
                 ),
             ],

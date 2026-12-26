@@ -119,8 +119,8 @@ Each env file is a key=value list. Required keys
 (see `flutter_common/lib/envs/.env` for the canonical version):
 
 ```shell
-STUDYU_SUPABASE_URLS=https://db-redirect-prod.studyu.health,https://studyu-01.dhc-lab.hpi.de
-STUDYU_SUPABASE_PUBLIC_ANON_KEY=your-public-anon-key
+STUDYU_SUPABASE_URLS=https://db-redirect-prod.studyu.health,https://studyu-01.dife.de:8080
+STUDYU_SUPABASE_PUBLIC_ANON_KEY=your-publishable-key
 STUDYU_APP_URL=https://app.studyu.health
 STUDYU_DESIGNER_URL=https://designer.studyu.health
 ```

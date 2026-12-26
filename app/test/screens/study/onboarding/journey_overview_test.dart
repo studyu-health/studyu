@@ -27,6 +27,42 @@ void main() {
         .setMockMethodCallHandler(storageChannel, null);
   });
 
+  testWidgets('blinded preview summarizes the phase count and duration', (
+    tester,
+  ) async {
+    final study = Study('study', 'owner')
+      ..interventions = [Intervention('a', 'Coffee'), Intervention('b', 'Tea')]
+      ..schedule.blindInterventions = true
+      ..schedule.phaseDuration = 1;
+    final state = AppState()
+      ..activeSubject = (StudySubject('subject', study.id, 'user', ['a', 'b'])
+        ..study = study);
+    state.updatePreviewMode(true);
+    final router = GoRouter(
+      routes: [
+        GoRoute(path: '/', builder: (_, _) => const JourneyOverviewScreen()),
+      ],
+    );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+      ChangeNotifierProvider.value(
+        value: state,
+        child: MaterialApp.router(
+          routerConfig: router,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('5 phases · 1 day per phase', findRichText: true),
+      findsOneWidget,
+    );
+    expect(find.text('Phase 1'), findsOneWidget);
+    expect(find.text('Coffee'), findsNothing);
+    expect(find.text('Tea'), findsNothing);
+  });
+
   testWidgets('declining consent clears the draft subject and pending study', (
     tester,
   ) async {

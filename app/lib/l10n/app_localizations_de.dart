@@ -1785,4 +1785,32 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get invite_paste_error =>
       'Die Zwischenablage konnte nicht gelesen werden. Erlaube das Einfügen oder gib deinen Einladungscode manuell ein.';
+
+  @override
+  String get slider_click_to_answer => 'Klicke auf die Skala, um zu antworten';
+
+  @override
+  String get slider_tap_to_answer => 'Tippe auf die Skala, um zu antworten';
+
+  @override
+  String journey_blind_summary(num days, num phases) {
+    String _temp0 = intl.Intl.pluralLogic(
+      phases,
+      locale: localeName,
+      other: '$phases Phasen',
+      one: '1 Phase',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: '$days Tage',
+      one: '1 Tag',
+    );
+    return '$_temp0 · $_temp1 pro Phase. Du siehst die jeweilige Intervention zu Beginn der Phase.';
+  }
+
+  @override
+  String journey_phase_number(Object number) {
+    return 'Phase $number';
+  }
 }

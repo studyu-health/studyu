@@ -19,7 +19,7 @@ StudyInvite _$StudyInviteFromJson(Map<String, dynamic> json) => StudyInvite(
 
 Map<String, dynamic> _$StudyInviteToJson(StudyInvite instance) =>
     <String, dynamic>{
-      'code': instance.code,
       'study_id': instance.studyId,
       'preselected_intervention_ids': ?instance.preselectedInterventionIds,
+      'code': instance.code,
     };

@@ -77,7 +77,13 @@ class const FormTableLayout({
               titleMedium: inputTextTheme.merge(stateColorStyle),
             ),
           ),
-          child: row.input,
+          // Without nodes of their own, a dropdown merges into the table cell
+          // and loses its button role on web, and a field covers its neighbors.
+          child: Semantics(
+            container: true,
+            explicitChildNodes: true,
+            child: row.input,
+          ),
         ),
       );
 
@@ -85,18 +91,24 @@ class const FormTableLayout({
 
       if (actualRowLayout == FormTableRowLayout.horizontal) {
         tableRow = TableRow(
+          // TableCell avoids misplaced semantics on web, see
+          // https://github.com/flutter/flutter/issues/194546
           children: [
-            Padding(
-              padding: EdgeInsets.only(
-                top: 8.0,
-                right: 8.0,
-                bottom: bottomSpacing,
+            TableCell(
+              child: Padding(
+                padding: EdgeInsets.only(
+                  top: 8.0,
+                  right: 8.0,
+                  bottom: bottomSpacing,
+                ),
+                child: labelWidget,
               ),
-              child: labelWidget,
             ),
-            Padding(
-              padding: EdgeInsets.only(bottom: bottomSpacing),
-              child: contentWidget,
+            TableCell(
+              child: Padding(
+                padding: EdgeInsets.only(bottom: bottomSpacing),
+                child: contentWidget,
+              ),
             ),
           ],
         );
@@ -104,18 +116,20 @@ class const FormTableLayout({
         // actualRowLayout == FormTableRowLayout.vertical
         tableRow = TableRow(
           children: [
-            SizedBox(
-              width: double.infinity,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  labelWidget,
-                  const SizedBox(height: 8.0),
-                  Container(
-                    padding: EdgeInsets.only(bottom: bottomSpacing * 2),
-                    child: contentWidget,
-                  ),
-                ],
+            TableCell(
+              child: SizedBox(
+                width: double.infinity,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    labelWidget,
+                    const SizedBox(height: 8.0),
+                    Container(
+                      padding: EdgeInsets.only(bottom: bottomSpacing * 2),
+                      child: contentWidget,
+                    ),
+                  ],
+                ),
               ),
             ),
           ],
@@ -125,7 +139,14 @@ class const FormTableLayout({
       tableRows.add(tableRow);
 
       if (rowDivider != null) {
-        tableRows.add(TableRow(children: [rowDivider!, rowDivider!]));
+        tableRows.add(
+          TableRow(
+            children: [
+              TableCell(child: rowDivider!),
+              TableCell(child: rowDivider!),
+            ],
+          ),
+        );
       }
     }
 

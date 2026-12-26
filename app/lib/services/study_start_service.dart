@@ -20,8 +20,12 @@ class const StudyStartService._() {
   /// `false` when the subject could not be created.
   static Future<bool> startStudy(
     BuildContext context,
-    StudySubject subject,
-  ) async {
+    StudySubject subject, {
+    @visibleForTesting String? Function()? currentUserId,
+    @visibleForTesting
+    Future<StudySubject?> Function(String) fetchSubject = _fetchRemoteSubject,
+    @visibleForTesting void Function(AppState, BuildContext)? initState,
+  }) async {
     final state = context.read<AppState>();
     final expectedPhase = subject.study.hasConsentCheck
         ? StudyOnboardingPhase.consent
@@ -39,18 +43,44 @@ class const StudyStartService._() {
     }
 
     try {
+      final userId = currentUserId == null
+          ? client.auth.currentUser?.id
+          : currentUserId();
+      if (userId == null) {
+        StudyULogger.warning('Study start skipped: no auth session');
+        return false;
+      }
+      if (subject.userId != userId) {
+        // RLS requires the current user ID for a new enrollment.
+        if (subject.startedAt != null) {
+          StudyULogger.warning(
+            'Study start skipped: participant session changed',
+          );
+          return false;
+        }
+        StudyULogger.warning('Re-stamping unsaved draft with current user');
+        subject.userId = userId;
+      }
       // Start study at the next day
       final now = DateTime.now();
+      final previousStartedAt = subject.startedAt;
       subject.startedAt = DateTime(now.year, now.month, now.day + 1).toUtc();
-      final saved = await subject.save();
-      final updated = await _fetchRemoteSubject(saved.id);
-      if (updated == null) {
-        throw StateError('Could not re-fetch subject ${saved.id} after saving');
+      final StudySubject updated;
+      try {
+        updated = await _saveAndLoadSubject(
+          subject,
+          state.isPreview,
+          fetchSubject,
+        );
+        subject.startedAt = updated.startedAt;
+      } catch (_) {
+        // Keep the draft retryable until the server confirms the start date.
+        subject.startedAt = previousStartedAt;
+        rethrow;
       }
       if (!context.mounted) return false;
-      final state = context.read<AppState>();
       state.activeSubject = updated;
-      state.init(context);
+      (initState ?? (s, c) => s.init(c))(state, context);
       await Cache.storeSubject(state.activeSubject);
       await storeActiveSubjectId(updated.id);
       await PendingDeepLinkService.clearStorage();
@@ -73,16 +103,63 @@ class const StudyStartService._() {
     }
   }
 
-  static Future<StudySubject?> _fetchRemoteSubject(String subjectId) {
+  static Future<StudySubject> _saveAndLoadSubject(
+    StudySubject subject,
+    bool isPreview,
+    Future<StudySubject?> Function(String) fetchSubject,
+  ) async {
+    final StudySubject saved;
+    if (isPreview) {
+      saved = await subject.save();
+    } else {
+      // A retry can arrive after the first insert committed but its response was lost.
+      final rows = await client
+          .from(StudySubject.tableName)
+          .upsert(subject.toJson(), onConflict: 'id', ignoreDuplicates: true)
+          .select();
+      if (rows.isEmpty) {
+        final existing = await fetchSubject(subject.id);
+        if (existing == null ||
+            existing.id != subject.id ||
+            existing.userId != subject.userId ||
+            existing.studyId != subject.studyId ||
+            existing.isDeleted ||
+            existing.startedAt == null) {
+          throw StateError('Could not confirm the existing enrollment');
+        }
+        return existing;
+      }
+      saved = StudySubject.fromJson(
+        subject.toFullJson(partialJson: rows.single),
+      );
+    }
+
+    final StudySubject? refetched;
+    try {
+      refetched = await fetchSubject(saved.id);
+    } catch (e) {
+      StudyULogger.warning('Re-fetch after save failed: $e');
+      return saved;
+    }
+    if (refetched == null) {
+      throw StateError('Enrollment no longer exists');
+    }
+    return refetched;
+  }
+
+  static Future<StudySubject?> _fetchRemoteSubject(String subjectId) async {
     StudyULogger.debug('Fetching subject with ID: $subjectId');
-    return SupabaseQuery.getById<StudySubject>(
-      subjectId,
-      selectedColumns: [
-        '*',
-        // Retrieve the related study along with its fitbit credentials
-        'study!study_subject_studyId_fkey(*, study_fitbit_credentials:study_fitbit_credentials_studyId_fkey(*))',
-        'subject_progress(*)',
-      ],
-    );
+    final json = await client
+        .from(StudySubject.tableName)
+        .select(
+          [
+            '*',
+            'study!study_subject_studyId_fkey(*, study_fitbit_credentials:study_fitbit_credentials_studyId_fkey(*))',
+            'subject_progress(*)',
+          ].join(','),
+        )
+        .eq('id', subjectId)
+        .maybeSingle();
+    return json == null ? null : StudySubject.fromJson(json);
   }
 }

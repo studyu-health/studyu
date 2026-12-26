@@ -22,6 +22,8 @@ class const TermsScreenArguments({required final TermsContinuation onAccepted});
 class const TermsScreen({
   final bool? isPushed,
   final TermsContinuation? onAccepted,
+  @visibleForTesting
+  final Future<bool> Function() signIn = ensureParticipantSignedIn,
   super.key,
 }) extends StatefulWidget {
   @override
@@ -37,7 +39,7 @@ String? routeAfterTerms(AppState state, {required bool canPop}) {
 class _TermsScreenState() extends State<TermsScreen> {
   bool _acceptedTerms = isDebugMode;
   bool _acceptedPrivacy = isDebugMode;
-  bool _participantReady = false;
+  bool _continuing = false;
 
   bool userCanContinue() {
     return _acceptedTerms && _acceptedPrivacy;
@@ -119,6 +121,31 @@ class _TermsScreenState() extends State<TermsScreen> {
     );
   }
 
+  Future<void> _continue() async {
+    // Set synchronously before the first await so a double tap is ignored.
+    if (_continuing) return;
+    setState(() => _continuing = true);
+    try {
+      final success = await widget.signIn();
+      if (!success || !mounted) return;
+      if (widget.onAccepted != null) {
+        await widget.onAccepted!(context);
+        return;
+      }
+      final route = routeAfterTerms(
+        context.read<AppState>(),
+        canPop: _hasParentRoute(context),
+      );
+      if (route == null) {
+        context.pop(true);
+      } else {
+        context.go(route);
+      }
+    } finally {
+      if (mounted) setState(() => _continuing = false);
+    }
+  }
+
   BottomOnboardingNavigation _buildNavigation() {
     return BottomOnboardingNavigation(
       backButtonKey: const ValueKey('terms_back'),
@@ -130,28 +157,7 @@ class _TermsScreenState() extends State<TermsScreen> {
         }
       },
       nextButtonKey: const ValueKey('terms_continue'),
-      onNext: userCanContinue()
-          ? () async {
-              if (!_participantReady) {
-                final success = await ensureParticipantSignedIn();
-                if (!success || !mounted) return;
-                _participantReady = true;
-              }
-              if (widget.onAccepted != null) {
-                await widget.onAccepted!(context);
-                return;
-              }
-              final route = routeAfterTerms(
-                context.read<AppState>(),
-                canPop: _hasParentRoute(context),
-              );
-              if (route == null) {
-                context.pop(true);
-              } else {
-                context.go(route);
-              }
-            }
-          : null,
+      onNext: userCanContinue() && !_continuing ? _continue : null,
       progress: OnboardingProgress.forPage(
         context.read<AppState>(),
         OnboardingStep.terms,

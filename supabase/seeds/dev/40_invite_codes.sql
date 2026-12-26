@@ -55,10 +55,10 @@ INSERT INTO public.study_invite (
     preselected_intervention_ids
 )
 VALUES
-    ('join2026', '4a6f696e-2026-4000-8000-000000000001', NULL),
-    ('study.2026', '4a6f696e-2026-4000-8000-000000000001', NULL),
+    ('JOIN2026', '4a6f696e-2026-4000-8000-000000000001', NULL),
+    ('STUDY.2026', '4a6f696e-2026-4000-8000-000000000001', NULL),
     (
-        'studie /2026+#%2f',
+        'STUDIE /2026+#%2F',
         '4a6f696e-2026-4000-8000-000000000001',
         ARRAY['willow_bark_tea', 'arnika']
     )

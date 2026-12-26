@@ -851,5 +851,8 @@
   "system": "기기 설정 따름",
   "time_format": "시간 형식",
   "time_format_12_hour": "12시간제 (오후 2:30)",
-  "time_format_24_hour": "24시간제 (14:30)"
+  "time_format_24_hour": "24시간제 (14:30)",
+  "blind_interventions": "중재 눈가림",
+  "blind_interventions_label": "각 단계가 시작될 때 해당 중재를 공개합니다.",
+  "blind_interventions_tooltip": "앱에서 향후 중재 배정을 숨깁니다. 연구 데이터에는 전체 일정이 포함됩니다. 참여자가 반복되는 순서를 추측할 수 있습니다."
 }

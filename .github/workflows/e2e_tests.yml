@@ -21,6 +21,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
+      - name: Reserve Supabase ports before downloads
+        run: |
+          # Keep outgoing connections from using the Supabase port range.
+          reserved=$(sysctl -n net.ipv4.ip_local_reserved_ports)
+          sudo sysctl -w "net.ipv4.ip_local_reserved_ports=${reserved:+$reserved,}54320-54329"
+
       - name: Checkout code
         uses: actions/checkout@v7
         with:

@@ -641,5 +641,9 @@
   "invite_landing_open_error": "Die App oder der Store konnte nicht geöffnet werden. Bitte versuche es erneut.",
   "invite_paste": "Einfügen",
   "invite_paste_invalid": "Kopiere einen StudyU-Einladungslink oder Einladungscode und versuche es erneut.",
-  "invite_paste_error": "Die Zwischenablage konnte nicht gelesen werden. Erlaube das Einfügen oder gib deinen Einladungscode manuell ein."
+  "invite_paste_error": "Die Zwischenablage konnte nicht gelesen werden. Erlaube das Einfügen oder gib deinen Einladungscode manuell ein.",
+  "slider_click_to_answer": "Klicke auf die Skala, um zu antworten",
+  "slider_tap_to_answer": "Tippe auf die Skala, um zu antworten",
+  "journey_blind_summary": "{phases, plural, =1{1 Phase} other{{phases} Phasen}} · {days, plural, =1{1 Tag} other{{days} Tage}} pro Phase. Du siehst die jeweilige Intervention zu Beginn der Phase.",
+  "journey_phase_number": "Phase {number}"
 }
