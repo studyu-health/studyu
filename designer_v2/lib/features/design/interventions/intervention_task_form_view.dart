@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:pointer_interceptor/pointer_interceptor.dart';
 import 'package:reactive_forms/reactive_forms.dart';
+import 'package:studyu_designer_v2/common_views/field_hint.dart';
 import 'package:studyu_designer_v2/common_views/form_control_label.dart';
 import 'package:studyu_designer_v2/common_views/form_table_layout.dart';
 import 'package:studyu_designer_v2/common_views/styling_information.dart';
@@ -42,16 +43,19 @@ class _InterventionTaskFormViewState() extends State<InterventionTaskFormView> {
                   control: widget.formViewModel.taskTitleControl,
                   label: tr.form_field_intervention_task_title,
                   labelHelpText: tr.form_field_intervention_task_title_tooltip,
-                  input: ReactiveTextField(
-                    formControl: widget.formViewModel.taskTitleControl,
-                    decoration: InputDecoration(
-                      hintText: tr.form_field_intervention_task_title,
+                  input: Semantics(
+                    label: tr.form_field_intervention_task_title,
+                    child: ReactiveTextField(
+                      formControl: widget.formViewModel.taskTitleControl,
+                      decoration: InputDecoration(
+                        hint: FieldHint(tr.form_field_intervention_task_title),
+                      ),
+                      inputFormatters: [LengthLimitingTextInputFormatter(200)],
+                      validationMessages: widget
+                          .formViewModel
+                          .taskTitleControl
+                          .validationMessages,
                     ),
-                    inputFormatters: [LengthLimitingTextInputFormatter(200)],
-                    validationMessages: widget
-                        .formViewModel
-                        .taskTitleControl
-                        .validationMessages,
                   ),
                 ),
                 FormTableRow(

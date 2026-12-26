@@ -1,3 +1,4 @@
+import 'package:collection/collection.dart';
 import 'package:json_annotation/json_annotation.dart';
 import 'package:studyu_core/src/models/expressions/types/value_expression.dart';
 
@@ -28,4 +29,19 @@ class ChoiceExpression extends ValueExpression<dynamic> {
     }
     return choices.contains(value);
   }
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ChoiceExpression &&
+          super == other &&
+          target == other.target &&
+          const SetEquality<dynamic>().equals(choices, other.choices);
+
+  @override
+  int get hashCode => Object.hash(
+    super.hashCode,
+    target,
+    const SetEquality<dynamic>().hash(choices),
+  );
 }

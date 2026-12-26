@@ -21,8 +21,7 @@ class _AnnotatedScaleQuestionWidgetState()
   @override
   void initState() {
     super.initState();
-    value =
-        widget.initialAnswer?.response.toDouble() ?? widget.question.initial;
+    value = widget.initialAnswer?.response.toDouble();
   }
 
   @override

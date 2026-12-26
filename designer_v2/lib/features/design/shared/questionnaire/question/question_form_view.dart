@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pointer_interceptor/pointer_interceptor.dart';
 import 'package:reactive_forms/reactive_forms.dart';
+import 'package:studyu_designer_v2/common_views/field_hint.dart';
 import 'package:studyu_designer_v2/common_views/form_table_layout.dart';
 import 'package:studyu_designer_v2/common_views/styling_information.dart';
 import 'package:studyu_designer_v2/common_views/text_hyperlink.dart';
@@ -131,38 +132,44 @@ class _SurveyQuestionFormViewState()
               labelHelpText: tr.form_field_question_response_options_tooltip,
               labelStyle: const TextStyle(fontWeight: FontWeight.bold),
               // TODO: extract custom dropdown component with theme + focus fix
-              input: Theme(
-                data: theme.copyWith(
-                  inputDecorationTheme:
-                      ThemeConfig.dropdownInputDecorationTheme(theme),
-                ),
-                child: ReactiveDropdownField<SurveyQuestionType>(
-                  formControl: formViewModel.questionTypeControl,
-                  items: formViewModel.questionTypeControlOptions.map((option) {
-                    final menuItemTheme = ThemeConfig.dropdownMenuItemTheme(
-                      theme,
-                    );
-                    final iconTheme =
-                        menuItemTheme.iconTheme ?? theme.iconTheme;
-                    return DropdownMenuItem(
-                      value: option.value,
-                      child: Row(
-                        children: [
-                          if (option.value.icon != null)
-                            Icon(
-                              option.value.icon,
-                              size: iconTheme.size,
-                              color: iconTheme.color,
-                              shadows: iconTheme.shadows,
-                            )
-                          else
-                            const SizedBox.shrink(),
-                          const SizedBox(width: 16.0),
-                          Text(option.label),
-                        ],
-                      ),
-                    );
-                  }).toList(),
+              input: Semantics(
+                container: true,
+                label: tr.form_field_question_response_options,
+                child: Theme(
+                  data: theme.copyWith(
+                    inputDecorationTheme:
+                        ThemeConfig.dropdownInputDecorationTheme(theme),
+                  ),
+                  child: ReactiveDropdownField<SurveyQuestionType>(
+                    formControl: formViewModel.questionTypeControl,
+                    items: formViewModel.questionTypeControlOptions.map((
+                      option,
+                    ) {
+                      final menuItemTheme = ThemeConfig.dropdownMenuItemTheme(
+                        theme,
+                      );
+                      final iconTheme =
+                          menuItemTheme.iconTheme ?? theme.iconTheme;
+                      return DropdownMenuItem(
+                        value: option.value,
+                        child: Row(
+                          children: [
+                            if (option.value.icon != null)
+                              Icon(
+                                option.value.icon,
+                                size: iconTheme.size,
+                                color: iconTheme.color,
+                                shadows: iconTheme.shadows,
+                              )
+                            else
+                              const SizedBox.shrink(),
+                            const SizedBox(width: 16.0),
+                            Text(option.label),
+                          ],
+                        ),
+                      );
+                    }).toList(),
+                  ),
                 ),
               ),
             ),
@@ -228,13 +235,18 @@ class _SurveyQuestionFormViewState()
                 const SizedBox.shrink(),
             ],
           ),
-          input: ReactiveTextField(
-            formControl: formViewModel.questionTextControl,
-            decoration: InputDecoration(hintText: tr.form_field_question),
-            validationMessages:
-                formViewModel.questionTextControl.validationMessages,
-            minLines: 3,
-            maxLines: 3,
+          input: Semantics(
+            label: tr.form_field_question,
+            child: ReactiveTextField(
+              formControl: formViewModel.questionTextControl,
+              decoration: InputDecoration(
+                hint: FieldHint(tr.form_field_question),
+              ),
+              validationMessages:
+                  formViewModel.questionTextControl.validationMessages,
+              minLines: 3,
+              maxLines: 3,
+            ),
           ),
         ),
       ],
@@ -278,15 +290,19 @@ class _SurveyQuestionFormViewState()
               ),
             ],
           ),
-          input: ReactiveTextField(
-            formControl: formViewModel.questionInfoTextControl,
-            validationMessages:
-                formViewModel.questionInfoTextControl.validationMessages,
-            minLines: 3,
-            maxLines: 3,
-            decoration: InputDecoration(
-              hintText: tr.form_field_question_help_text_hint,
-              //helperText: "", // reserve space
+          input: Semantics(
+            label: tr.form_field_question_help_text,
+            hint: tr.form_field_question_help_text_hint,
+            child: ReactiveTextField(
+              formControl: formViewModel.questionInfoTextControl,
+              validationMessages:
+                  formViewModel.questionInfoTextControl.validationMessages,
+              minLines: 3,
+              maxLines: 3,
+              decoration: InputDecoration(
+                hint: FieldHint(tr.form_field_question_help_text_hint),
+                //helperText: "", // reserve space
+              ),
             ),
           ),
         ),

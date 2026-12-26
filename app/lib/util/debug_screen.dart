@@ -12,12 +12,16 @@ import 'package:studyu_app/models/app_state.dart';
 import 'package:studyu_app/util/debug_mode.dart';
 import 'package:studyu_app/util/notifications.dart';
 import 'package:studyu_app/util/schedule_notifications.dart';
+import 'package:studyu_app/widgets/secure_storage_debug_card.dart';
 import 'package:studyu_core/core.dart';
 import 'package:studyu_flutter_common/studyu_flutter_common.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 class DebugScreen() {
-  static Future<void> showDebugScreen(BuildContext context) async {
+  static Future<void> showDebugScreen(
+    BuildContext context, {
+    Future<Contact> Function() getContact = AppConfig.getAppContact,
+  }) async {
     final studyNotifications = context.read<AppState>().studyNotifications;
 
     final pendingNotifications = studyNotifications != null
@@ -37,7 +41,7 @@ class DebugScreen() {
     showDialog(
       context: context,
       builder: (_) => _DebugDialog(
-        studyNotifications: studyNotifications,
+        getContact: getContact,
         pendingNotifications: pendingNotifications,
         pendingNotificationsPlugin: pendingNotificationsPlugin,
         versionString: versionString,
@@ -115,7 +119,7 @@ class DebugScreen() {
 }
 
 class const _DebugDialog({
-  required final StudyNotifications? studyNotifications,
+  required final Future<Contact> Function() getContact,
   required final Future<List> pendingNotifications,
   required final Future<List<PendingNotificationRequest>>
   pendingNotificationsPlugin,
@@ -138,6 +142,8 @@ class __DebugDialogState() extends State<_DebugDialog> {
         children: [
           _buildVersionInfo(),
           const SizedBox(height: 16),
+          const SecureStorageDebugCard(),
+          const SizedBox(height: 16),
           _buildEmailButton(),
           const SizedBox(height: 8),
           _buildTestNotificationButton(),
@@ -155,8 +161,10 @@ class __DebugDialogState() extends State<_DebugDialog> {
           _buildPendingNotificationsInfo(),
           const SizedBox(height: 8),
           _buildPendingNotificationsPluginInfo(),
-          const SizedBox(height: 16),
-          _buildScheduledNotificationsInfo(),
+          if (_notificationDetails case final details?) ...[
+            const SizedBox(height: 16),
+            _buildScheduledNotificationsInfo(details),
+          ],
           const SizedBox(height: 16),
           _buildReferrerDebugInfo(),
         ],
@@ -267,14 +275,22 @@ class __DebugDialogState() extends State<_DebugDialog> {
     );
   }
 
-  Widget _buildScheduledNotificationsInfo() {
+  // Reminders can include future task titles. Recheck the active participant
+  // whenever the dialog or email reads the log.
+  String? get _notificationDetails {
+    final subject = context.read<AppState>().activeSubject;
+    if (subject == null || subject.study.schedule.blindInterventions) {
+      return null;
+    }
+    return StudyNotifications.scheduledNotificationsDebug ?? 'No data';
+  }
+
+  Widget _buildScheduledNotificationsInfo(String details) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const Text("Scheduled Notifications:"),
-        SelectableText(
-          StudyNotifications.scheduledNotificationsDebug ?? 'No data',
-        ),
+        SelectableText(details),
       ],
     );
   }
@@ -329,7 +345,8 @@ class __DebugDialogState() extends State<_DebugDialog> {
   }
 
   void _sendDebugEmail() {
-    AppConfig.getAppContact().then((value) {
+    widget.getContact().then((value) {
+      if (!mounted) return;
       final debugInfo = _buildDebugInfoString();
       final Uri emailLaunchUri = Uri(
         scheme: 'mailto',
@@ -356,8 +373,10 @@ class __DebugDialogState() extends State<_DebugDialog> {
       'Pending Notifications Plugin Number: ${pendingNotificationsPluginCount ?? 'null'}',
     );
     buffer.writeln('Preview Mode: ${context.read<AppState>().isPreview}');
-    buffer.writeln('Scheduled Notifications Debug:');
-    buffer.write(StudyNotifications.scheduledNotificationsDebug ?? 'No data');
+    if (_notificationDetails case final details?) {
+      buffer.writeln('Scheduled Notifications Debug:');
+      buffer.write(details);
+    }
 
     return buffer.toString();
   }

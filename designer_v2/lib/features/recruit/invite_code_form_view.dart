@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:reactive_forms/reactive_forms.dart';
 import 'package:studyu_core/core.dart';
@@ -22,8 +23,12 @@ class const InviteCodeFormView({
   Widget build(BuildContext context, FormGroup form, WidgetRef ref) {
     final isEditableCodeField = formViewModel.formMode == FormMode.create;
     final theme = Theme.of(context);
-    final code = formViewModel.codeControl.value?.trim().toLowerCase() ?? '';
-    final inviteLink = env.generateAppDeepLink('invite/$code');
+    final code = StudyInvite.normalizeCode(
+      formViewModel.codeControl.value ?? '',
+    );
+    final inviteLink = env.generateAppDeepLink(
+      'invite/${Uri.encodeComponent(code)}',
+    );
     final androidPackageName = env.androidPackageName;
     final iosAppStoreId = env.iosAppStoreId;
     final androidInstallLink =
@@ -51,9 +56,7 @@ class const InviteCodeFormView({
     ].join('\n');
 
     Future<void> copyInviteCode() async {
-      await ref
-          .read(clipboardServiceProvider)
-          .copy(formViewModel.codeControl.value?.trim().toLowerCase() ?? '');
+      await ref.read(clipboardServiceProvider).copy(code);
       if (!context.mounted) return;
 
       ScaffoldMessenger.of(context)
@@ -90,39 +93,50 @@ class const InviteCodeFormView({
               labelHelpText: tr.form_field_code_tooltip,
               control: formViewModel.codeControl,
               input: isEditableCodeField
-                  ? ReactiveTextField(
-                      formControl: formViewModel.codeControl,
-                      validationMessages:
-                          formViewModel.codeControl.validationMessages,
-                      decoration: InputDecoration(
-                        helperText: '',
-                        suffixIcon: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Padding(
-                              padding: const EdgeInsets.only(right: 4.0),
-                              child: Tooltip(
-                                message: tr.action_copy_invite_code,
-                                child: IconButton(
-                                  splashRadius: 18.0,
-                                  onPressed: copyInviteCode,
-                                  icon: const Icon(Icons.copy_rounded),
+                  ? Semantics(
+                      label: tr.form_field_code,
+                      child: ReactiveTextField(
+                        formControl: formViewModel.codeControl,
+                        inputFormatters: [
+                          TextInputFormatter.withFunction((_, value) {
+                            if (!value.composing.isCollapsed) return value;
+                            return value.copyWith(
+                              text: value.text.toUpperCase(),
+                            );
+                          }),
+                        ],
+                        validationMessages:
+                            formViewModel.codeControl.validationMessages,
+                        decoration: InputDecoration(
+                          helperText: '',
+                          suffixIcon: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Padding(
+                                padding: const EdgeInsets.only(right: 4.0),
+                                child: Tooltip(
+                                  message: tr.action_copy_invite_code,
+                                  child: IconButton(
+                                    splashRadius: 18.0,
+                                    onPressed: copyInviteCode,
+                                    icon: const Icon(Icons.copy_rounded),
+                                  ),
                                 ),
                               ),
-                            ),
-                            Padding(
-                              padding: const EdgeInsets.only(right: 4.0),
-                              child: Material(
-                                color: Colors.transparent,
-                                child: IconButton(
-                                  splashRadius: 18.0,
-                                  tooltip: tr.action_regenerate_invite_code,
-                                  onPressed: formViewModel.regenerateCode,
-                                  icon: const Icon(Icons.refresh_rounded),
+                              Padding(
+                                padding: const EdgeInsets.only(right: 4.0),
+                                child: Material(
+                                  color: Colors.transparent,
+                                  child: IconButton(
+                                    splashRadius: 18.0,
+                                    tooltip: tr.action_regenerate_invite_code,
+                                    onPressed: formViewModel.regenerateCode,
+                                    icon: const Icon(Icons.refresh_rounded),
+                                  ),
                                 ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
                     )
@@ -218,8 +232,12 @@ class const InviteCodeFormView({
             FormTableRow(
               label: tr.form_field_is_preconfigured_schedule,
               labelStyle: const TextStyle(fontWeight: FontWeight.bold),
-              input: ReactiveSwitch(
-                formControl: formViewModel.isPreconfiguredScheduleControl,
+              input: Semantics(
+                container: true,
+                label: tr.form_field_is_preconfigured_schedule,
+                child: ReactiveSwitch(
+                  formControl: formViewModel.isPreconfiguredScheduleControl,
+                ),
               ),
             ),
           ],

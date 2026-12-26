@@ -3,6 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:patrol_finders/patrol_finders.dart';
 import 'package:studyu_designer_v2/localization/app_translation.dart';
 
+import 'field_finder.dart';
+
 class const StudyInterventionsRobot(final PatrolTester $) {
   Future<void> createIntervention({
     required String interventionName,
@@ -39,10 +41,7 @@ class const StudyInterventionsRobot(final PatrolTester $) {
   Future<void> enterInterventionName(String interventionName) async {
     await $(TextField)
         .which<TextField>(
-          (widget) =>
-              widget.decoration is InputDecoration &&
-              widget.decoration!.hintText != null &&
-              widget.decoration!.hintText! == tr.form_field_intervention_title,
+          (widget) => hasHint(widget, tr.form_field_intervention_title),
         )
         .scrollTo()
         .enterText(interventionName);
@@ -54,10 +53,7 @@ class const StudyInterventionsRobot(final PatrolTester $) {
     await $(TextField)
         .which<TextField>(
           (widget) =>
-              widget.decoration is InputDecoration &&
-              widget.decoration!.hintText != null &&
-              widget.decoration!.hintText! ==
-                  tr.form_field_intervention_description_hint,
+              hasHint(widget, tr.form_field_intervention_description_hint),
         )
         .scrollTo()
         .enterText(interventionDescription);
@@ -66,11 +62,7 @@ class const StudyInterventionsRobot(final PatrolTester $) {
   Future<void> enterInterventionTaskName(String taskName) async {
     await $(TextField)
         .which<TextField>(
-          (widget) =>
-              widget.decoration is InputDecoration &&
-              widget.decoration!.hintText != null &&
-              widget.decoration!.hintText! ==
-                  tr.form_field_intervention_task_title,
+          (widget) => hasHint(widget, tr.form_field_intervention_task_title),
         )
         .scrollTo()
         .enterText(taskName);
@@ -80,10 +72,7 @@ class const StudyInterventionsRobot(final PatrolTester $) {
     await $(TextField)
         .which<TextField>(
           (widget) =>
-              widget.decoration is InputDecoration &&
-              widget.decoration!.hintText != null &&
-              widget.decoration!.hintText! ==
-                  tr.form_field_intervention_task_description_hint,
+              hasHint(widget, tr.form_field_intervention_task_description_hint),
         )
         .scrollTo()
         .enterText(taskDescription);

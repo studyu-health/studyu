@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:reactive_forms/reactive_forms.dart';
 import 'package:studyu_core/core.dart';
 import 'package:studyu_designer_v2/common_views/form_control_label.dart';
 import 'package:studyu_designer_v2/common_views/form_table_layout.dart';
@@ -69,33 +70,37 @@ class _StudyScheduleFormViewState() extends State<StudyScheduleFormView> {
               control: widget.formViewModel.sequenceTypeControl,
               label: tr.form_field_crossover_schedule_sequence,
               labelHelpText: tr.form_field_crossover_schedule_sequence_tooltip,
-              input: DropdownButtonFormField(
-                //formControl: widget.formViewModel.sequenceTypeControl,
-                onChanged: widget.formViewModel.sequenceTypeControl.disabled
-                    ? null
-                    : (PhaseSequence? value) {
-                        setState(() {
-                          widget.formViewModel.sequenceTypeControl.value =
-                              value;
-                          widget.formViewModel.sequenceTypeCustomControl
-                              .updateValueAndValidity();
-                        });
-                      },
-                initialValue: widget.formViewModel.sequenceTypeControl.value,
-                decoration: InputDecoration(
-                  helperText:
-                      tr.form_field_crossover_schedule_sequence_description,
-                  helperMaxLines: 5,
+              input: Semantics(
+                container: true,
+                label: tr.form_field_crossover_schedule_sequence,
+                child: DropdownButtonFormField(
+                  //formControl: widget.formViewModel.sequenceTypeControl,
+                  onChanged: widget.formViewModel.sequenceTypeControl.disabled
+                      ? null
+                      : (PhaseSequence? value) {
+                          setState(() {
+                            widget.formViewModel.sequenceTypeControl.value =
+                                value;
+                            widget.formViewModel.sequenceTypeCustomControl
+                                .updateValueAndValidity();
+                          });
+                        },
+                  initialValue: widget.formViewModel.sequenceTypeControl.value,
+                  decoration: InputDecoration(
+                    helperText:
+                        tr.form_field_crossover_schedule_sequence_description,
+                    helperMaxLines: 5,
+                  ),
+                  items: widget.formViewModel.sequenceTypeControlOptions
+                      .map(
+                        (option) => DropdownMenuItem(
+                          value: option.value,
+                          child: Text(option.label),
+                        ),
+                      )
+                      .toList(),
+                  //validationMessages: widget.formViewModel.sequenceTypeControl.validationMessages,
                 ),
-                items: widget.formViewModel.sequenceTypeControlOptions
-                    .map(
-                      (option) => DropdownMenuItem(
-                        value: option.value,
-                        child: Text(option.label),
-                      ),
-                    )
-                    .toList(),
-                //validationMessages: widget.formViewModel.sequenceTypeControl.validationMessages,
               ),
             ),
             _renderCustomSequence(),
@@ -106,42 +111,49 @@ class _StudyScheduleFormViewState() extends State<StudyScheduleFormView> {
                   tr.form_field_crossover_schedule_phase_length_tooltip,
               input: Row(
                 children: [
-                  Container(
-                    constraints: const BoxConstraints(maxWidth: 70),
-                    child: TextField(
-                      readOnly:
-                          widget.formViewModel.phaseDurationControl.disabled,
-                      controller: TextEditingController()
-                        ..value = TextEditingValue(
-                          text: widget.formViewModel.phaseDurationControl.value
-                              .toString(),
-                          selection: TextSelection.collapsed(
-                            offset: widget
+                  Semantics(
+                    container: true,
+                    label: tr.form_field_crossover_schedule_phase_length,
+                    child: Container(
+                      constraints: const BoxConstraints(maxWidth: 70),
+                      child: TextField(
+                        readOnly:
+                            widget.formViewModel.phaseDurationControl.disabled,
+                        controller: TextEditingController()
+                          ..value = TextEditingValue(
+                            text: widget
                                 .formViewModel
                                 .phaseDurationControl
                                 .value
-                                .toString()
-                                .length,
+                                .toString(),
+                            selection: TextSelection.collapsed(
+                              offset: widget
+                                  .formViewModel
+                                  .phaseDurationControl
+                                  .value
+                                  .toString()
+                                  .length,
+                            ),
                           ),
-                        ),
-                      //formControl: widget.formViewModel.phaseDurationControl,
-                      onChanged: (value) {
-                        final phaseDuration = int.tryParse(value);
-                        if (phaseDuration != null) {
-                          widget.formViewModel.phaseDurationControl.value =
-                              phaseDuration;
-                        }
-                      },
-                      keyboardType: TextInputType.number,
-                      inputFormatters: <TextInputFormatter>[
-                        FilteringTextInputFormatter.digitsOnly,
-                        LengthLimitingTextInputFormatter(3),
-                        NumericalRangeFormatter(
-                          min: StudyScheduleControls.kPhaseDurationMin,
-                          max: StudyScheduleControls.kPhaseDurationMax,
-                        ),
-                      ],
-                      //validationMessages: widget.formViewModel.phaseDurationControl.validationMessages,
+                        //formControl: widget.formViewModel.phaseDurationControl,
+                        onChanged: (value) {
+                          final phaseDuration = int.tryParse(value);
+                          if (phaseDuration != null) {
+                            widget.formViewModel.phaseDurationControl.value =
+                                phaseDuration;
+                          }
+                        },
+                        keyboardType: TextInputType.number,
+                        inputFormatters: <TextInputFormatter>[
+                          FilteringTextInputFormatter.digitsOnly,
+                          LengthLimitingTextInputFormatter(3),
+                          NumericalRangeFormatter(
+                            min: StudyScheduleControls.kPhaseDurationMin,
+                            max: StudyScheduleControls.kPhaseDurationMax,
+                          ),
+                        ],
+                        //validationMessages: widget.formViewModel.phaseDurationControl.validationMessages,
+                      ),
                     ),
                   ),
                   const SizedBox(width: 8.0),
@@ -159,28 +171,37 @@ class _StudyScheduleFormViewState() extends State<StudyScheduleFormView> {
                   tr.form_field_crossover_schedule_num_cycles_tooltip,
               input: Row(
                 children: [
-                  SizedBox(
-                    width: 70,
-                    child: DropdownButtonFormField<int>(
-                      initialValue: widget.formViewModel.numCyclesControl.value,
-                      isExpanded: true,
-                      alignment: Alignment.centerLeft,
-                      onChanged: widget.formViewModel.numCyclesControl.disabled
-                          ? null
-                          : (value) {
-                              if (value != null) {
-                                widget.formViewModel.numCyclesControl.value =
-                                    value;
-                              }
-                            },
-                      items: [
-                        for (
-                          var value = StudyScheduleControls.kNumCyclesMin;
-                          value <= StudyScheduleControls.kNumCyclesMax;
-                          value++
-                        )
-                          DropdownMenuItem(value: value, child: Text('$value')),
-                      ],
+                  Semantics(
+                    container: true,
+                    label: tr.form_field_crossover_schedule_num_cycles,
+                    child: SizedBox(
+                      width: 70,
+                      child: DropdownButtonFormField<int>(
+                        initialValue:
+                            widget.formViewModel.numCyclesControl.value,
+                        isExpanded: true,
+                        alignment: Alignment.centerLeft,
+                        onChanged:
+                            widget.formViewModel.numCyclesControl.disabled
+                            ? null
+                            : (value) {
+                                if (value != null) {
+                                  widget.formViewModel.numCyclesControl.value =
+                                      value;
+                                }
+                              },
+                        items: [
+                          for (
+                            var value = StudyScheduleControls.kNumCyclesMin;
+                            value <= StudyScheduleControls.kNumCyclesMax;
+                            value++
+                          )
+                            DropdownMenuItem(
+                              value: value,
+                              child: Text('$value'),
+                            ),
+                        ],
+                      ),
                     ),
                   ),
                   const SizedBox(width: 8.0),
@@ -198,20 +219,25 @@ class _StudyScheduleFormViewState() extends State<StudyScheduleFormView> {
                   tr.form_field_crossover_schedule_include_baseline_tooltip,
               input: Row(
                 children: [
-                  Container(
-                    constraints: const BoxConstraints(maxWidth: 70),
-                    child: Checkbox(
-                      value: widget.formViewModel.includeBaselineControl.value,
-                      onChanged:
-                          widget.formViewModel.includeBaselineControl.disabled
-                          ? null
-                          : (value) =>
-                                widget
-                                        .formViewModel
-                                        .includeBaselineControl
-                                        .value =
-                                    value,
-                      //formControl: widget.formViewModel.includeBaselineControl,
+                  Semantics(
+                    container: true,
+                    label: tr.form_field_crossover_schedule_include_baseline,
+                    child: Container(
+                      constraints: const BoxConstraints(maxWidth: 70),
+                      child: Checkbox(
+                        value:
+                            widget.formViewModel.includeBaselineControl.value,
+                        onChanged:
+                            widget.formViewModel.includeBaselineControl.disabled
+                            ? null
+                            : (value) =>
+                                  widget
+                                          .formViewModel
+                                          .includeBaselineControl
+                                          .value =
+                                      value,
+                        //formControl: widget.formViewModel.includeBaselineControl,
+                      ),
                     ),
                   ),
                   const SizedBox(width: 8.0),
@@ -221,6 +247,21 @@ class _StudyScheduleFormViewState() extends State<StudyScheduleFormView> {
                         tr.form_field_crossover_schedule_include_baseline_label,
                   ),
                 ],
+              ),
+            ),
+            FormTableRow(
+              control: widget.formViewModel.blindInterventionsControl,
+              label: tr.blind_interventions,
+              labelHelpText: tr.blind_interventions_tooltip,
+              input: ReactiveSwitchListTile(
+                key: ObjectKey(widget.formViewModel.blindInterventionsControl),
+                formControl: widget.formViewModel.blindInterventionsControl,
+                controlAffinity: ListTileControlAffinity.leading,
+                contentPadding: EdgeInsets.zero,
+                title: Text(
+                  tr.blind_interventions_label,
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
               ),
             ),
             // TODO washout
