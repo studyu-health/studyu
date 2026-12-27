@@ -556,7 +556,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get invite_question_description =>
-      'Du hast einen Link kopiert. Tippe auf „Einfügen“, um teilzunehmen.';
+      'Du hast einen Link kopiert. Tippe auf „Einsetzen“, um teilzunehmen.';
 
   @override
   String get invite_code => 'Einladungscode';
@@ -1761,7 +1761,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get invite_landing_paste_after_install =>
-      'Deine Einladung wird kopiert. Öffne nach der Installation die App und tippe beim Beitreten auf „Einfügen“.';
+      'Deine Einladung wird kopiert. Öffne nach der Installation die App und tippe beim Beitreten auf „Einsetzen“.';
 
   @override
   String get invite_landing_already_installed_open =>
