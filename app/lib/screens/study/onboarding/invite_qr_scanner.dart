@@ -53,6 +53,7 @@ class _InviteQrScannerScreenState()
   Future<void> _startScanner() async {
     if (!mounted || !_ownsController) return;
     if (_controller.value.isRunning || _controller.value.isStarting) return;
+    if (_startupError != null) setState(() => _startupError = null);
     try {
       await _controller.start();
     } on MobileScannerException catch (error) {

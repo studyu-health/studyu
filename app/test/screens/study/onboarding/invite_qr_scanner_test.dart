@@ -208,6 +208,23 @@ void main() {
     expect(find.byKey(const ValueKey('qr_scanner_viewfinder')), findsOneWidget);
   });
 
+  testWidgets('does not run the camera behind a startup error', (tester) async {
+    final platform = _FakeMobileScannerPlatform(
+      startError: StateError('camera crashed'),
+    );
+    MobileScannerPlatform.instance = platform;
+    await tester.pumpWidget(_wrapScanner());
+    await tester.tap(find.text('Scan'));
+    await tester.pumpAndSettle();
+    final message = lookupAppLocalizations(const Locale('en')).camera_error;
+    expect(find.text(message), findsOneWidget);
+
+    platform.startError = null;
+    await changeLifecycle(tester, visitToSettings);
+    expect(find.text(message), findsOneWidget);
+    expect(platform.starts, 1);
+  });
+
   testWidgets('does not start the camera twice while it starts', (
     tester,
   ) async {

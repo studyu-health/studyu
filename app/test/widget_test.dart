@@ -1451,6 +1451,26 @@ void main() {
       }, variant: ios);
     }
 
+    testWidgets('does not ask or check the clipboard on Android', (
+      tester,
+    ) async {
+      var checks = 0;
+      await tester.pumpWidget(
+        setup(
+          WelcomeScreen(
+            detectClipboardHint: () async {
+              checks++;
+              return ClipboardInviteHint.url;
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(InviteCodeDialog), findsNothing);
+      expect(checks, 0);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
     testWidgets('does not ask while an invite is pending', (tester) async {
       final state = AppState()
         ..setPendingDeepLink(
