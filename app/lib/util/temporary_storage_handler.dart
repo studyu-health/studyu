@@ -113,9 +113,11 @@ class TemporaryStorageHandler(final String _studyId, final String _userId) {
 
   static Future<void> deleteStagingFile(String stagingFilePath) async {
     try {
-      await File(stagingFilePath).delete();
+      final stagingFile = File(stagingFilePath);
+      if (!await stagingFile.exists()) return;
+      await stagingFile.delete();
     } on FileSystemException catch (e) {
-      StudyULogger.error('Failed to delete staging file: $e');
+      StudyULogger.error('Failed to delete staging file: ${e.message}');
     }
   }
 
