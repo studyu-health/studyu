@@ -197,6 +197,18 @@ void main() {
         opened.single.toString(),
         'https://apps.apple.com/app/id123456789',
       );
+
+      copied = null;
+      opened.clear();
+      await tester.tap(find.byType(ExpansionTile));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('invite-store-link')));
+      await tester.pumpAndSettle();
+      expect(copied, 'https://app.studyu.health/invite/AbC-123');
+      expect(
+        opened.single.toString(),
+        'https://apps.apple.com/app/id123456789',
+      );
       await tester.pumpWidget(const SizedBox());
       debugDefaultTargetPlatformOverride = null;
     },
