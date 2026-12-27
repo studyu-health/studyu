@@ -1290,6 +1290,59 @@ void main() {
     });
   }
 
+  testWidgets('Continue turns on when a code follows a leading space', (
+    tester,
+  ) async {
+    await openInviteDialog(tester, lookupInvite: (_) async => (null, null));
+    FilledButton continueButton() => tester.widget<FilledButton>(
+      find.byKey(const ValueKey('invite_code_continue')),
+    );
+
+    await tester.enterText(find.byType(TextFormField), ' ');
+    await tester.pump();
+    expect(continueButton().onPressed, isNull);
+    await tester.enterText(find.byType(TextFormField), ' JOIN2026');
+    await tester.pump();
+    expect(continueButton().onPressed, isNotNull);
+  });
+
+  for (final paste in [true, false]) {
+    testWidgets(
+      'finds a code that ends with a period, ${paste ? 'pasted' : 'typed'}',
+      (tester) async {
+        const message = 'Join https://app.studyu.health/invite/STUDY2026.';
+        tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          (call) async =>
+              call.method == 'Clipboard.getData' ? {'text': message} : null,
+        );
+        addTearDown(
+          () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+            SystemChannels.platform,
+            null,
+          ),
+        );
+        final lookedUp = <String>[];
+        await openInviteDialog(
+          tester,
+          lookupInvite: (code) async {
+            lookedUp.add(code);
+            return (null, null);
+          },
+        );
+        if (paste) {
+          await tester.tap(find.byKey(const ValueKey('invite_code_paste')));
+        } else {
+          await tester.enterText(find.byType(TextFormField), message);
+        }
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('invite_code_continue')));
+        await tester.pumpAndSettle();
+        expect(lookedUp, ['STUDY2026', 'STUDY2026.']);
+      },
+    );
+  }
+
   group('invite question on welcome', () {
     const question = 'Were you invited to a study?';
 

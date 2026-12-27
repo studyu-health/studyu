@@ -52,6 +52,38 @@ void main() {
       }
     });
 
+    test('extracts a wrapped StudyU link without spaces', () {
+      for (final input in [
+        '(https://app.studyu.health/invite/JOIN2026)',
+        '<https://app.studyu.health/invite/JOIN2026>',
+        '"studyu-app://invite/JOIN2026"',
+        'Link:https://app.studyu.health/invite/JOIN2026',
+      ]) {
+        expect(inviteCodeFromPaste(input), 'JOIN2026', reason: input);
+        expect(inviteCodeFromScan(input), 'JOIN2026', reason: input);
+      }
+      expect(inviteCodeFromPaste('(https://example.com/invite/a)'), isNull);
+    });
+
+    test('accepts plain codes that only look like a link', () {
+      for (final code in ['http:2026', 'https:2026', '//study2026']) {
+        expect(inviteCodeFromPaste(code), code, reason: code);
+      }
+    });
+
+    test('offers the code with its final punctuation as second choice', () {
+      const link = 'https://app.studyu.health/invite/STUDY2026.';
+      expect(inviteCodeFromPaste('Join $link'), 'STUDY2026');
+      expect(inviteCodeWithPunctuation('Join $link'), 'STUDY2026.');
+      for (final input in [
+        'Join https://app.studyu.health/invite/STUDY2026 now',
+        'STUDY2026.',
+        'Join https://example.com/invite/STUDY2026.',
+      ]) {
+        expect(inviteCodeWithPunctuation(input), isNull, reason: input);
+      }
+    });
+
     test('rejects copied messages that contain only unrelated URLs', () {
       for (final message in [
         'Check this out: https://example.com/invite/JOIN2026.',

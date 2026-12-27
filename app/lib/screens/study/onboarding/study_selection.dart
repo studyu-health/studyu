@@ -322,6 +322,7 @@ class _InviteCodeDialogState()
   bool _hasText = false;
   // Paste already parsed this code; parsing it again could reject a code like `//abc`.
   String? _pastedCode;
+  String? _pastedCodeWithPunctuation;
 
   bool get _canUseHelpers => !_hasText && !_submitting;
   // iOS names this action differently from Android in some languages.
@@ -367,12 +368,10 @@ class _InviteCodeDialogState()
     final pastedCleared =
         _pastedCode != null && _controller.text != _pastedCode;
     if (pastedCleared) _pastedCode = null;
-    if (hasText != _hasText || _errorMessage != null) {
-      setState(() {
-        _hasText = hasText;
-        _errorMessage = null;
-      });
-    }
+    setState(() {
+      _hasText = hasText;
+      _errorMessage = null;
+    });
   }
 
   void _onFocusChanged() {
@@ -417,6 +416,7 @@ class _InviteCodeDialogState()
       return;
     }
     _pastedCode = code;
+    _pastedCodeWithPunctuation = inviteCodeWithPunctuation(raw);
     _controller
       ..text = code
       ..selection = TextSelection.collapsed(offset: code.length);
@@ -464,24 +464,28 @@ class _InviteCodeDialogState()
     super.dispose();
   }
 
+  Future<(StudyInvite?, Study?)> _lookupInvite(String text) async {
+    final isPasted = text == _pastedCode;
+    // Typed and scanned text: extract StudyU links, look up anything else as a code.
+    final code = isPasted ? text : inviteCodeFromScan(text);
+    if (code == null) return (null, null);
+    final lookup = widget.lookupInvite ?? Study.fetchByInviteCode;
+    final result = await lookup(code);
+    final codeWithPunctuation = isPasted
+        ? _pastedCodeWithPunctuation
+        : inviteCodeWithPunctuation(text);
+    if (result.$2 != null || codeWithPunctuation == null) return result;
+    return await lookup(codeWithPunctuation);
+  }
+
   Future<void> _submitInviteCode() async {
     if (!_canSubmit) return;
-    final text = _controller.text;
-    // Typed and scanned text: extract StudyU links, look up anything else as a code.
-    final code = text == _pastedCode ? text : inviteCodeFromScan(text);
-    if (code == null) {
-      setState(
-        () => _errorMessage = AppLocalizations.of(context)!.invalid_invite_code,
-      );
-      return;
-    }
     setState(() {
       _submitting = true;
       _errorMessage = null;
     });
     try {
-      final lookup = widget.lookupInvite ?? Study.fetchByInviteCode;
-      final (invite, study) = await lookup(code);
+      final (invite, study) = await _lookupInvite(_controller.text);
 
       if (!mounted) return;
 

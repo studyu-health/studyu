@@ -10,26 +10,18 @@ final _embeddedUrlPattern = RegExp(
   caseSensitive: false,
 );
 final _trailingPunctuationPattern = RegExp(r'''[.,;:!?)}\]>"']+$''');
-const _rejectedLinkSchemes = {
-  'http',
-  'https',
-  'studyu-app',
-  'studyu',
-  'javascript',
-  'mailto',
-  'tel',
-  'sms',
-  'ftp',
-  'file',
-  'data',
-};
+final _whitespacePattern = RegExp(r'\s');
+final _invitePathPattern = RegExp(r'^/invite/([^/]*)/?$');
+// Links without `//`. Codes such as `study:2026` have other schemes.
+const _opaqueLinkSchemes = {'javascript', 'mailto', 'tel', 'sms', 'data'};
 
 sealed class const _InviteUrlParseResult();
 
 final class const _ValidInviteUrl(final String code)
     extends _InviteUrlParseResult;
 
-final class const _MalformedStudyUUrl() extends _InviteUrlParseResult;
+final class const _MalformedStudyUUrl({final bool hasEmptyCode = false})
+    extends _InviteUrlParseResult;
 
 final class const _NotStudyUUrl() extends _InviteUrlParseResult;
 
@@ -52,58 +44,26 @@ Set<String> _supportedWebHosts() {
   return webHosts;
 }
 
+String? _studyUPath(Uri uri) {
+  final isWeb = uri.scheme == 'http' || uri.scheme == 'https';
+  if (isWeb) return _supportedWebHosts().contains(uri.host) ? uri.path : null;
+  if (uri.scheme != 'studyu-app') return null;
+  return switch (uri.host) {
+    'invite' => '/invite${uri.path}',
+    '' => uri.path,
+    _ => null,
+  };
+}
+
 _InviteUrlParseResult _extractInviteFromUrl(String rawUrl) {
   final uri = Uri.tryParse(rawUrl);
-  if (uri == null) return const _NotStudyUUrl();
-
-  final webHosts = _supportedWebHosts();
-  final rawPathSegments = uri.path.split('/');
-  final isWebHost =
-      (uri.scheme == 'http' || uri.scheme == 'https') &&
-      webHosts.contains(uri.host);
-  final isAppInviteScheme = uri.scheme == 'studyu-app';
-
-  String? encodedCode;
-  var matchedStudyUInvitePath = false;
-
-  if (isWebHost) {
-    final segments =
-        rawPathSegments.length == 4 &&
-            rawPathSegments[1] == 'invite' &&
-            rawPathSegments[3].isEmpty
-        ? rawPathSegments.sublist(0, 3)
-        : rawPathSegments;
-    if (segments.length == 3 && segments[1] == 'invite') {
-      matchedStudyUInvitePath = true;
-      encodedCode = segments[2];
-    }
-  } else if (isAppInviteScheme) {
-    if (uri.host == 'invite') {
-      final segments = rawPathSegments.length == 3 && rawPathSegments[2].isEmpty
-          ? rawPathSegments.sublist(0, 2)
-          : rawPathSegments;
-      if (segments.length == 2) {
-        matchedStudyUInvitePath = true;
-        encodedCode = segments[1];
-      }
-    } else if (uri.host.isEmpty) {
-      final segments =
-          rawPathSegments.length == 4 &&
-              rawPathSegments[1] == 'invite' &&
-              rawPathSegments[3].isEmpty
-          ? rawPathSegments.sublist(0, 3)
-          : rawPathSegments;
-      if (segments.length == 3 && segments[1] == 'invite') {
-        matchedStudyUInvitePath = true;
-        encodedCode = segments[2];
-      }
-    }
-  }
-
-  if (!matchedStudyUInvitePath) return const _NotStudyUUrl();
-  if (uri.userInfo.isNotEmpty || encodedCode == null || encodedCode.isEmpty) {
-    return const _MalformedStudyUUrl();
-  }
+  final path = uri == null ? null : _studyUPath(uri);
+  final encodedCode = path == null
+      ? null
+      : _invitePathPattern.firstMatch(path)?.group(1);
+  if (uri == null || encodedCode == null) return const _NotStudyUUrl();
+  if (encodedCode.isEmpty) return const _MalformedStudyUUrl(hasEmptyCode: true);
+  if (uri.userInfo.isNotEmpty) return const _MalformedStudyUUrl();
 
   try {
     final decoded = Uri.decodeComponent(encodedCode);
@@ -114,91 +74,68 @@ _InviteUrlParseResult _extractInviteFromUrl(String rawUrl) {
   }
 }
 
+String? _codeFromUrl(String url) => switch (_extractInviteFromUrl(url)) {
+  _ValidInviteUrl(:final code) => code,
+  _ => null,
+};
+
+/// The first StudyU invite link in [input], without and with the punctuation after it.
+({String code, String? withPunctuation})? _embeddedInvite(String input) {
+  for (final match in _embeddedUrlPattern.allMatches(input)) {
+    final url = match.group(0)!;
+    final code = _codeFromUrl(
+      url.replaceFirst(_trailingPunctuationPattern, ''),
+    );
+    if (code != null) return (code: code, withPunctuation: _codeFromUrl(url));
+  }
+  return null;
+}
+
+bool _looksLikeLink(String input) {
+  if (_embeddedUrlPattern.hasMatch(input)) return true;
+  if (input.contains(_whitespacePattern)) return false;
+  final uri = Uri.tryParse(input);
+  if (uri == null) return false;
+  if (uri.scheme.isEmpty) return uri.host.contains('.');
+  return uri.hasAuthority || _opaqueLinkSchemes.contains(uri.scheme);
+}
+
 /// Accepts a supported invite URL (standalone or embedded in copied text) or a plain code.
 String? inviteCodeFromPaste(String value) {
   final input = value.trim();
   if (input.isEmpty) return null;
-
-  final hasWhitespace = input.contains(RegExp(r'\s'));
-  if (!hasWhitespace) {
-    final uri = Uri.tryParse(input);
-    if (uri == null) return input;
-    if (uri.userInfo.isNotEmpty) return null;
-
-    switch (_extractInviteFromUrl(input)) {
-      case _ValidInviteUrl(:final code):
-        return code;
-      case _MalformedStudyUUrl():
-        return null;
-      case _NotStudyUUrl():
-        // Designer codes may contain ':', so only reject text that is clearly a link.
-        return uri.hasAuthority || _rejectedLinkSchemes.contains(uri.scheme)
-            ? null
-            : input;
-    }
+  if (!input.contains(_whitespacePattern)) {
+    final code = _codeFromUrl(input);
+    if (code != null) return code;
   }
-
-  final urlMatches = _embeddedUrlPattern.allMatches(input).toList();
-  if (urlMatches.isNotEmpty) {
-    for (final match in urlMatches) {
-      final rawCandidate = match.group(0)!;
-      final candidate = rawCandidate.replaceFirst(
-        _trailingPunctuationPattern,
-        '',
-      );
-      if (candidate.isEmpty) continue;
-      if (_extractInviteFromUrl(candidate) case _ValidInviteUrl(:final code)) {
-        return code;
-      }
-    }
-    return null;
-  }
-
-  return input;
+  final embedded = _embeddedInvite(input);
+  if (embedded != null) return embedded.code;
+  return _looksLikeLink(input) ? null : input;
 }
 
 /// Extracts an invite code from a supported URL or returns a raw code.
 String? inviteCodeFromScan(String value) {
   final input = value.trim();
   if (input.isEmpty) return null;
-
-  final hasWhitespace = input.contains(RegExp(r'\s'));
-  if (!hasWhitespace) {
+  if (!input.contains(_whitespacePattern)) {
     switch (_extractInviteFromUrl(input)) {
       case _ValidInviteUrl(:final code):
         return code;
-      case _MalformedStudyUUrl():
-        final uri = Uri.tryParse(input);
-        final segments = uri?.path.split('/') ?? const <String>[];
-        final hasEmptyCode =
-            uri != null &&
-            ((uri.scheme == 'studyu-app' &&
-                    uri.host == 'invite' &&
-                    (segments.length < 2 || segments[1].isEmpty)) ||
-                segments.length == 3 &&
-                    segments[1] == 'invite' &&
-                    segments[2].isEmpty ||
-                segments.length == 4 &&
-                    segments[1] == 'invite' &&
-                    segments[2].isEmpty &&
-                    segments[3].isEmpty);
+      case _MalformedStudyUUrl(:final hasEmptyCode):
         // Keep malformed percent-encoding strings for compatibility with scan tests.
         return hasEmptyCode ? null : input;
       case _NotStudyUUrl():
-        return input;
+        break;
     }
   }
+  return _embeddedInvite(input)?.code ?? input;
+}
 
-  final urlMatches = _embeddedUrlPattern.allMatches(input).toList();
-  for (final match in urlMatches) {
-    final candidate = match
-        .group(0)!
-        .replaceFirst(_trailingPunctuationPattern, '');
-    if (candidate.isEmpty) continue;
-    if (_extractInviteFromUrl(candidate) case _ValidInviteUrl(:final code)) {
-      return code;
-    }
-  }
-
-  return input;
+/// The code of an embedded link with the punctuation after it, when that differs.
+///
+/// A final period can end the sentence or belong to the code. Only a lookup can tell.
+String? inviteCodeWithPunctuation(String value) {
+  final embedded = _embeddedInvite(value);
+  final code = embedded?.withPunctuation;
+  return code == embedded?.code ? null : code;
 }
