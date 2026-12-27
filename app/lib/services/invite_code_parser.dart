@@ -131,11 +131,13 @@ String? inviteCodeFromScan(String value) {
   return _embeddedInvite(input)?.code ?? input;
 }
 
-/// The code of an embedded link with the punctuation after it, when that differs.
+/// The second code to look up when [code], parsed from [value], does not exist.
 ///
 /// A final period can end the sentence or belong to the code. Only a lookup can tell.
-String? inviteCodeWithPunctuation(String value) {
+String? otherInviteCode(String value, String code) {
   final embedded = _embeddedInvite(value);
-  final code = embedded?.withPunctuation;
-  return code == embedded?.code ? null : code;
+  final other = embedded?.code == code
+      ? embedded?.withPunctuation
+      : embedded?.code;
+  return other == code ? null : other;
 }

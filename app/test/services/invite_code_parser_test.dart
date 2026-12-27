@@ -71,16 +71,18 @@ void main() {
       }
     });
 
-    test('offers the code with its final punctuation as second choice', () {
+    test('offers a second code when punctuation follows the link', () {
       const link = 'https://app.studyu.health/invite/STUDY2026.';
       expect(inviteCodeFromPaste('Join $link'), 'STUDY2026');
-      expect(inviteCodeWithPunctuation('Join $link'), 'STUDY2026.');
+      expect(otherInviteCode('Join $link', 'STUDY2026'), 'STUDY2026.');
+      expect(inviteCodeFromPaste(link), 'STUDY2026.');
+      expect(otherInviteCode(link, 'STUDY2026.'), 'STUDY2026');
       for (final input in [
         'Join https://app.studyu.health/invite/STUDY2026 now',
         'STUDY2026.',
         'Join https://example.com/invite/STUDY2026.',
       ]) {
-        expect(inviteCodeWithPunctuation(input), isNull, reason: input);
+        expect(otherInviteCode(input, 'STUDY2026'), isNull, reason: input);
       }
     });
 

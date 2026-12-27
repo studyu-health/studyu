@@ -1306,11 +1306,24 @@ void main() {
     expect(continueButton().onPressed, isNotNull);
   });
 
-  for (final paste in [true, false]) {
+  for (final (message, paste, codes) in [
+    for (final paste in [true, false]) ...[
+      (
+        'Join https://app.studyu.health/invite/STUDY2026.',
+        paste,
+        ['STUDY2026', 'STUDY2026.'],
+      ),
+      (
+        'https://app.studyu.health/invite/STUDY2026.',
+        paste,
+        ['STUDY2026.', 'STUDY2026'],
+      ),
+      ('https://app.studyu.health/invite/STUDY2026', paste, ['STUDY2026']),
+    ],
+  ]) {
     testWidgets(
-      'finds a code that ends with a period, ${paste ? 'pasted' : 'typed'}',
+      'looks up $codes for "$message", ${paste ? 'pasted' : 'typed'}',
       (tester) async {
-        const message = 'Join https://app.studyu.health/invite/STUDY2026.';
         tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
           SystemChannels.platform,
           (call) async =>
@@ -1338,7 +1351,7 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.byKey(const ValueKey('invite_code_continue')));
         await tester.pumpAndSettle();
-        expect(lookedUp, ['STUDY2026', 'STUDY2026.']);
+        expect(lookedUp, codes);
       },
     );
   }

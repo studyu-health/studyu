@@ -322,7 +322,7 @@ class _InviteCodeDialogState()
   bool _hasText = false;
   // Paste already parsed this code; parsing it again could reject a code like `//abc`.
   String? _pastedCode;
-  String? _pastedCodeWithPunctuation;
+  String? _otherPastedCode;
 
   bool get _canUseHelpers => !_hasText && !_submitting;
   // iOS names this action differently from Android in some languages.
@@ -416,7 +416,7 @@ class _InviteCodeDialogState()
       return;
     }
     _pastedCode = code;
-    _pastedCodeWithPunctuation = inviteCodeWithPunctuation(raw);
+    _otherPastedCode = otherInviteCode(raw, code);
     _controller
       ..text = code
       ..selection = TextSelection.collapsed(offset: code.length);
@@ -471,11 +471,9 @@ class _InviteCodeDialogState()
     if (code == null) return (null, null);
     final lookup = widget.lookupInvite ?? Study.fetchByInviteCode;
     final result = await lookup(code);
-    final codeWithPunctuation = isPasted
-        ? _pastedCodeWithPunctuation
-        : inviteCodeWithPunctuation(text);
-    if (result.$2 != null || codeWithPunctuation == null) return result;
-    return await lookup(codeWithPunctuation);
+    final otherCode = isPasted ? _otherPastedCode : otherInviteCode(text, code);
+    if (result.$2 != null || otherCode == null) return result;
+    return await lookup(otherCode);
   }
 
   Future<void> _submitInviteCode() async {
