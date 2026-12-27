@@ -58,7 +58,7 @@ final class StudyControllerProvider
   }
 }
 
-String _$studyControllerHash() => r'82a17ea3572d46aa96ef53bb39c06588a8926bc2';
+String _$studyControllerHash() => r'1f280184675bf48f14593d89b7fe54691c5b8b03';
 
 final class StudyControllerFamily extends $Family
     with
