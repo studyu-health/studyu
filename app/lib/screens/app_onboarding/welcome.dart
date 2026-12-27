@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
@@ -6,18 +8,31 @@ import 'package:studyu_app/l10n/app_localizations.dart';
 import 'package:studyu_app/models/app_state.dart';
 import 'package:studyu_app/screens/app_onboarding/welcome_entry_hub.dart';
 import 'package:studyu_app/screens/study/onboarding/study_selection.dart';
+import 'package:studyu_app/services/invite_clipboard_hint.dart';
 import 'package:studyu_app/services/pending_deep_link_service.dart';
 import 'package:studyu_app/theme.dart';
 import 'package:studyu_app/util/debug_screen.dart';
 import 'package:studyu_flutter_common/studyu_flutter_common.dart';
 
-class const WelcomeScreen({super.key}) extends StatefulWidget {
+const inviteQuestionShownKey = 'invite_question_shown';
+
+class const WelcomeScreen({
+  super.key,
+  @visibleForTesting
+  final Future<ClipboardInviteHint> Function()? detectClipboardHint,
+}) extends StatefulWidget {
   @override
   State<WelcomeScreen> createState() => _WelcomeScreenState();
 }
 
 class _WelcomeScreenState() extends State<WelcomeScreen> {
   bool _inviteDialogShown = false;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_askIfInvited());
+  }
 
   @override
   void didChangeDependencies() {
@@ -74,6 +89,22 @@ class _WelcomeScreenState() extends State<WelcomeScreen> {
     }
 
     _inviteDialogShown = false;
+  }
+
+  /// The App Store drops the invite, so a copied link is the only trace of it.
+  Future<void> _askIfInvited() async {
+    final detect = widget.detectClipboardHint ?? detectClipboardInviteHint;
+    if (await detect() != ClipboardInviteHint.url) return;
+    // Any copied link matches, so ask only once.
+    if (await SecureStorage.readBool(inviteQuestionShownKey) ?? false) return;
+    if (!mounted ||
+        ModalRoute.of(context)?.isCurrent != true ||
+        context.read<AppState>().hasPendingDeepLink) {
+      return;
+    }
+    await SecureStorage.write(inviteQuestionShownKey, 'true');
+    if (!mounted) return;
+    await showInviteCodeSheet(context, askIfInvited: true);
   }
 
   Future<void> _showInviteCodeDialog() => showInviteCodeSheet(context);

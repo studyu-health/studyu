@@ -410,6 +410,8 @@
   "platform": "플랫폼",
   "please_select_interventions_why": "왜 필요한가요?",
   "private_study_invite_code_description": "연구팀에서 받은 초대 코드나 링크를 입력하거나 붙여넣으세요.",
+  "invite_question_title": "연구에 초대받으셨나요?",
+  "invite_question_description": "링크를 복사하셨습니다. 참여하려면 “붙여넣기”를 누르세요.",
   "recovery_failed": "계정을 복구하지 못했습니다. 복구 문구를 확인한 뒤 다시 시도해 주세요.",
   "recovery_in_progress": "계정을 복구하는 중...",
   "recovery_network_error": "네트워크 오류가 발생했습니다. 인터넷 연결을 확인한 뒤 다시 시도해 주세요.",

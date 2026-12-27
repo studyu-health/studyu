@@ -1066,6 +1066,18 @@ abstract class AppLocalizations {
   /// **'Enter or paste the invite code or link shared by your study team.'**
   String get private_study_invite_code_description;
 
+  /// No description provided for @invite_question_title.
+  ///
+  /// In en, this message translates to:
+  /// **'Were you invited to a study?'**
+  String get invite_question_title;
+
+  /// No description provided for @invite_question_description.
+  ///
+  /// In en, this message translates to:
+  /// **'You copied a link. Tap Paste to join.'**
+  String get invite_question_description;
+
   /// No description provided for @invite_code.
   ///
   /// In en, this message translates to:

@@ -169,6 +169,8 @@
   "invite_code_button": "Mit einem Einladungscode beitreten",
   "private_study_invite_code": "Einladungscode eingeben",
   "private_study_invite_code_description": "Gib den Einladungscode oder Link ein, den du vom Studienteam erhalten hast, oder füge ihn ein.",
+  "invite_question_title": "Wurdest du zu einer Studie eingeladen?",
+  "invite_question_description": "Du hast einen Link kopiert. Tippe auf „Einfügen“, um teilzunehmen.",
   "invite_code": "Einladungscode",
   "invalid_invite_code": "Dies ist kein valider Einladungscode",
   "was_saved_to": "Die Datei wurde gespeichert unter ",

@@ -1227,6 +1227,103 @@ void main() {
     });
   }
 
+  group('invite question on welcome', () {
+    const question = 'Were you invited to a study?';
+
+    const storageChannel = MethodChannel(
+      'plugins.it_nomads.com/flutter_secure_storage',
+    );
+
+    setUp(() {
+      final stored = <String, String>{};
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(storageChannel, (call) async {
+            final args = call.arguments as Map;
+            final key = args['key'] as String;
+            if (call.method == 'write') stored[key] = args['value'] as String;
+            return call.method == 'read' ? stored[key] : null;
+          });
+    });
+
+    tearDown(
+      () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(storageChannel, null),
+    );
+
+    Widget welcome(ClipboardInviteHint hint) =>
+        WelcomeScreen(key: UniqueKey(), detectClipboardHint: () async => hint);
+
+    testWidgets('asks once when a link was copied', (tester) async {
+      await tester.pumpWidget(setup(welcome(ClipboardInviteHint.url)));
+      await tester.pumpAndSettle();
+
+      expect(find.text(question), findsOneWidget);
+      expect(
+        find.text('You copied a link. Tap Paste to join.'),
+        findsOneWidget,
+      );
+      expect(find.text('Enter invite code'), findsNothing);
+      expect(await SecureStorage.readBool(inviteQuestionShownKey), isTrue);
+
+      await tester.tap(find.byKey(const ValueKey('invite_code_cancel')));
+      await tester.pumpAndSettle();
+      expect(find.byType(InviteCodeDialog), findsNothing);
+
+      await tester.tap(find.byKey(const ValueKey('welcome_use_invite_code')));
+      await tester.pumpAndSettle();
+      expect(find.text('Enter invite code'), findsOneWidget);
+      expect(find.text(question), findsNothing);
+
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(setup(welcome(ClipboardInviteHint.url)));
+      await tester.pumpAndSettle();
+      expect(find.byType(InviteCodeDialog), findsNothing);
+    });
+
+    for (final hint in ClipboardInviteHint.values) {
+      if (hint == ClipboardInviteHint.url) continue;
+      testWidgets('does not ask for a $hint clipboard', (tester) async {
+        await tester.pumpWidget(setup(welcome(hint)));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(InviteCodeDialog), findsNothing);
+        expect(await SecureStorage.readBool(inviteQuestionShownKey), isNull);
+      });
+    }
+
+    testWidgets('does not ask while an invite is pending', (tester) async {
+      final state = AppState()
+        ..setPendingDeepLink(
+          study: Study('study-1', 'owner-1')..title = 'Study',
+          inviteCode: 'invite-1',
+        );
+      await tester.pumpWidget(
+        setup(welcome(ClipboardInviteHint.url), appState: state),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('invite_dialog_accept')), findsOne);
+      expect(find.byType(InviteCodeDialog), findsNothing);
+    });
+
+    testWidgets('does not ask after the person opened another page', (
+      tester,
+    ) async {
+      final hint = Completer<ClipboardInviteHint>();
+      await tester.pumpWidget(
+        setup(WelcomeScreen(detectClipboardHint: () => hint.future)),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('welcome_get_started')));
+      await tester.pumpAndSettle();
+      hint.complete(ClipboardInviteHint.url);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(InviteCodeDialog), findsNothing);
+      expect(await SecureStorage.readBool(inviteQuestionShownKey), isNull);
+    });
+  });
+
   testWidgets('invite action opens invite code dialog over welcome', (
     tester,
   ) async {

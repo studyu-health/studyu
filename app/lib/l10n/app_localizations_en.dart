@@ -543,6 +543,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'Enter or paste the invite code or link shared by your study team.';
 
   @override
+  String get invite_question_title => 'Were you invited to a study?';
+
+  @override
+  String get invite_question_description =>
+      'You copied a link. Tap Paste to join.';
+
+  @override
   String get invite_code => 'Invite code';
 
   @override

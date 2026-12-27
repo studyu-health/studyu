@@ -527,6 +527,12 @@ class AppLocalizationsKo extends AppLocalizations {
       '연구팀에서 받은 초대 코드나 링크를 입력하거나 붙여넣으세요.';
 
   @override
+  String get invite_question_title => '연구에 초대받으셨나요?';
+
+  @override
+  String get invite_question_description => '링크를 복사하셨습니다. 참여하려면 “붙여넣기”를 누르세요.';
+
+  @override
   String get invite_code => '초대 코드';
 
   @override

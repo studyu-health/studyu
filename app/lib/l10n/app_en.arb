@@ -183,6 +183,8 @@
   "invite_code_button": "Join with an invite code",
   "private_study_invite_code": "Enter invite code",
   "private_study_invite_code_description": "Enter or paste the invite code or link shared by your study team.",
+  "invite_question_title": "Were you invited to a study?",
+  "invite_question_description": "You copied a link. Tap Paste to join.",
   "invite_code": "Invite code",
   "invalid_invite_code": "Not a valid invite code",
   "was_saved_to": "The file was saved to ",

@@ -552,6 +552,13 @@ class AppLocalizationsDe extends AppLocalizations {
       'Gib den Einladungscode oder Link ein, den du vom Studienteam erhalten hast, oder füge ihn ein.';
 
   @override
+  String get invite_question_title => 'Wurdest du zu einer Studie eingeladen?';
+
+  @override
+  String get invite_question_description =>
+      'Du hast einen Link kopiert. Tippe auf „Einfügen“, um teilzunehmen.';
+
+  @override
   String get invite_code => 'Einladungscode';
 
   @override

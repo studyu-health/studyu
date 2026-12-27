@@ -253,6 +253,7 @@ const _inviteSheetDesktopBreakpoint = 600.0;
 
 Future<void> showInviteCodeSheet(
   BuildContext context, {
+  bool askIfInvited = false,
   @visibleForTesting
   Future<(StudyInvite?, Study?)> Function(String)? lookupInvite,
   @visibleForTesting
@@ -272,6 +273,7 @@ Future<void> showInviteCodeSheet(
       ),
       builder: (_) => InviteCodeDialog(
         isBottomSheet: true,
+        askIfInvited: askIfInvited,
         lookupInvite: lookupInvite,
         detectClipboardHint: detectClipboardHint,
       ),
@@ -286,6 +288,7 @@ Future<void> showInviteCodeSheet(
       reverseCurve: Curves.easeInCubic,
     ),
     builder: (_) => InviteCodeDialog(
+      askIfInvited: askIfInvited,
       lookupInvite: lookupInvite,
       detectClipboardHint: detectClipboardHint,
     ),
@@ -295,6 +298,7 @@ Future<void> showInviteCodeSheet(
 class const InviteCodeDialog({
   super.key,
   final bool isBottomSheet = false,
+  final bool askIfInvited = false,
   @visibleForTesting
   final Future<(StudyInvite?, Study?)> Function(String)? lookupInvite,
   @visibleForTesting
@@ -577,7 +581,9 @@ class _InviteCodeDialogState()
                           child: Semantics(
                             header: true,
                             child: Text(
-                              l10n.private_study_invite_code,
+                              widget.askIfInvited
+                                  ? l10n.invite_question_title
+                                  : l10n.private_study_invite_code,
                               style: theme.textTheme.titleLarge?.copyWith(
                                 fontWeight: FontWeight.w700,
                               ),
@@ -603,7 +609,9 @@ class _InviteCodeDialogState()
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      l10n.private_study_invite_code_description,
+                      widget.askIfInvited
+                          ? l10n.invite_question_description
+                          : l10n.private_study_invite_code_description,
                       style: theme.textTheme.bodyMedium?.copyWith(
                         color: dialogColorScheme.onSurfaceVariant,
                       ),
