@@ -534,7 +534,7 @@
   "invite_landing_open_error": "앱이나 스토어를 열지 못했습니다. 다시 시도해 주세요.",
   "invite_clear": "지우기",
   "invite_paste": "붙여넣기",
-  "invite_paste_empty": "복사된 내용이 없습니다. 초대 링크나 코드를 먼저 복사한 뒤 붙여넣기를 눌러 주세요.",
+  "invite_paste_empty": "복사된 내용이 없습니다. 초대 링크나 코드를 먼저 복사한 뒤 “{pasteButton}”를 눌러 주세요.",
   "invite_paste_invalid": "StudyU 초대가 아닙니다. 연구 초대 링크나 초대 코드를 복사한 뒤 다시 시도해 주세요.",
   "invite_paste_error": "복사한 내용을 읽지 못했습니다. 붙여넣기를 허용하거나 초대 코드를 직접 입력해 주세요.",
   "invite_clipboard_link_ready": "링크 복사됨",

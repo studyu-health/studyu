@@ -1731,8 +1731,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get invite_paste => '붙여넣기';
 
   @override
-  String get invite_paste_empty =>
-      '복사된 내용이 없습니다. 초대 링크나 코드를 먼저 복사한 뒤 붙여넣기를 눌러 주세요.';
+  String invite_paste_empty(String pasteButton) {
+    return '복사된 내용이 없습니다. 초대 링크나 코드를 먼저 복사한 뒤 “$pasteButton”를 눌러 주세요.';
+  }
 
   @override
   String get invite_paste_invalid =>

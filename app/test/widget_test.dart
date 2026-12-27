@@ -7,6 +7,7 @@
 
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -1224,6 +1225,68 @@ void main() {
       expect(state.selectedStudy, same(study));
       expect(state.inviteCode, 'DEMO-AB12CD');
       expect(state.preselectedInterventionIds, ['b', 'a']);
+    });
+  }
+
+  for (final (platform, label) in [
+    (TargetPlatform.iOS, 'Einsetzen'),
+    (TargetPlatform.android, 'Einfügen'),
+  ]) {
+    testWidgets('German paste texts use the $platform button name', (
+      tester,
+    ) async {
+      debugDefaultTargetPlatformOverride = platform;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async =>
+            call.method == 'Clipboard.getData' ? {'text': ''} : null,
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          null,
+        ),
+      );
+      await tester.pumpWidget(
+        const MaterialApp(
+          locale: Locale('de'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: Scaffold(body: InviteCodeDialog()),
+        ),
+      );
+      await tester.pumpAndSettle();
+      if (platform == TargetPlatform.iOS) {
+        final control = tester.widget<InvitePasteControl>(
+          find.byType(InvitePasteControl),
+        );
+        expect(control.label, label);
+        control.onPaste('');
+      } else {
+        await tester.tap(find.text(label));
+      }
+      await tester.pumpAndSettle();
+      expect(find.textContaining('tippe dann auf „$label“'), findsOneWidget);
+
+      await tester.enterText(find.byType(TextFormField), 'JOIN2026');
+      await tester.pumpAndSettle();
+      expect(find.text(label), findsOneWidget);
+      debugDefaultTargetPlatformOverride = null;
+    });
+  }
+
+  for (final locale in AppLocalizations.supportedLocales) {
+    test('$locale invite page names the real welcome buttons', () {
+      final l10n = lookupAppLocalizations(locale);
+      expect(
+        l10n.invite_landing_public_step_join_description,
+        contains(l10n.browse_public_studies),
+      );
+      expect(
+        l10n.invite_landing_manual_steps,
+        contains(l10n.invite_code_button),
+      );
     });
   }
 

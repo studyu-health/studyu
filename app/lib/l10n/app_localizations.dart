@@ -3310,8 +3310,8 @@ abstract class AppLocalizations {
   /// No description provided for @invite_paste_empty.
   ///
   /// In en, this message translates to:
-  /// **'Nothing was copied yet. Copy your invitation link or code first, then tap Paste.'**
-  String get invite_paste_empty;
+  /// **'Nothing was copied yet. Copy your invitation link or code first, then tap {pasteButton}.'**
+  String invite_paste_empty(String pasteButton);
 
   /// No description provided for @invite_paste_invalid.
   ///

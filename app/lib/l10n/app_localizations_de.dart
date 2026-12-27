@@ -1788,7 +1788,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get invite_landing_public_step_join_description =>
-      'Öffne StudyU Health auf deinem Smartphone und tippe auf „Öffentliche Studien durchsuchen“ oder scanne diesen QR-Code.';
+      'Öffne StudyU Health auf deinem Smartphone und tippe auf „Öffentliche Studien ansehen“ oder scanne diesen QR-Code.';
 
   @override
   String get invite_landing_troubleshoot => 'Link funktioniert nicht?';
@@ -1812,8 +1812,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get invite_paste => 'Einfügen';
 
   @override
-  String get invite_paste_empty =>
-      'Es wurde noch nichts kopiert. Kopiere zuerst deinen Einladungslink oder Code und tippe dann auf Einfügen.';
+  String invite_paste_empty(String pasteButton) {
+    return 'Es wurde noch nichts kopiert. Kopiere zuerst deinen Einladungslink oder Code und tippe dann auf „$pasteButton“.';
+  }
 
   @override
   String get invite_paste_invalid =>

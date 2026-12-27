@@ -1789,8 +1789,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get invite_paste => 'Paste';
 
   @override
-  String get invite_paste_empty =>
-      'Nothing was copied yet. Copy your invitation link or code first, then tap Paste.';
+  String invite_paste_empty(String pasteButton) {
+    return 'Nothing was copied yet. Copy your invitation link or code first, then tap $pasteButton.';
+  }
 
   @override
   String get invite_paste_invalid =>

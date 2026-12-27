@@ -324,6 +324,10 @@ class _InviteCodeDialogState()
   String? _pastedCode;
 
   bool get _canUseHelpers => !_hasText && !_submitting;
+  // iOS names this action differently from Android in some languages.
+  String get _pasteLabel => defaultTargetPlatform == TargetPlatform.iOS
+      ? MaterialLocalizations.of(context).pasteButtonLabel
+      : AppLocalizations.of(context)!.invite_paste;
   bool get _canSubmit => !_submitting && _controller.text.trim().isNotEmpty;
 
   @override
@@ -404,7 +408,7 @@ class _InviteCodeDialogState()
     final l10n = AppLocalizations.of(context)!;
     final raw = text ?? '';
     if (raw.trim().isEmpty) {
-      setState(() => _errorMessage = l10n.invite_paste_empty);
+      setState(() => _errorMessage = l10n.invite_paste_empty(_pasteLabel));
       return;
     }
     final code = inviteCodeFromPaste(raw);
@@ -759,7 +763,7 @@ class _InviteCodeDialogState()
                                 _canUseHelpers
                             ? InvitePasteControl(
                                 key: const ValueKey('invite_code_paste'),
-                                label: l10n.invite_paste,
+                                label: _pasteLabel,
                                 expand: true,
                                 onPaste: _applyPastedInvite,
                               )
@@ -773,7 +777,7 @@ class _InviteCodeDialogState()
                                   Icons.content_paste_rounded,
                                   size: 18,
                                 ),
-                                label: Text(l10n.invite_paste),
+                                label: Text(_pasteLabel),
                               );
                         final scanButton = FilledButton.tonalIcon(
                           key: const ValueKey('invite_code_scan'),
