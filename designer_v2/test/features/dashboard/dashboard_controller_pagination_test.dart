@@ -24,9 +24,13 @@ import 'package:studyu_designer_v2/features/dashboard/studies_filter/filter_to_p
 import 'package:studyu_designer_v2/features/dashboard/studies_filter/filter_types.dart';
 import 'package:studyu_designer_v2/localization/app_localizations_en.dart';
 import 'package:studyu_designer_v2/localization/app_translation.dart';
+import 'package:studyu_designer_v2/repositories/api_client.dart'
+    show StudyNotFoundException;
 import 'package:studyu_designer_v2/repositories/auth_repository.dart';
+import 'package:studyu_designer_v2/repositories/model_repository.dart';
 import 'package:studyu_designer_v2/repositories/study_repository.dart';
 import 'package:studyu_designer_v2/repositories/user_repository.dart';
+import 'package:studyu_designer_v2/services/notification_service.dart';
 import 'package:studyu_designer_v2/utils/model_action.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' as sb;
 
@@ -51,7 +55,34 @@ Study _study(String id, {String? title}) {
     ..endedCount = 0;
 }
 
+class _PendingStudy(var Completer<Study> saved) extends Study {
+  this : super.withId('new-study');
+
+  int saveCount = 0;
+
+  @override
+  Future<Study> save({bool onlyUpdate = false}) {
+    saveCount++;
+    return saved.future;
+  }
+}
+
+class _NewStudyDelegate(final Study study, {final Study? persisted})
+    extends Fake
+    implements IModelRepositoryDelegate<Study> {
+  @override
+  Study createNewInstance() => study;
+
+  @override
+  Future<Study> fetch(String id) async {
+    if (persisted?.id == id) return persisted!;
+    throw StudyNotFoundException();
+  }
+}
+
 class _Harness({
+  Study? newStudy,
+  DashboardDispatch? onDispatch,
   Set<String> pinnedIds = const {},
   StudiesPage? initialPage,
   List<Study> initialPinned = const [],
@@ -64,6 +95,9 @@ class _Harness({
 }) {
   this {
     studyRepo = MockStudyRepository();
+    if (newStudy != null) {
+      when(studyRepo.delegate).thenReturn(_NewStudyDelegate(newStudy));
+    }
     authRepo = MockAuthRepository();
     userRepo = MockUserRepository();
     user = MockUser();
@@ -110,14 +144,14 @@ class _Harness({
         studyRepositoryProvider.overrideWithValue(studyRepo),
         authRepositoryProvider.overrideWithValue(authRepo),
         userRepositoryProvider.overrideWithValue(userRepo),
-        dashboardDispatchProvider.overrideWithValue((_) {}),
+        dashboardDispatchProvider.overrideWithValue(onDispatch ?? (_) {}),
         dashboardMyStudiesDispatchProvider.overrideWithValue(() {
           myStudiesDispatchCount++;
           unawaited(controller.setStudiesFilter(null));
         }),
       ],
     );
-    addTearDown(container.dispose);
+    addTearDown(dispose);
 
     container.listen(
       dashboardControllerProvider,
@@ -141,6 +175,13 @@ class _Harness({
   late final StudyUUser studyUUser;
   late final ProviderContainer container;
   int myStudiesDispatchCount = 0;
+  bool _disposed = false;
+
+  void dispose() {
+    if (_disposed) return;
+    _disposed = true;
+    container.dispose();
+  }
 
   DashboardController get controller =>
       container.read(dashboardControllerProvider.notifier);
@@ -189,6 +230,119 @@ class _Harness({
 
 void main() {
   setUpAll(() => AppTranslation.setForTesting(AppLocalizationsEn()));
+
+  group('DashboardController study creation', () {
+    test('opens the editor only after the study is saved', () async {
+      final saved = Completer<Study>();
+      final study = _PendingStudy(saved);
+      final openedStudies = <String>[];
+      final h = _Harness(newStudy: study, onDispatch: openedStudies.add);
+      addTearDown(() {
+        if (!saved.isCompleted) saved.complete(study);
+      });
+
+      final creation = Future<void>.sync(h.controller.onClickNewStudy);
+      expect(openedStudies, isEmpty);
+
+      saved.complete(study);
+      await creation;
+      expect(openedStudies, [study.id]);
+    });
+
+    test('reports a failed save and allows a later creation attempt', () async {
+      final saved = Completer<Study>();
+      final study = _PendingStudy(saved);
+      final openedStudies = <String>[];
+      final h = _Harness(newStudy: study, onDispatch: openedStudies.add);
+      final error = StateError('save failed');
+
+      final notifications = h.container.read(notificationServiceProvider);
+      addTearDown(notifications.dispose);
+      final notification = notifications.watchNotifications().first;
+      final creation = Future<void>.sync(h.controller.onClickNewStudy);
+      saved.completeError(error);
+      await creation;
+      expect(openedStudies, isEmpty);
+      expect(
+        (await notification).message,
+        'The study could not be created. Please try again.',
+      );
+
+      study.saved = Completer<Study>();
+      final retry = h.controller.onClickNewStudy();
+      study.saved.complete(study);
+      await retry;
+      expect(study.saveCount, 2);
+      expect(openedStudies, [study.id]);
+    });
+
+    test(
+      'retry opens the saved draft after a lost response without writing again',
+      () async {
+        final saved = Completer<Study>();
+        final study = _PendingStudy(saved);
+        final openedStudies = <String>[];
+        final h = _Harness(newStudy: study, onDispatch: openedStudies.add);
+        addTearDown(h.container.read(notificationServiceProvider).dispose);
+        final creation = h.controller.onClickNewStudy();
+        saved.completeError(StateError('response lost'));
+        await creation;
+        expect(openedStudies, isEmpty);
+
+        final other = _PendingStudy(Completer<Study>())..id = 'another-id';
+        other.saved.complete(other);
+        when(h.studyRepo.delegate)
+            .thenReturn(_NewStudyDelegate(other, persisted: study));
+        await h.controller.onClickNewStudy();
+        expect(openedStudies, [study.id]);
+        expect(study.saveCount, 1);
+        expect(other.saveCount, 0);
+      },
+    );
+
+    test('ignores repeated creation clicks while saving', () async {
+      final saved = Completer<Study>();
+      final study = _PendingStudy(saved);
+      final openedStudies = <String>[];
+      final h = _Harness(newStudy: study, onDispatch: openedStudies.add);
+      final first = h.controller.onClickNewStudy();
+      final second = h.controller.onClickNewStudy();
+      expect(study.saveCount, 1);
+      saved.complete(study);
+      await Future.wait([first, second]);
+      expect(openedStudies, [study.id]);
+    });
+
+    test('handles a failed save after disposal without notification', () async {
+      final saved = Completer<Study>();
+      final h = _Harness(newStudy: _PendingStudy(saved));
+      final notifications = h.container.read(notificationServiceProvider);
+      addTearDown(notifications.dispose);
+      final messages = <Object>[];
+      final subscription = notifications.watchNotifications().listen(
+        messages.add,
+      );
+      addTearDown(subscription.cancel);
+      final creation = h.controller.onClickNewStudy();
+      h.dispose();
+      saved.completeError(StateError('save failed'));
+      await creation;
+      expect(messages, isEmpty);
+    });
+
+    test('does not navigate after the dashboard is disposed', () async {
+      final saved = Completer<Study>();
+      final study = _PendingStudy(saved);
+      final openedStudies = <String>[];
+      final h = _Harness(newStudy: study, onDispatch: openedStudies.add);
+
+      final creation = Future<void>.sync(h.controller.onClickNewStudy);
+      h.dispose();
+      saved.complete(study);
+      await creation;
+      expect(openedStudies, isEmpty);
+    });
+  });
 
   group('DashboardController pagination', () {
     test('initial fetch requests page 0 with default params', () async {
