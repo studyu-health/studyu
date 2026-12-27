@@ -61,9 +61,13 @@ void main() {
             find.byKey(const ValueKey('invite-download-app')),
             findsOneWidget,
           );
+          final openExistingApp = find.byKey(
+            const ValueKey('invite-open-existing-app'),
+          );
+          expect(tester.widget(openExistingApp), isA<TextButton>());
           expect(
-            find.byKey(const ValueKey('invite-open-existing-app')),
-            findsOneWidget,
+            tester.getSize(openExistingApp).height,
+            greaterThanOrEqualTo(48),
           );
           expect(
             find.text(l10n.invite_landing_paste_after_install),

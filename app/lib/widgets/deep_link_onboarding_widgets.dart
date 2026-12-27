@@ -845,8 +845,8 @@ class _DeepLinkWebLandingPageState() extends State<DeepLinkWebLandingPage> {
                         ),
                       ],
                       const SizedBox(height: 12),
-                      OutlinedButton.icon(
-                        style: OutlinedButton.styleFrom(
+                      TextButton(
+                        style: TextButton.styleFrom(
                           minimumSize: const Size(0, 48),
                           padding: const EdgeInsets.symmetric(
                             horizontal: 24,
@@ -855,8 +855,7 @@ class _DeepLinkWebLandingPageState() extends State<DeepLinkWebLandingPage> {
                         ),
                         key: const ValueKey('invite-open-existing-app'),
                         onPressed: _openInstalledApp,
-                        icon: const Icon(Icons.open_in_new),
-                        label: Text(
+                        child: Text(
                           l10n.invite_landing_already_installed_open,
                           textAlign: TextAlign.center,
                         ),
