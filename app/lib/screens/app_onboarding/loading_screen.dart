@@ -166,6 +166,8 @@ class _LoadingScreenState() extends State<LoadingScreen> {
   @override
   void didUpdateWidget(LoadingScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
+    // On web, the landing page handles the new link.
+    if (kIsWeb && widget.hasDeepLink) return;
     if (widget.deepLinkInviteCode != oldWidget.deepLinkInviteCode ||
         widget.deepLinkStudyId != oldWidget.deepLinkStudyId ||
         widget.queryParameters != oldWidget.queryParameters) {
