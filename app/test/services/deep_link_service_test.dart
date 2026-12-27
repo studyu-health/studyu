@@ -107,14 +107,14 @@ void main() {
 
         final result = await DeepLinkService.processDeepLink(
           studyId: null,
-          inviteCode: 'invite-123',
+          inviteCode: '  InViTe-123  ',
           isAuthenticated: false,
         );
 
         expect(result, isA<DeepLinkNeedsAuth>());
         final needsAuth = result as DeepLinkNeedsAuth;
         expect(needsAuth.study, same(targetStudy));
-        expect(needsAuth.inviteCode, 'invite-123');
+        expect(needsAuth.inviteCode, 'INVITE-123');
         expect(needsAuth.preselectedInterventionIds, ['intervention-a']);
       },
     );
@@ -131,14 +131,14 @@ void main() {
 
         final result = await DeepLinkService.processDeepLink(
           studyId: null,
-          inviteCode: 'invite-123',
+          inviteCode: '  InViTe-123  ',
           isAuthenticated: true,
         );
 
         expect(result, isA<DeepLinkSuccess>());
         final success = result as DeepLinkSuccess;
         expect(success.study, same(targetStudy));
-        expect(success.inviteCode, 'invite-123');
+        expect(success.inviteCode, 'INVITE-123');
         expect(success.preselectedInterventionIds, ['intervention-a']);
         expect(success.alreadyEnrolled, isFalse);
       },
@@ -151,7 +151,7 @@ void main() {
 
       final result = await DeepLinkService.processDeepLink(
         studyId: null,
-        inviteCode: 'invite-123',
+        inviteCode: '  InViTe-123  ',
         isAuthenticated: true,
         activeStudyId: targetStudy.id,
       );

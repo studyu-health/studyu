@@ -22,14 +22,18 @@ class Cache() {
     // debugPrint("Load subject from cache");
     if (await SecureStorage.containsKey(cacheSubjectKey)) {
       final cachedSubjectStr = await SecureStorage.read(cacheSubjectKey);
-      final cachedSubject =
-          jsonDecode(cachedSubjectStr!) as Map<String, dynamic>;
+      final Map<String, dynamic> cachedSubject;
+      try {
+        cachedSubject = jsonDecode(cachedSubjectStr!) as Map<String, dynamic>;
+      } on FormatException {
+        // A FormatException quotes the cached JSON, and callers log exceptions.
+        StudyULogger.warning("Failed to parse cached subject");
+        throw Exception("Cached subject is not valid JSON");
+      }
       try {
         return StudySubject.fromJson(cachedSubject);
-      } catch (e) {
-        StudyULogger.warning(
-          "Failed to parse cached subject: $cachedSubjectStr",
-        );
+      } catch (_) {
+        StudyULogger.warning("Failed to parse cached subject");
         if (backupSubject != null) {
           // Only take progress from cached subject and rest from backup,
           // as the cached subject might be outdated or corrupted
@@ -184,9 +188,9 @@ class Cache() {
 
     try {
       // Check selected subject ID
-      if (await SecureStorage.containsKey('selected_study_object_id')) {
+      if (await SecureStorage.containsKey(selectedSubjectIdKey)) {
         final selectedSubjectId = await SecureStorage.read(
-          'selected_study_object_id',
+          selectedSubjectIdKey,
         );
         debugInfo.writeln('Selected Subject ID: $selectedSubjectId');
       } else {
@@ -195,8 +199,7 @@ class Cache() {
 
       // Check user email
       if (await SecureStorage.containsKey('user_email')) {
-        final userEmail = await SecureStorage.read('user_email');
-        debugInfo.writeln('User Email: $userEmail');
+        debugInfo.writeln('User Email: EXISTS');
       } else {
         debugInfo.writeln('User Email: NOT FOUND');
       }
@@ -212,8 +215,8 @@ class Cache() {
           debugInfo.writeln(
             '  - Progress Count: ${cachedSubject.progress.length}',
           );
-        } catch (e) {
-          debugInfo.writeln('  - Error loading cached subject: $e');
+        } catch (_) {
+          debugInfo.writeln('  - Could not load cached subject');
         }
       } else {
         debugInfo.writeln('Cache Subject: NOT FOUND');
@@ -225,8 +228,8 @@ class Cache() {
       } else {
         debugInfo.writeln('User Password: NOT FOUND');
       }
-    } catch (e) {
-      debugInfo.writeln('Error retrieving cached data: $e');
+    } catch (_) {
+      debugInfo.writeln('Could not read cached data');
     }
 
     return debugInfo.toString();

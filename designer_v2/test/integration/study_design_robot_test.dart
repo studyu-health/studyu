@@ -72,4 +72,43 @@ void main() {
     expect(find.byType(IconPickerGallery), findsNothing);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('icon gallery search result exposes a named tappable button', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    const favoriteIcon = IconOption('favorite', Icons.favorite);
+    const starIcon = IconOption('star', Icons.star);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => showIconPickerDialog(
+                context,
+                iconOptions: const [favoriteIcon, starIcon],
+              ),
+              child: const Text('Choose icon'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Choose icon'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'favorite');
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.getSemantics(find.bySemanticsLabel(favoriteIcon.name)),
+      matchesSemantics(
+        label: favoriteIcon.name,
+        isButton: true,
+        hasTapAction: true,
+      ),
+    );
+    expect(find.bySemanticsLabel(starIcon.name), findsNothing);
+    semantics.dispose();
+  });
 }

@@ -1138,5 +1138,8 @@
   "invitation_message_alternative": "Alternatively, open the StudyU Health app and enter this invitation code:",
   "form_field_report_improvementDirection_hint": "Select an improvement direction",
   "form_field_report_data_source_hint": "Select a data source",
-  "form_field_report_data_source_empty": "No scale survey question defined"
+  "form_field_report_data_source_empty": "No scale survey question defined",
+  "blind_interventions": "Blind interventions",
+  "blind_interventions_label": "Show each intervention only when its phase starts.",
+  "blind_interventions_tooltip": "This hides future assignments in the app. The study data still contains the full schedule. Participants may guess a repeating sequence."
 }

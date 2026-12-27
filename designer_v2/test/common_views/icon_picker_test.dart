@@ -1,3 +1,4 @@
+import 'package:equatable/equatable.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reactive_forms/reactive_forms.dart';
@@ -11,6 +12,15 @@ import '../utils/designer_test_theme.dart';
 void main() {
   setUp(() {
     AppTranslation.setForTesting(AppLocalizationsEn());
+  });
+
+  test('different icons have different text in release builds', () {
+    final stringify = EquatableConfig.stringify;
+    addTearDown(() => EquatableConfig.stringify = stringify);
+    // Release builds do not print the properties of Equatable classes.
+    EquatableConfig.stringify = false;
+
+    expect('${const IconOption('run')}', isNot('${const IconOption('bed')}'));
   });
 
   testWidgets('empty and selected icon picker states keep same size', (
