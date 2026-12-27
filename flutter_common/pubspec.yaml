@@ -14,8 +14,8 @@ dependencies:
     sdk: flutter
   flutter_dotenv: ^6.0.2
   flutter_material_design_icons: ^3.1.0
-  flutter_secure_storage: ^10.3.4
-  intl: ^0.20.3
+  flutter_secure_storage: ^10.3.1
+  intl: ^0.20.2
   lint: ^2.14.0
   shared_preferences: ^2.5.6
   studyu_core: ^4.11.0

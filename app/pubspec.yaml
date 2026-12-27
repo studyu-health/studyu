@@ -51,7 +51,7 @@ dependencies:
   provider: ^6.1.6
   quiver: ^3.2.2
   rainbow_color: ^2.0.1
-  record: ^7.2.0
+  record: ^7.1.1
   shared_preferences: ^2.5.6
   showcaseview: ^5.1.0
   stack_deferred_link: ^1.0.1
@@ -67,7 +67,7 @@ dependencies:
   url_launcher: ^6.3.3
   uuid: ^4.7.0
   wakelock_plus: ^1.8.2
-  xml: ^7.2.0
+  xml: ^7.0.1
 
 dev_dependencies:
   # flutter_launcher_icons: ^0.14.4
