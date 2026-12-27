@@ -79,6 +79,7 @@ dev_dependencies:
   integration_test:
     sdk: flutter
   lint: ^2.14.0
+  shared_preferences_android: ^2.4.28
 
 flutter:
   generate: true
