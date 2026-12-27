@@ -71,6 +71,55 @@ void main() {
     );
   }
 
+  for (final direction in TextDirection.values) {
+    for (final colored in [false, true]) {
+      testWidgets(
+        'unanswered track encloses both end ticks in $direction (colored: $colored)',
+        (tester) async {
+          final question = scale();
+          if (colored) {
+            question.minColor = Colors.blue.toARGB32();
+            question.maxColor = Colors.red.toARGB32();
+          }
+          await tester.pumpWidget(
+            host(
+              Directionality(
+                textDirection: direction,
+                child: ScaleQuestionWidget(
+                  question: question,
+                  onDone: (_) => fail('Unexpected answer'),
+                ),
+              ),
+            ),
+          );
+          final slider = find.byType(Slider);
+          RRect? track;
+          final ticks = <Offset>[];
+          expect(
+            slider,
+            paints
+              ..something((method, args) {
+                if (method != #drawRRect) return false;
+                track = args.first as RRect;
+                return ((args.last as Paint).shader != null) == colored;
+              })
+              ..something((method, args) {
+                if (method == #drawCircle) ticks.add(args.first as Offset);
+                return ticks.length == 10;
+              }),
+          );
+          final radius = track!.height / 2;
+          expect(
+            track,
+            RRect.fromRectAndRadius(track!.outerRect, Radius.circular(radius)),
+          );
+          expect(ticks.first.dx, closeTo(track!.left + radius, 0.01));
+          expect(ticks.last.dx, closeTo(track!.right - radius, 0.01));
+        },
+      );
+    }
+  }
+
   testWidgets('unanswered scale paints only inactive track colors', (
     tester,
   ) async {

@@ -98,6 +98,13 @@ class const CustomSlider({
     final textScaler = MediaQuery.textScalerOf(context);
     final labelStyle = theme.textTheme.bodyMedium!;
     final boldLabelStyle = labelStyle.copyWith(fontWeight: FontWeight.bold);
+    final gradient = isColored
+        ? LinearGradient(
+            colors: [minColor!, maxColor!],
+            begin: AlignmentDirectional.centerStart,
+            end: AlignmentDirectional.centerEnd,
+          )
+        : null;
     final trackHeight = SliderTheme.of(context).trackHeight ?? 16;
 
     Size measure(
@@ -286,7 +293,6 @@ class const CustomSlider({
                 year2023: false,
                 showValueIndicator: ShowValueIndicator.never,
                 trackHeight: trackHeight,
-                trackGap: value == null ? 0 : null,
                 activeTrackColor: value == null
                     ? Colors.transparent
                     : activeColor,
@@ -315,8 +321,8 @@ class const CustomSlider({
                   overlayRadius: trackPadding,
                 ),
                 thumbColor: thumbColor,
-                trackShape: isColored
-                    ? _GradientSliderTrackShape(minColor!, maxColor!)
+                trackShape: gradient != null || value == null
+                    ? _ScaleTrackShape(gradient)
                     : null,
               ),
               child: Slider(
@@ -459,10 +465,8 @@ class const CustomSlider({
   }
 }
 
-class const _GradientSliderTrackShape(
-  final Color minColor,
-  final Color maxColor,
-) extends GappedSliderTrackShape {
+class const _ScaleTrackShape(final LinearGradient? gradient)
+    extends GappedSliderTrackShape {
   @override
   void paint(
     PaintingContext context,
@@ -484,6 +488,23 @@ class const _GradientSliderTrackShape(
       isEnabled: isEnabled,
       isDiscrete: isDiscrete,
     );
+    final shader = gradient?.createShader(
+      trackRect,
+      textDirection: textDirection,
+    );
+    if (sliderTheme.thumbShape == SliderComponentShape.noThumb) {
+      // The gapped track would cut the first tick in half at the fallback value.
+      context.canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          trackRect,
+          Radius.circular(trackRect.height / 2),
+        ),
+        shader == null
+            ? (Paint()..color = sliderTheme.inactiveTrackColor!)
+            : (Paint()..shader = shader),
+      );
+      return;
+    }
     // Use the native track as a mask to preserve its gap and rounded corners.
     context.canvas.saveLayer(trackRect, Paint());
     super.paint(
@@ -504,11 +525,7 @@ class const _GradientSliderTrackShape(
     context.canvas.drawRect(
       trackRect,
       Paint()
-        ..shader = LinearGradient(
-          colors: [minColor, maxColor],
-          begin: AlignmentDirectional.centerStart,
-          end: AlignmentDirectional.centerEnd,
-        ).createShader(trackRect, textDirection: textDirection)
+        ..shader = shader
         ..blendMode = BlendMode.srcIn,
     );
     context.canvas.restore();
