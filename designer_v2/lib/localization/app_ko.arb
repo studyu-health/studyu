@@ -397,7 +397,7 @@
   "form_field_question_help_text_add_tooltip": "앱에서 문항 제목 아래에 표시할 설명을 추가하세요.",
   "form_field_question_help_text_hint": "문항에 대한 추가 정보나 응답 방법을 입력하세요",
   "form_field_question_help_text_tooltip": "앱에서 문항 제목 아래에 표시할 설명을 입력하세요.",
-  "form_field_question_required": "문항 내용을 입력하세요.",
+  "form_field_question_required": "문항 제목을 입력하세요.",
   "form_field_question_response_options": "응답 항목",
   "form_field_question_response_options_description": "문항에 가장 적합한 응답 유형을 선택하고, 수집할 데이터에 맞게 응답 항목을 설정하세요.",
   "form_field_question_response_options_tooltip": "참여자가 선택할 수 있는 응답 항목을 설정하세요.",

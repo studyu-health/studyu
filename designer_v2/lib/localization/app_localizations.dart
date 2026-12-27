@@ -1189,7 +1189,7 @@ abstract class AppLocalizations {
   /// No description provided for @form_field_question_required.
   ///
   /// In en, this message translates to:
-  /// **'Your question must not be empty'**
+  /// **'Question title must not be empty'**
   String get form_field_question_required;
 
   /// No description provided for @form_field_question_help_text.

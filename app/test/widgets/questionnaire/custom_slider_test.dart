@@ -121,26 +121,13 @@ void main() {
           theme: studyu.theme,
         ),
       );
-      final circle = find.byKey(ValueKey('slider_division_$index'));
-      final decoration =
-          tester.widget<Container>(circle).decoration! as BoxDecoration;
-      final fill = decoration.color!;
-      final colors = studyu.theme.colorScheme;
-      expect(
-        fill,
-        colored
-            ? Color.lerp(Colors.white, Colors.black, index / 10)
-            : colors.primary,
-      );
       final text = tester.widget<Text>(
-        find.descendant(of: circle, matching: find.text('$index')),
+        find.byKey(const ValueKey('slider_selected_value')),
       );
-      expect(text.style!.color, switch (index) {
-        10 => colors.onPrimary,
-        5 => colors.shadow,
-        _ => colors.onSurface,
-      });
-      final background = fill.computeLuminance() + 0.05;
+      final colors = studyu.theme.colorScheme;
+      expect(text.data, '$index/10');
+      expect(text.style!.color, colors.onSurface);
+      final background = colors.surfaceContainerLow.computeLuminance() + 0.05;
       final foreground = text.style!.color!.computeLuminance() + 0.05;
       final ratio = background > foreground
           ? background / foreground
@@ -152,7 +139,7 @@ void main() {
   for (final direction in TextDirection.values) {
     for (final crowded in [false, true]) {
       testWidgets(
-        'division circles show values in $direction, crowded: $crowded',
+        'native slider keeps one set of labels in $direction, crowded: $crowded',
         (tester) async {
           final question = scale()
             ..minimum = 1
@@ -173,17 +160,23 @@ void main() {
             ),
           );
           await tester.pumpAndSettle();
-          for (var i = 0; i < 5; i++) {
-            final circle = find.byKey(ValueKey('slider_division_$i'));
-            expect(
-              find.descendant(of: circle, matching: find.text('${i + 1}')),
-              findsOneWidget,
-            );
-            expect(
-              tester.getCenter(circle).dy,
-              closeTo(tester.getCenter(find.byType(Slider)).dy, 0.01),
-            );
-          }
+          final slider = find.byType(Slider);
+          expect(tester.widget<Slider>(slider).divisions, 4);
+          expect(
+            find.descendant(
+              of: find.byType(SliderTheme),
+              matching: find.byType(Text),
+            ),
+            findsNothing,
+          );
+          expect(
+            SliderTheme.of(tester.element(slider)).showValueIndicator,
+            ShowValueIndicator.never,
+          );
+          expect(
+            find.byKey(const ValueKey('slider_selected_value')),
+            findsNothing,
+          );
           expect(
             find.byTooltip('About this scale'),
             crowded ? findsOneWidget : findsNothing,
@@ -435,6 +428,32 @@ void main() {
     }
   });
 
+  testWidgets('short labels stay on one line before and after selection', (
+    tester,
+  ) async {
+    final question = scale()
+      ..annotations = [
+        annotation(0, 'Low'),
+        annotation(5, 'Mid'),
+        annotation(10, 'High'),
+      ];
+    await tester.pumpWidget(
+      setup(
+        ScaleQuestionWidget(question: question, onDone: (_) {}),
+        width: 378,
+      ),
+    );
+    for (final label in ['Low', 'Mid', 'High']) {
+      expect(tester.widget<Text>(sliderLabel(label)).softWrap, isFalse);
+      await tester.tap(sliderLabel(label));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<Text>(sliderLabel(label)).style!.fontWeight,
+        FontWeight.bold,
+      );
+    }
+  });
+
   testWidgets('sparse labels retain numeric endpoints', (tester) async {
     final question = scale()..annotations = [annotation(4, 'OK')];
     await tester.pumpWidget(
@@ -469,7 +488,6 @@ void main() {
       ..maximum = 5
       ..initial = 3
       ..annotations = [for (var i = 1; i <= 5; i++) annotation(i, '$i')];
-    final semantics = tester.ensureSemantics();
     await tester.pumpWidget(
       setup(
         ScaleQuestionWidget(
@@ -485,7 +503,6 @@ void main() {
     expect(find.byKey(const ValueKey('slider_selected_value')), findsNothing);
     expect(find.semantics.byValue('3'), findsOneWidget);
     expect(find.semantics.byValue('3, 3'), findsNothing);
-    semantics.dispose();
   });
 
   testWidgets(
@@ -677,6 +694,14 @@ void main() {
         expect(rect.left, greaterThanOrEqualTo(bounds.left));
         expect(rect.right, lessThanOrEqualTo(bounds.right));
       }
+      expect(
+        tester.getTopLeft(find.text(question.annotations.last.annotation)).dy,
+        greaterThanOrEqualTo(
+          tester
+              .getBottomLeft(find.text(question.annotations.first.annotation))
+              .dy,
+        ),
+      );
       final buttonSize = tester.getSize(
         find.byKey(const ValueKey('slider_scale_labels')),
       );
@@ -877,7 +902,6 @@ void main() {
           annotation(6, 'Severe pain'),
         ];
       final answers = <Answer>[];
-      final semantics = tester.ensureSemantics();
       await tester.pumpWidget(
         setup(
           AnnotatedScaleQuestionWidget(
@@ -919,7 +943,6 @@ void main() {
             ?.key,
         const ValueKey('slider_scale_labels'),
       );
-      semantics.dispose();
     },
   );
 
@@ -969,6 +992,18 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       expect(tester.widget<Slider>(find.byType(Slider)).value, 5);
+      final slider = find.byType(Slider);
+      final theme = SliderTheme.of(tester.element(slider));
+      expect(theme.overlayColor, theme.thumbColor!.withValues(alpha: 0.1));
+      expect(
+        slider,
+        paints..something(
+          (method, arguments) =>
+              method == #drawRect &&
+              (arguments.last as Paint).shader != null &&
+              (arguments.last as Paint).blendMode == BlendMode.srcIn,
+        ),
+      );
       final minX = tester.getCenter(sliderLabel('0')).dx;
       final maxX = tester.getCenter(sliderLabel('10')).dx;
       expect(minX < maxX, direction == TextDirection.ltr);

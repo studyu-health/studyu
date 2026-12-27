@@ -610,7 +610,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get form_field_question_tooltip => '앱에서 참여자에게 표시할 문항 제목을 입력하세요.';
 
   @override
-  String get form_field_question_required => '문항 내용을 입력하세요.';
+  String get form_field_question_required => '문항 제목을 입력하세요.';
 
   @override
   String get form_field_question_help_text => '문항 설명';

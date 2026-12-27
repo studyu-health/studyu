@@ -243,7 +243,7 @@
   "form_question_readonly": "Frage",
   "form_field_question": "Fragetitel",
   "form_field_question_tooltip": "Gib den Fragetitel ein, der Teilnehmern in der App angezeigt wird",
-  "form_field_question_required": "Die Frage an Teilnehmer darf nicht leer sein",
+  "form_field_question_required": "Der Fragetitel darf nicht leer sein",
   "form_field_question_help_text": "Fragebeschreibung",
   "form_field_question_help_text_tooltip": "Gib eine Beschreibung ein, die in der App unter dem Fragetitel angezeigt wird",
   "form_field_question_help_text_hint": "Gib zusätzliche Informationen oder Anweisungen zur Frage ein",

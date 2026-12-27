@@ -620,7 +620,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Enter the question title shown to participants in the app';
 
   @override
-  String get form_field_question_required => 'Your question must not be empty';
+  String get form_field_question_required => 'Question title must not be empty';
 
   @override
   String get form_field_question_help_text => 'Question description';

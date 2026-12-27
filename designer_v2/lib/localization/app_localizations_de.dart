@@ -631,7 +631,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get form_field_question_required =>
-      'Die Frage an Teilnehmer darf nicht leer sein';
+      'Der Fragetitel darf nicht leer sein';
 
   @override
   String get form_field_question_help_text => 'Fragebeschreibung';
