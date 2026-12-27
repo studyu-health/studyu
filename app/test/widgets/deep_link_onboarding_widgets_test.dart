@@ -710,6 +710,87 @@ void main() {
     },
   );
 
+  testWidgets('desktop shows an error when the code cannot be copied', (
+    tester,
+  ) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.setData') {
+          throw PlatformException(code: 'denied');
+        }
+        return null;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      ),
+    );
+    final study = Study('study-1', 'owner-1')..title = 'Study';
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: DeepLinkWebLandingPage(
+          inviteCode: 'JOIN2026',
+          lookupInvite: (_) async => (StudyInvite('JOIN2026', study.id), study),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final copy = find.byKey(const Key('invite-code-copy-button'));
+    await tester.ensureVisible(copy);
+    await tester.tap(copy);
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Could not copy'), findsOneWidget);
+    debugDefaultTargetPlatformOverride = null;
+  });
+
+  testWidgets('desktop loads the new study when the link changes', (
+    tester,
+  ) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    final urls = <String>[];
+    Widget page({String? inviteCode, String? studyId}) => MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: DeepLinkWebLandingPage(
+        inviteCode: inviteCode,
+        studyId: studyId,
+        lookupInvite: (code) async {
+          final study = Study('study-$code', 'owner-1')..title = 'Study $code';
+          return (StudyInvite(code, study.id), study);
+        },
+        lookupStudy: (id) async => Study(id, 'owner-1')
+          ..title = 'Public $id'
+          ..participation = Participation.open,
+        replaceBrowserUrl: urls.add,
+      ),
+    );
+
+    await tester.pumpWidget(page(inviteCode: 'first'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Study first'), findsOneWidget);
+
+    await tester.pumpWidget(page(inviteCode: 'second'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Study second'), findsOneWidget);
+    expect(find.textContaining('Study first'), findsNothing);
+    expect(urls, ['/invite/first', '/invite/second']);
+
+    await tester.pumpWidget(page(studyId: 'open'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Public open'), findsOneWidget);
+    expect(find.textContaining('Study second'), findsNothing);
+    debugDefaultTargetPlatformOverride = null;
+  });
+
   testWidgets(
     'full invite code field copies with an accessible checkmark state',
     (tester) async {

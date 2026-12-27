@@ -62,12 +62,32 @@ class _DeepLinkWebLandingPageState() extends State<DeepLinkWebLandingPage> {
   @override
   void initState() {
     super.initState();
+    _loadLink();
+  }
+
+  @override
+  void didUpdateWidget(DeepLinkWebLandingPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.inviteCode == oldWidget.inviteCode &&
+        widget.studyId == oldWidget.studyId) {
+      return;
+    }
+    _copyFeedbackTimer?.cancel();
+    _handoffAttempted = false;
+    _inviteCodeCopied = false;
+    _handoffError = null;
+    _inviteFuture = null;
+    _studyFuture = null;
+    _loadLink();
+  }
+
+  void _loadLink() {
     final inviteCode = widget.inviteCode;
     if (inviteCode != null && (kIsWeb || widget.replaceBrowserUrl != null)) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         // Defer past Router._reportRouteInformation so GoRouter does not overwrite the encoded path.
         Timer.run(() {
-          if (!mounted) return;
+          if (!mounted || widget.inviteCode != inviteCode) return;
           final encodedPath = '/invite/${Uri.encodeComponent(inviteCode)}';
           if (widget.replaceBrowserUrl != null) {
             widget.replaceBrowserUrl!(encodedPath);
@@ -645,10 +665,26 @@ class _DeepLinkWebLandingPageState() extends State<DeepLinkWebLandingPage> {
                                     qrData,
                                   );
                                   final codeCard = inviteCode != null
-                                      ? _buildInviteCodeCard(
-                                          theme,
-                                          l10n,
-                                          inviteCode,
+                                      ? Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.stretch,
+                                          children: [
+                                            if (_handoffError != null) ...[
+                                              Text(
+                                                _handoffError!,
+                                                style: TextStyle(
+                                                  color:
+                                                      theme.colorScheme.error,
+                                                ),
+                                              ),
+                                              const SizedBox(height: 12),
+                                            ],
+                                            _buildInviteCodeCard(
+                                              theme,
+                                              l10n,
+                                              inviteCode,
+                                            ),
+                                          ],
                                         )
                                       : null;
 
