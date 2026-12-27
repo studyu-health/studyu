@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
@@ -93,10 +94,11 @@ class _WelcomeScreenState() extends State<WelcomeScreen> {
 
   /// The App Store drops the invite, so a copied link is the only trace of it.
   Future<void> _askIfInvited() async {
-    final detect = widget.detectClipboardHint ?? detectClipboardInviteHint;
-    if (await detect() != ClipboardInviteHint.url) return;
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.iOS) return;
     // Any copied link matches, so ask only once.
     if (await SecureStorage.readBool(inviteQuestionShownKey) ?? false) return;
+    final detect = widget.detectClipboardHint ?? detectClipboardInviteHint;
+    if (await detect() != ClipboardInviteHint.url) return;
     if (!mounted ||
         ModalRoute.of(context)?.isCurrent != true ||
         context.read<AppState>().hasPendingDeepLink) {

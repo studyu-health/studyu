@@ -46,6 +46,11 @@ void main() {
         'Open (https://app.studyu.health/invite/JOIN2026/) to participate!',
         'Hello\nUse this link:\nhttps://app.dev.studyu.health/invite/JOIN2026,\nthanks!',
         'Tap studyu-app://invite/JOIN2026; see you there.',
+        'Join “https://app.studyu.health/invite/JOIN2026”',
+        'Nimm teil: „https://app.studyu.health/invite/JOIN2026“.',
+        'Join «https://app.studyu.health/invite/JOIN2026» today',
+        'Join **https://app.studyu.health/invite/JOIN2026**',
+        'Join `https://app.studyu.health/invite/JOIN2026`',
       ]) {
         expect(inviteCodeFromPaste(message), 'JOIN2026', reason: message);
         expect(inviteCodeFromScan(message), 'JOIN2026', reason: message);

@@ -9,7 +9,7 @@ final _embeddedUrlPattern = RegExp(
   r'(?:https?|studyu-app)://\S+',
   caseSensitive: false,
 );
-final _trailingPunctuationPattern = RegExp(r'''[.,;:!?)}\]>"']+$''');
+final _trailingPunctuationPattern = RegExp(r'''[.,;:!?)}\]>"'“”‘’«»‹›*`]+$''');
 final _whitespacePattern = RegExp(r'\s');
 final _invitePathPattern = RegExp(r'^/invite/([^/]*)/?$');
 // Links without `//`. Codes such as `study:2026` have other schemes.

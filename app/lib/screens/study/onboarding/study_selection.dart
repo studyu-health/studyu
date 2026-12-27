@@ -320,6 +320,7 @@ class _InviteCodeDialogState()
   bool _pastingInvite = false;
   bool _submitting = false;
   bool _hasText = false;
+  String _lastText = '';
   // Paste already parsed this code; parsing it again could reject a code like `//abc`.
   String? _pastedCode;
   String? _otherPastedCode;
@@ -364,6 +365,9 @@ class _InviteCodeDialogState()
   }
 
   void _onTextChanged() {
+    // The controller also reports cursor moves.
+    if (_controller.text == _lastText) return;
+    _lastText = _controller.text;
     final hasText = _controller.text.isNotEmpty;
     final pastedCleared =
         _pastedCode != null && _controller.text != _pastedCode;

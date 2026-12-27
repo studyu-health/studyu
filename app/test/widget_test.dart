@@ -1306,6 +1306,24 @@ void main() {
     expect(continueButton().onPressed, isNotNull);
   });
 
+  testWidgets('a cursor move keeps the invite error', (tester) async {
+    await openInviteDialog(tester, lookupInvite: (_) async => (null, null));
+    await tester.enterText(find.byType(TextFormField), 'unknown');
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('invite_code_continue')));
+    await tester.pumpAndSettle();
+    expect(find.text('Not a valid invite code'), findsOneWidget);
+
+    final field = tester.widget<EditableText>(find.byType(EditableText));
+    field.controller.selection = const TextSelection.collapsed(offset: 0);
+    await tester.pumpAndSettle();
+    expect(find.text('Not a valid invite code'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextFormField), 'unknown2');
+    await tester.pumpAndSettle();
+    expect(find.text('Not a valid invite code'), findsNothing);
+  });
+
   for (final (message, paste, codes) in [
     for (final paste in [true, false]) ...[
       (
@@ -1357,6 +1375,7 @@ void main() {
   }
 
   group('invite question on welcome', () {
+    const ios = TargetPlatformVariant({TargetPlatform.iOS});
     const question = 'Were you invited to a study?';
 
     const storageChannel = MethodChannel(
@@ -1403,11 +1422,23 @@ void main() {
       expect(find.text('Enter invite code'), findsOneWidget);
       expect(find.text(question), findsNothing);
 
+      var checks = 0;
       await tester.pumpWidget(const SizedBox());
-      await tester.pumpWidget(setup(welcome(ClipboardInviteHint.url)));
+      await tester.pumpWidget(
+        setup(
+          WelcomeScreen(
+            key: UniqueKey(),
+            detectClipboardHint: () async {
+              checks++;
+              return ClipboardInviteHint.url;
+            },
+          ),
+        ),
+      );
       await tester.pumpAndSettle();
       expect(find.byType(InviteCodeDialog), findsNothing);
-    });
+      expect(checks, 0);
+    }, variant: ios);
 
     for (final hint in ClipboardInviteHint.values) {
       if (hint == ClipboardInviteHint.url) continue;
@@ -1417,7 +1448,7 @@ void main() {
 
         expect(find.byType(InviteCodeDialog), findsNothing);
         expect(await SecureStorage.readBool(inviteQuestionShownKey), isNull);
-      });
+      }, variant: ios);
     }
 
     testWidgets('does not ask while an invite is pending', (tester) async {
@@ -1433,7 +1464,7 @@ void main() {
 
       expect(find.byKey(const ValueKey('invite_dialog_accept')), findsOne);
       expect(find.byType(InviteCodeDialog), findsNothing);
-    });
+    }, variant: ios);
 
     testWidgets('does not ask after the person opened another page', (
       tester,
@@ -1450,7 +1481,7 @@ void main() {
 
       expect(find.byType(InviteCodeDialog), findsNothing);
       expect(await SecureStorage.readBool(inviteQuestionShownKey), isNull);
-    });
+    }, variant: ios);
   });
 
   testWidgets('invite action opens invite code dialog over welcome', (
