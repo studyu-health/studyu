@@ -948,7 +948,8 @@
   "sync_last_saved": "Last saved",
   "sync_failed": "Changes could not be saved",
   "iconpicker_nonempty_prompt": "Change icon",
-  "iconpicker_empty_prompt": "Pick an icon",
+  "iconpicker_empty_prompt": "Choose icon",
+  "iconpicker_remove_prompt": "Remove icon",
   "iconpicker_dialog_title": "Pick an icon",
   "dialog_unsaved_changes_title": "Discard unsaved changes?",
   "dialog_unsaved_changes_description": "If you leave now, your recent changes will be permanently lost.",
@@ -1137,5 +1138,8 @@
   "invitation_message_alternative": "Alternatively, open the StudyU Health app and enter this invitation code:",
   "form_field_report_improvementDirection_hint": "Select an improvement direction",
   "form_field_report_data_source_hint": "Select a data source",
-  "form_field_report_data_source_empty": "No scale survey question defined"
+  "form_field_report_data_source_empty": "No scale survey question defined",
+  "blind_interventions": "Blind interventions",
+  "blind_interventions_label": "Show each intervention only when its phase starts.",
+  "blind_interventions_tooltip": "This hides future assignments in the app. The study data still contains the full schedule. Participants may guess a repeating sequence."
 }

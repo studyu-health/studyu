@@ -8,7 +8,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 void main() {
   test(
-    'invite pagination builds filtered count and inclusive page queries',
+    'invite queries preserve search filters and normalize exact lookups',
     () async {
       final requests = <_CapturedRequest>[];
       final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
@@ -22,10 +22,19 @@ void main() {
         await server.close(force: true);
       });
 
+      String? lookupBody;
       server.listen((request) async {
         requests.add(_CapturedRequest.from(request));
         request.response.headers.contentType = ContentType.json;
-        if (request.headers.value('prefer') == 'count=exact') {
+        if (request.method == 'POST') {
+          lookupBody = await utf8.decoder.bind(request).join();
+          request.response.write('null');
+        } else if (request.uri.queryParameters['code']?.startsWith('eq.') ??
+            false) {
+          request.response.write(
+            '{"code":"DEMO-AB12CD","study_id":"study-id"}',
+          );
+        } else if (request.headers.value('prefer') == 'count=exact') {
           request.response.headers.set('content-range', '0-0/73');
           request.response.write('[]');
         } else {
@@ -98,6 +107,20 @@ void main() {
         containsPair('code', 'ilike.%AbC%'),
       );
       expect(countRequest.headers['prefer'], 'count=exact');
+
+      final invite = await apiClient.fetchStudyInvite(' demo-Ab12cd ');
+      expect(invite.code, 'DEMO-AB12CD');
+      expect(requests.last.uri.queryParameters['code'], 'eq.DEMO-AB12CD');
+
+      await expectLater(
+        apiClient.fetchStudyFromInvite(' demo-Ab12cd '),
+        throwsA(isA<StudyInviteNotFoundException>()),
+      );
+      expect(
+        requests.last.uri.path,
+        '/rest/v1/rpc/get_study_record_from_invite',
+      );
+      expect(jsonDecode(lookupBody!), {'invite_code': 'DEMO-AB12CD'});
     },
   );
 }

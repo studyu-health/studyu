@@ -3,6 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:patrol_finders/patrol_finders.dart';
 import 'package:studyu_designer_v2/localization/app_translation.dart';
 
+import 'field_finder.dart';
+
 class const StudyInfoRobot(final PatrolTester $) {
   Future<void> validateOnStudyInfoScreen() async {
     await $(tr.navlink_study_design).waitUntilVisible();
@@ -11,10 +13,7 @@ class const StudyInfoRobot(final PatrolTester $) {
   Future<void> enterStudyName(String studyName) async {
     await $(TextField)
         .which<TextField>(
-          (widget) =>
-              widget.decoration is InputDecoration &&
-              widget.decoration!.hintText != null &&
-              widget.decoration!.hintText! == tr.form_field_study_title,
+          (widget) => hasHint(widget, tr.form_field_study_title),
         )
         .scrollTo()
         .enterText(studyName);
@@ -23,11 +22,7 @@ class const StudyInfoRobot(final PatrolTester $) {
   Future<void> enterStudyDescription(String studyDescription) async {
     await $(TextField)
         .which<TextField>(
-          (widget) =>
-              widget.decoration is InputDecoration &&
-              widget.decoration!.hintText != null &&
-              widget.decoration!.hintText! ==
-                  tr.form_field_study_description_hint,
+          (widget) => hasHint(widget, tr.form_field_study_description_hint),
         )
         .scrollTo()
         .enterText(studyDescription);
@@ -36,10 +31,7 @@ class const StudyInfoRobot(final PatrolTester $) {
   Future<void> enterResponsibleOrg(String orgName) async {
     await $(TextField)
         .which<TextField>(
-          (widget) =>
-              widget.decoration is InputDecoration &&
-              widget.decoration!.hintText != null &&
-              widget.decoration!.hintText! == tr.form_field_organization,
+          (widget) => hasHint(widget, tr.form_field_organization),
         )
         .scrollTo()
         .enterText(orgName);
@@ -48,10 +40,7 @@ class const StudyInfoRobot(final PatrolTester $) {
   Future<void> enterInstitutionalReviewBoard(String irbName) async {
     await $(TextField)
         .which<TextField>(
-          (widget) =>
-              widget.decoration is InputDecoration &&
-              widget.decoration!.hintText != null &&
-              widget.decoration!.hintText! == tr.form_field_review_board,
+          (widget) => hasHint(widget, tr.form_field_review_board),
         )
         .scrollTo()
         .enterText(irbName);
@@ -60,10 +49,7 @@ class const StudyInfoRobot(final PatrolTester $) {
   Future<void> enterIRBProtocolNumber(String irbNumber) async {
     await $(TextField)
         .which<TextField>(
-          (widget) =>
-              widget.decoration is InputDecoration &&
-              widget.decoration!.hintText != null &&
-              widget.decoration!.hintText! == tr.form_field_review_board_number,
+          (widget) => hasHint(widget, tr.form_field_review_board_number),
         )
         .scrollTo()
         .enterText(irbNumber);
@@ -72,10 +58,7 @@ class const StudyInfoRobot(final PatrolTester $) {
   Future<void> enterResponsiblePerson(String personName) async {
     await $(TextField)
         .which<TextField>(
-          (widget) =>
-              widget.decoration is InputDecoration &&
-              widget.decoration!.hintText != null &&
-              widget.decoration!.hintText! == tr.form_field_researchers,
+          (widget) => hasHint(widget, tr.form_field_researchers),
         )
         .scrollTo()
         .enterText(personName);
@@ -83,12 +66,7 @@ class const StudyInfoRobot(final PatrolTester $) {
 
   Future<void> enterWebsite(String website) async {
     await $(TextField)
-        .which<TextField>(
-          (widget) =>
-              widget.decoration is InputDecoration &&
-              widget.decoration!.hintText != null &&
-              widget.decoration!.hintText! == tr.form_field_website,
-        )
+        .which<TextField>((widget) => hasHint(widget, tr.form_field_website))
         .scrollTo()
         .enterText(website);
   }
@@ -96,10 +74,7 @@ class const StudyInfoRobot(final PatrolTester $) {
   Future<void> enterContactEmail(String emailAddress) async {
     await $(TextField)
         .which<TextField>(
-          (widget) =>
-              widget.decoration is InputDecoration &&
-              widget.decoration!.hintText != null &&
-              widget.decoration!.hintText! == tr.form_field_contact_email,
+          (widget) => hasHint(widget, tr.form_field_contact_email),
         )
         .scrollTo()
         .enterText(emailAddress);
@@ -108,10 +83,7 @@ class const StudyInfoRobot(final PatrolTester $) {
   Future<void> enterContactPhone(String phoneNumber) async {
     await $(TextField)
         .which<TextField>(
-          (widget) =>
-              widget.decoration is InputDecoration &&
-              widget.decoration!.hintText != null &&
-              widget.decoration!.hintText! == tr.form_field_contact_phone,
+          (widget) => hasHint(widget, tr.form_field_contact_phone),
         )
         .scrollTo()
         .enterText(phoneNumber);

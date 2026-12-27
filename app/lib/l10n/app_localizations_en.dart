@@ -364,6 +364,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get all_information_copied => 'All information copied to clipboard.';
 
   @override
+  String get copy_failed =>
+      'Could not copy. Select the text to copy it manually.';
+
+  @override
+  String get secure_storage_read_failed => 'Could not read secure storage.';
+
+  @override
   String get participant_information_email_subject =>
       '[StudyU] Participant information';
 
@@ -1737,4 +1744,32 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get time_format_24_hour => '24-hour (14:30)';
+
+  @override
+  String get slider_click_to_answer => 'Click the scale to answer';
+
+  @override
+  String get slider_tap_to_answer => 'Tap the scale to answer';
+
+  @override
+  String journey_blind_summary(num days, num phases) {
+    String _temp0 = intl.Intl.pluralLogic(
+      phases,
+      locale: localeName,
+      other: '$phases phases',
+      one: '1 phase',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: '$days days',
+      one: '1 day',
+    );
+    return '$_temp0 · $_temp1 per phase. You will see each intervention when its phase starts.';
+  }
+
+  @override
+  String journey_phase_number(Object number) {
+    return 'Phase $number';
+  }
 }

@@ -76,11 +76,39 @@ class const CustomSlider({
       );
     }
 
-    final selectedAnnotation = annotationFor(value!);
+    final selectedAnnotation = value == null ? '' : annotationFor(value!);
+    final selectedFill = thumbColor ?? theme.colorScheme.primary;
+    final fillLuminance = selectedFill.computeLuminance() + 0.05;
+    final selectedText =
+        [
+          theme.colorScheme.onPrimary,
+          theme.colorScheme.onSurface,
+          theme.colorScheme.surface,
+        ].firstWhere((color) {
+          final ratio = (color.computeLuminance() + 0.05) / fillLuminance;
+          return ratio >= 4.5 || 1 / ratio >= 4.5;
+        }, orElse: () => theme.colorScheme.shadow);
+    final inactiveTick = theme.colorScheme.onSurfaceVariant.withValues(
+      alpha: 0.38,
+    );
     final divisions = ((steps!.maximum - steps!.minimum) / steps!.step).round();
+    VoidCallback? selectLabel(double number) {
+      final index = (number - minValue!) / (maxValue! - minValue!) * divisions;
+      if (onChanged == null ||
+          divisions <= 0 ||
+          (index - index.round()).abs() > 1e-9) {
+        return null;
+      }
+      return () {
+        onChanged!(number);
+        onChangeEnd?.call(number);
+      };
+    }
+
     final direction = Directionality.of(context);
     final textScaler = MediaQuery.textScalerOf(context);
     final labelStyle = theme.textTheme.bodyMedium!;
+    final boldLabelStyle = labelStyle.copyWith(fontWeight: FontWeight.bold);
     final trackHeight = SliderTheme.of(context).trackHeight ?? 16;
 
     Size measure(
@@ -129,21 +157,24 @@ class const CustomSlider({
         final labels = [
           for (final annotation in annotations)
             (
+              number: annotation.value.toDouble(),
               text: annotation.annotation,
               center: position(annotation.value.toDouble()),
-              size: measure(annotation.annotation, labelStyle),
+              size: measure(annotation.annotation, boldLabelStyle),
             ),
           if (annotationFor(minValue!).isEmpty)
             (
+              number: minValue!,
               text: minNumber,
               center: position(minValue!),
-              size: measure(minNumber, labelStyle),
+              size: measure(minNumber, boldLabelStyle),
             ),
           if (annotationFor(maxValue!).isEmpty)
             (
+              number: maxValue!,
               text: maxNumber,
               center: position(maxValue!),
-              size: measure(maxNumber, labelStyle),
+              size: measure(maxNumber, boldLabelStyle),
             ),
         ]..sort((a, b) => a.center.compareTo(b.center));
         final showInlineLabels =
@@ -163,11 +194,13 @@ class const CustomSlider({
             ? labels
             : [
                 (
+                  number: minValue!,
                   text: minNumber,
                   center: position(minValue!),
                   size: minNumberSize,
                 ),
                 (
+                  number: maxValue!,
                   text: maxNumber,
                   center: position(maxValue!),
                   size: maxNumberSize,
@@ -204,7 +237,7 @@ class const CustomSlider({
 
         final readoutHeight =
             [
-                  value!,
+                  ?value,
                   minValue!,
                   maxValue!,
                   ...annotations.map(
@@ -228,7 +261,9 @@ class const CustomSlider({
                 height: readoutHeight,
                 child: Align(
                   alignment: Alignment.bottomCenter,
-                  child: !showInlineLabels || !selectedLabelIsVisible
+                  child:
+                      value != null &&
+                          (!showInlineLabels || !selectedLabelIsVisible)
                       ? Text(
                           readout(value!),
                           key: const ValueKey('slider_selected_value'),
@@ -244,8 +279,29 @@ class const CustomSlider({
               data: SliderTheme.of(context).copyWith(
                 year2023: false,
                 trackHeight: trackHeight,
-                activeTrackColor: activeColor,
-                inactiveTrackColor: inactiveColor,
+                activeTrackColor: value == null
+                    ? Colors.transparent
+                    : activeColor,
+                activeTickMarkColor: value == null ? inactiveTick : null,
+                inactiveTickMarkColor: value == null ? inactiveTick : null,
+                thumbShape: value == null
+                    ? SliderComponentShape.noThumb
+                    : const RoundSliderThumbShape(enabledThumbRadius: 15),
+                overlayColor: value == null
+                    ? WidgetStateColor.resolveWith(
+                        (states) => states.contains(WidgetState.focused)
+                            ? theme.colorScheme.primary.withValues(alpha: 0.12)
+                            : Colors.transparent,
+                      )
+                    : null,
+                inactiveTrackColor:
+                    inactiveColor ??
+                    (value == null
+                        ? theme.colorScheme.surfaceContainerHighest
+                        : null),
+                overlayShape: RoundSliderOverlayShape(
+                  overlayRadius: trackPadding,
+                ),
                 thumbColor: thumbColor,
                 trackShape: isColored
                     ? _GradientSliderTrackShape(minColor!, maxColor!)
@@ -254,18 +310,16 @@ class const CustomSlider({
               child: Stack(
                 children: [
                   Slider(
-                    value: value!,
+                    value: value ?? minValue!,
                     min: minValue!,
                     max: maxValue!,
                     divisions: divisions > 0 ? divisions : null,
-                    padding: EdgeInsets.symmetric(
-                      horizontal: trackPadding,
-                      vertical: 2,
-                    ),
                     onChanged: onChanged,
                     onChangeEnd: onChangeEnd,
-                    label: numberFormat.format(value),
-                    semanticFormatterCallback: semanticValue,
+                    label: value == null ? null : numberFormat.format(value),
+                    semanticFormatterCallback: value == null
+                        ? (_) => ''
+                        : semanticValue,
                   ),
                   if (divisions > 0)
                     for (var i = 0; i <= divisions; i++)
@@ -279,9 +333,10 @@ class const CustomSlider({
                                       divisions)
                                   .clamp(0.0, 24.0);
                           final selected =
+                              value != null &&
                               ((value! - number) / (maxValue! - minValue!))
-                                  .abs() <
-                              1e-9;
+                                      .abs() <
+                                  1e-9;
                           return Positioned(
                             left: position(number) - diameter / 2,
                             top: 0,
@@ -296,8 +351,7 @@ class const CustomSlider({
                                     decoration: BoxDecoration(
                                       shape: BoxShape.circle,
                                       color: selected
-                                          ? (thumbColor ??
-                                                theme.colorScheme.primary)
+                                          ? selectedFill
                                           : theme
                                                 .colorScheme
                                                 .surfaceContainerHighest,
@@ -309,7 +363,7 @@ class const CustomSlider({
                                           numberFormat.format(number),
                                           style: numberStyle.copyWith(
                                             color: selected
-                                                ? theme.colorScheme.onPrimary
+                                                ? selectedText
                                                 : theme.colorScheme.onSurface,
                                           ),
                                         ),
@@ -334,10 +388,19 @@ class const CustomSlider({
                     Positioned(
                       left: label.center - label.size.width / 2,
                       width: label.size.width,
-                      child: Text(
-                        label.text,
-                        style: showInlineLabels ? labelStyle : numberStyle,
-                        textAlign: TextAlign.center,
+                      child: GestureDetector(
+                        onTap: selectLabel(label.number),
+                        child: Text(
+                          label.text,
+                          style: showInlineLabels
+                              ? labelStyle.copyWith(
+                                  fontWeight: value == label.number
+                                      ? FontWeight.bold
+                                      : FontWeight.normal,
+                                )
+                              : numberStyle,
+                          textAlign: TextAlign.center,
+                        ),
                       ),
                     ),
                 ],
@@ -397,6 +460,22 @@ class const CustomSlider({
                     ),
                     child: Text(l10n.scale_labels),
                   ),
+                ),
+              ),
+            if (value == null)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  switch (theme.platform) {
+                    TargetPlatform.android ||
+                    TargetPlatform.iOS ||
+                    TargetPlatform.fuchsia => l10n.slider_tap_to_answer,
+                    _ => l10n.slider_click_to_answer,
+                  },
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                  textAlign: TextAlign.center,
                 ),
               ),
           ],

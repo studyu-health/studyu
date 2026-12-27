@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:reactive_forms/reactive_forms.dart';
+import 'package:studyu_designer_v2/common_views/field_hint.dart';
 import 'package:studyu_designer_v2/common_views/form_table_layout.dart';
 import 'package:studyu_designer_v2/common_views/text_paragraph.dart';
 import 'package:studyu_designer_v2/domain/study.dart';
@@ -87,12 +88,15 @@ class const ReportItemFormView({
           control: formViewModel.titleControl,
           label: tr.form_field_report_title,
           labelHelpText: tr.form_field_report_title_tooltip,
-          input: ReactiveTextField(
-            formControl: formViewModel.titleControl,
-            inputFormatters: [LengthLimitingTextInputFormatter(100)],
-            validationMessages: formViewModel.titleControl.validationMessages,
-            decoration: InputDecoration(
-              hintText: tr.form_field_report_title_hint,
+          input: Semantics(
+            label: tr.form_field_report_title,
+            child: ReactiveTextField(
+              formControl: formViewModel.titleControl,
+              inputFormatters: [LengthLimitingTextInputFormatter(100)],
+              validationMessages: formViewModel.titleControl.validationMessages,
+              decoration: InputDecoration(
+                hint: FieldHint(tr.form_field_report_title_hint),
+              ),
             ),
           ),
         ),
@@ -100,16 +104,19 @@ class const ReportItemFormView({
           control: formViewModel.descriptionControl,
           label: tr.form_field_report_text,
           labelHelpText: tr.form_field_report_text_tooltip,
-          input: ReactiveTextField(
-            formControl: formViewModel.descriptionControl,
-            inputFormatters: [LengthLimitingTextInputFormatter(10000)],
-            validationMessages:
-                formViewModel.descriptionControl.validationMessages,
-            keyboardType: TextInputType.multiline,
-            minLines: 10,
-            maxLines: 30,
-            decoration: InputDecoration(
-              hintText: tr.form_field_report_text_hint,
+          input: Semantics(
+            label: tr.form_field_report_text,
+            child: ReactiveTextField(
+              formControl: formViewModel.descriptionControl,
+              inputFormatters: [LengthLimitingTextInputFormatter(10000)],
+              validationMessages:
+                  formViewModel.descriptionControl.validationMessages,
+              keyboardType: TextInputType.multiline,
+              minLines: 10,
+              maxLines: 30,
+              decoration: InputDecoration(
+                hint: FieldHint(tr.form_field_report_text_hint),
+              ),
             ),
           ),
         ),
@@ -135,35 +142,38 @@ class const ReportItemFormView({
                   inputDecorationTheme:
                       ThemeConfig.dropdownInputDecorationTheme(theme),
                 ),
-                child: ReactiveDropdownField<ReportSectionType>(
-                  formControl: formViewModel.sectionTypeControl,
-                  items: ReportItemFormViewModel.sectionTypeControlOptions.map((
-                    option,
-                  ) {
-                    final menuItemTheme = ThemeConfig.dropdownMenuItemTheme(
-                      theme,
-                    );
-                    final iconTheme =
-                        menuItemTheme.iconTheme ?? theme.iconTheme;
-                    return DropdownMenuItem(
-                      value: option.value,
-                      child: Row(
-                        children: [
-                          if (option.value.icon != null)
-                            Icon(
-                              option.value.icon,
-                              size: iconTheme.size,
-                              color: iconTheme.color,
-                              shadows: iconTheme.shadows,
-                            )
-                          else
-                            const SizedBox.shrink(),
-                          const SizedBox(width: 16.0),
-                          Text(option.label),
-                        ],
-                      ),
-                    );
-                  }).toList(),
+                child: Semantics(
+                  container: true,
+                  label: tr.form_field_report_section_type,
+                  child: ReactiveDropdownField<ReportSectionType>(
+                    formControl: formViewModel.sectionTypeControl,
+                    items: ReportItemFormViewModel.sectionTypeControlOptions
+                        .map((option) {
+                          final menuItemTheme =
+                              ThemeConfig.dropdownMenuItemTheme(theme);
+                          final iconTheme =
+                              menuItemTheme.iconTheme ?? theme.iconTheme;
+                          return DropdownMenuItem(
+                            value: option.value,
+                            child: Row(
+                              children: [
+                                if (option.value.icon != null)
+                                  Icon(
+                                    option.value.icon,
+                                    size: iconTheme.size,
+                                    color: iconTheme.color,
+                                    shadows: iconTheme.shadows,
+                                  )
+                                else
+                                  const SizedBox.shrink(),
+                                const SizedBox(width: 16.0),
+                                Text(option.label),
+                              ],
+                            ),
+                          );
+                        })
+                        .toList(),
+                  ),
                 ),
               ),
             ),

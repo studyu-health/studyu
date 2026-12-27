@@ -2,6 +2,18 @@ import 'package:studyu_core/core.dart';
 import 'package:test/test.dart';
 
 void main() {
+  test('older schedules stay visible and blinding survives serialization', () {
+    final schedule = StudySchedule();
+    expect(schedule.blindInterventions, isFalse);
+    final legacy = schedule.toJson()..remove('blindInterventions');
+    expect(StudySchedule.fromJson(legacy).blindInterventions, isFalse);
+    schedule.blindInterventions = true;
+    expect(
+      StudySchedule.fromJson(schedule.toJson()).blindInterventions,
+      isTrue,
+    );
+  });
+
   group('generateWith()', () {
     StudySchedule schedule = StudySchedule();
     setUp(() => schedule = StudySchedule());

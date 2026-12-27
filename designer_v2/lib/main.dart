@@ -46,6 +46,7 @@ Future<void> main() async {
           child: const App(),
         ),
       );
+      ensureSemanticsIfRequested();
     },
     (error, stackTrace) {
       // TODO: top-level error handling

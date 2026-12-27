@@ -75,8 +75,10 @@ Widget setup(
   Locale locale = const Locale('en'),
   TextDirection direction = TextDirection.ltr,
   SliderTrackShape? trackShape,
+  ThemeData? theme,
 }) => MaterialApp(
-  theme: ThemeData(sliderTheme: SliderThemeData(trackShape: trackShape)),
+  theme:
+      theme ?? ThemeData(sliderTheme: SliderThemeData(trackShape: trackShape)),
   localizationsDelegates: AppLocalizations.localizationsDelegates,
   supportedLocales: AppLocalizations.supportedLocales,
   locale: locale,
@@ -98,6 +100,55 @@ Widget setup(
 );
 
 void main() {
+  for (final (index, colored) in [
+    (0, true),
+    (5, true),
+    (10, true),
+    (4, false),
+  ]) {
+    testWidgets('selected value has WCAG AA contrast at step $index', (
+      tester,
+    ) async {
+      final question = scale();
+      if (colored) question.maxColor = Colors.black.toARGB32();
+      await tester.pumpWidget(
+        setup(
+          ScaleQuestionWidget(
+            question: question,
+            initialAnswer: question.constructAnswer(index.toDouble()),
+            onDone: (_) => fail('Unexpected submission'),
+          ),
+          theme: studyu.theme,
+        ),
+      );
+      final circle = find.byKey(ValueKey('slider_division_$index'));
+      final decoration =
+          tester.widget<Container>(circle).decoration! as BoxDecoration;
+      final fill = decoration.color!;
+      final colors = studyu.theme.colorScheme;
+      expect(
+        fill,
+        colored
+            ? Color.lerp(Colors.white, Colors.black, index / 10)
+            : colors.primary,
+      );
+      final text = tester.widget<Text>(
+        find.descendant(of: circle, matching: find.text('$index')),
+      );
+      expect(text.style!.color, switch (index) {
+        10 => colors.onPrimary,
+        5 => colors.shadow,
+        _ => colors.onSurface,
+      });
+      final background = fill.computeLuminance() + 0.05;
+      final foreground = text.style!.color!.computeLuminance() + 0.05;
+      final ratio = background > foreground
+          ? background / foreground
+          : foreground / background;
+      expect(ratio, greaterThanOrEqualTo(4.5));
+    });
+  }
+
   for (final direction in TextDirection.values) {
     for (final crowded in [false, true]) {
       testWidgets(
@@ -192,6 +243,7 @@ void main() {
                 child: QuestionContainer(
                   question: question,
                   index: 0,
+                  initialAnswer: question.constructAnswer(4),
                   onDone: (_, _) {},
                 ),
               ),
@@ -240,8 +292,15 @@ void main() {
   testWidgets('full endpoint labels appear below the native slider', (
     tester,
   ) async {
+    final question = scale();
     await tester.pumpWidget(
-      setup(ScaleQuestionWidget(question: scale(), onDone: (_) {})),
+      setup(
+        ScaleQuestionWidget(
+          question: question,
+          initialAnswer: question.constructAnswer(4),
+          onDone: (_) {},
+        ),
+      ),
     );
     await tester.pumpAndSettle();
 
@@ -264,7 +323,13 @@ void main() {
   ) async {
     final question = scale()..annotations.add(annotation(4, 'Moderate pain'));
     await tester.pumpWidget(
-      setup(ScaleQuestionWidget(question: question, onDone: (_) {})),
+      setup(
+        ScaleQuestionWidget(
+          question: question,
+          initialAnswer: question.constructAnswer(question.initial),
+          onDone: (_) {},
+        ),
+      ),
     );
     await tester.pumpAndSettle();
 
@@ -406,7 +471,13 @@ void main() {
       ..annotations = [for (var i = 1; i <= 5; i++) annotation(i, '$i')];
     final semantics = tester.ensureSemantics();
     await tester.pumpWidget(
-      setup(ScaleQuestionWidget(question: question, onDone: (_) {})),
+      setup(
+        ScaleQuestionWidget(
+          question: question,
+          initialAnswer: question.constructAnswer(3),
+          onDone: (_) {},
+        ),
+      ),
     );
     await tester.pumpAndSettle();
 
@@ -481,7 +552,13 @@ void main() {
   ) async {
     final question = scale()..annotations.add(annotation(4, 'Moderate pain'));
     await tester.pumpWidget(
-      setup(ScaleQuestionWidget(question: question, onDone: (_) {})),
+      setup(
+        ScaleQuestionWidget(
+          question: question,
+          initialAnswer: question.constructAnswer(question.initial),
+          onDone: (_) {},
+        ),
+      ),
     );
     await tester.pumpAndSettle();
     final slider = find.byType(Slider);
@@ -541,7 +618,13 @@ void main() {
         annotation(5, 'Pain that sometimes interferes with daily activities'),
       ]);
     await tester.pumpWidget(
-      setup(ScaleQuestionWidget(question: question, onDone: (_) {})),
+      setup(
+        ScaleQuestionWidget(
+          question: question,
+          initialAnswer: question.constructAnswer(question.initial),
+          onDone: (_) {},
+        ),
+      ),
     );
     await tester.pumpAndSettle();
     final slider = find.byType(Slider);
@@ -572,7 +655,11 @@ void main() {
         ];
       await tester.pumpWidget(
         setup(
-          ScaleQuestionWidget(question: question, onDone: (_) {}),
+          ScaleQuestionWidget(
+            question: question,
+            initialAnswer: question.constructAnswer(question.initial),
+            onDone: (_) {},
+          ),
           width: width,
           textScale: 2,
         ),
@@ -610,7 +697,13 @@ void main() {
       ];
     final answers = <Answer>[];
     await tester.pumpWidget(
-      setup(ScaleQuestionWidget(question: question, onDone: answers.add)),
+      setup(
+        ScaleQuestionWidget(
+          question: question,
+          initialAnswer: question.constructAnswer(question.initial),
+          onDone: answers.add,
+        ),
+      ),
     );
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.byTooltip('About this scale'));
@@ -694,7 +787,13 @@ void main() {
         ..annotations = [];
       final answers = <Answer>[];
       await tester.pumpWidget(
-        setup(ScaleQuestionWidget(question: question, onDone: answers.add)),
+        setup(
+          ScaleQuestionWidget(
+            question: question,
+            initialAnswer: question.constructAnswer(question.initial),
+            onDone: answers.add,
+          ),
+        ),
       );
       await tester.pumpAndSettle();
       expectSelected(tester, range.text);
@@ -832,7 +931,11 @@ void main() {
         );
       await tester.pumpWidget(
         setup(
-          ScaleQuestionWidget(question: question, onDone: (_) {}),
+          ScaleQuestionWidget(
+            question: question,
+            initialAnswer: question.constructAnswer(question.initial),
+            onDone: (_) {},
+          ),
           locale: Locale(locale),
         ),
       );
