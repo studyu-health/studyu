@@ -21,8 +21,14 @@ class const StudyMonitorTable({
       items: studyMonitorItems,
       sortColumnPredicates: [
         (a, b) => a.participantId.compareTo(b.participantId),
-        (a, b) =>
-            a.inviteCode != null ? a.inviteCode!.compareTo(b.inviteCode!) : 0,
+        (a, b) {
+          final aCode = a.inviteCode;
+          final bCode = b.inviteCode;
+          if (aCode == null && bCode == null) return 0;
+          if (aCode == null) return 1;
+          if (bCode == null) return -1;
+          return aCode.compareTo(bCode);
+        },
         (a, b) => b.startedAt.compareTo(a.startedAt),
         (a, b) => b.lastActivityAt.compareTo(a.lastActivityAt),
         (a, b) => a.currentDayOfStudy.compareTo(b.currentDayOfStudy),

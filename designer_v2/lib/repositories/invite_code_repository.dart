@@ -329,8 +329,25 @@ class InviteCodeRepositoryDelegate({
   }
 
   @override
-  Future<void> delete(StudyInvite model) {
-    return apiClient.deleteStudyInvite(model);
+  Future<void> delete(StudyInvite model) async {
+    await apiClient.deleteStudyInvite(model);
+    final currentStudy = studyRepository.get(study.id)?.model ?? study;
+    final participants = currentStudy.participants;
+    if (participants == null) return;
+    final deletedCode = StudyInvite.normalizeCode(model.code);
+    var changed = false;
+    for (final participant in participants) {
+      final participantCode = participant.inviteCode;
+      if (participantCode != null &&
+          StudyInvite.normalizeCode(participantCode) == deletedCode) {
+        participant.inviteCode = null;
+        changed = true;
+      }
+    }
+    if (changed) {
+      studyRepository.upsertLocally(currentStudy);
+      studyRepository.emitUpdate();
+    }
   }
 
   @override
