@@ -67,14 +67,17 @@ class _PendingStudy(var Completer<Study> saved) extends Study {
   }
 }
 
-class _NewStudyDelegate(final Study study, {final Study? persisted})
-    extends Fake
-    implements IModelRepositoryDelegate<Study> {
+class _NewStudyDelegate(
+  final Study study, {
+  final Study? persisted,
+  final Object? fetchError,
+}) extends Fake implements IModelRepositoryDelegate<Study> {
   @override
   Study createNewInstance() => study;
 
   @override
   Future<Study> fetch(String id) async {
+    if (fetchError != null) throw fetchError!;
     if (persisted?.id == id) return persisted!;
     throw StudyNotFoundException();
   }
@@ -299,6 +302,36 @@ void main() {
         expect(other.saveCount, 0);
       },
     );
+
+    test('retry does not write again when the draft lookup fails', () async {
+      final saved = Completer<Study>();
+      final study = _PendingStudy(saved);
+      final openedStudies = <String>[];
+      final h = _Harness(newStudy: study, onDispatch: openedStudies.add);
+      final notifications = h.container.read(notificationServiceProvider);
+      addTearDown(notifications.dispose);
+      final creation = h.controller.onClickNewStudy();
+      saved.completeError(StateError('response lost'));
+      await creation;
+
+      when(
+        h.studyRepo.delegate,
+      ).thenReturn(_NewStudyDelegate(study, fetchError: StateError('offline')));
+      final notification = notifications.watchNotifications().first;
+      await h.controller.onClickNewStudy();
+      expect(
+        (await notification).message,
+        'The study could not be created. Please try again.',
+      );
+      expect(study.saveCount, 1);
+      expect(openedStudies, isEmpty);
+
+      when(h.studyRepo.delegate)
+          .thenReturn(_NewStudyDelegate(study, persisted: study));
+      await h.controller.onClickNewStudy();
+      expect(study.saveCount, 1);
+      expect(openedStudies, [study.id]);
+    });
 
     test('ignores repeated creation clicks while saving', () async {
       final saved = Completer<Study>();
