@@ -67,6 +67,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(tester.takeException(), isNull);
+        await h.expectStagedPhotoKept(tester);
         expect(find.text(h.loc.photo_captured), findsOneWidget);
         final payload = h
             .getQuestionnaire(tester)
@@ -82,11 +83,13 @@ void main() {
     final h = _PhotoTaskHarness();
     await h.pump(tester);
     await h.capture(tester);
+    await h.expectStagedPhotoKept(tester);
     final questionnaire = h.getQuestionnaire(tester);
     final replacement = Study.fromJson(h.study.toJson())
       ..title = 'Updated study';
     h.appState.updateStudy(replacement);
     await tester.pumpAndSettle();
+    await h.expectStagedPhotoKept(tester);
 
     expect(h.getQuestionnaire(tester), same(questionnaire));
     final payload = questionnaire.validateSyncAndBuildPayload();
@@ -153,16 +156,22 @@ void main() {
     task.questions.questions.single.prompt = 'Updated photo question';
     h.appState.updateStudy(replacement);
     await tester.pumpAndSettle();
+    await h.settleFileOperations(tester);
+    h.stagePhoto();
     await tester.tap(find.text('Return captured photo'));
     await tester.pumpAndSettle();
+    await h.settleFileOperations(tester);
 
     expect(tester.takeException(), isNull);
+    expect(File(h.image.localFilePath).existsSync(), isFalse);
     expect(find.text(h.loc.take_a_photo), findsOneWidget);
     expect(h.getQuestionnaire(tester).validateSyncAndBuildPayload(), isNull);
   });
 }
 
 class _PhotoTaskHarness() {
+  static const photoBytes = [1, 2, 3];
+
   late AppState appState;
   late Study study;
   late ImageCapturingQuestion question;
@@ -185,7 +194,11 @@ class _PhotoTaskHarness() {
     study = Study('test-study', 'test-owner')..observations = [task];
     appState = AppState()
       ..activeSubject = StudySubject.fromStudy(study, 'test-user', [], null);
-    image = FutureBlobFile(path.join(directory.path, 'photo.jpg'), 'photo.jpg');
+    image = FutureBlobFile(
+      path.join(directory.path, 'multimodal-temp', 'staging_photo.jpg'),
+      'photo.jpg',
+    );
+    stagePhoto();
     final instance = TaskInstance(
       task,
       task.schedule.completionPeriods.single.id,
@@ -234,6 +247,24 @@ class _PhotoTaskHarness() {
     );
     await tester.pumpAndSettle();
     loc = AppLocalizations.of(tester.element(find.byType(TaskScreen)))!;
+  }
+
+  void stagePhoto() => File(image.localFilePath).writeAsBytesSync(photoBytes);
+
+  Future<void> settleFileOperations(WidgetTester tester) async {
+    for (var i = 0; i < 20; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 5)),
+      );
+      await tester.pump();
+    }
+  }
+
+  Future<void> expectStagedPhotoKept(WidgetTester tester) async {
+    await settleFileOperations(tester);
+    final file = File(image.localFilePath);
+    expect(file.existsSync(), isTrue);
+    expect(file.readAsBytesSync(), photoBytes);
   }
 
   QuestionnaireWidgetState getQuestionnaire(WidgetTester tester) =>

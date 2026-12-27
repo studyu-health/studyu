@@ -43,11 +43,11 @@ class _FitbitQuestionWidgetState() extends State<FitbitQuestionWidget> {
         context.read<AppState>().activeSubject!,
       );
 
+      if (!mounted) return;
       setState(() {
         value = data;
         _isLoading = false;
       });
-      if (!mounted) return;
       if (data.isEmpty) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -61,10 +61,10 @@ class _FitbitQuestionWidgetState() extends State<FitbitQuestionWidget> {
 
       widget.onDone(widget.question.constructAnswer(value));
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         _isLoading = false;
       });
-      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(

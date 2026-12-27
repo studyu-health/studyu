@@ -157,6 +157,7 @@ class _AudioRecordingQuestionWidgetState()
     });
     try {
       final hasPermission = await _audioRecorder.hasPermission();
+      if (!mounted) return;
 
       if (!hasPermission) {
         debugPrint('No permission to record audio');
@@ -167,12 +168,14 @@ class _AudioRecordingQuestionWidgetState()
       final storage = TemporaryStorageHandler(studyId, userId);
       const config = RecordConfig(numChannels: 1);
       _recordedFile = await storage.getStagingAudio();
+      if (!mounted) return;
 
       if (_recordedFile == null) {
         throw ArgumentError('Staging audio file is null');
       }
 
       await _audioRecorder.start(config, path: _recordedFile!.localFilePath);
+      if (!mounted) return;
       _startTimer();
     } catch (e) {
       debugPrint('Error starting recording: $e');
@@ -189,6 +192,7 @@ class _AudioRecordingQuestionWidgetState()
     try {
       _timer?.cancel();
       final recordedFilePath = await _audioRecorder.stop();
+      if (!mounted) return;
       final recordedFile = _recordedFile;
       if (recordedFile == null) {
         throw ArgumentError('Recorded file is null');
