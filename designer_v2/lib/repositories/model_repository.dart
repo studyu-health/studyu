@@ -161,7 +161,7 @@ abstract class ModelRepository<T>(
     final existingWrappedModel = get(modelId);
     existingWrappedModel?.markAsLoading();
 
-    late final WrappedModel<T>? wrappedModel;
+    WrappedModel<T>? wrappedModel = existingWrappedModel;
     try {
       final model = await delegate.fetch(modelId);
       wrappedModel = upsertLocally(model);

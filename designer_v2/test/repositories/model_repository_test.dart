@@ -65,6 +65,30 @@ void main() {
     },
   );
 
+  test(
+    'watch reports one original error when a cached refetch fails',
+    () async {
+      final fetched = Completer<_Model>();
+      final repository = _Repository(_Delegate(fetchResult: fetched.future));
+      addTearDown(repository.dispose);
+      final cached = repository.upsertLocally(const _Model('study'))
+        ..markAsFetched();
+      final errors = <Object>[];
+      final subscription = repository
+          .watch('study')
+          .listen((_) {}, onError: (Object error) => errors.add(error));
+      addTearDown(subscription.cancel);
+
+      final error = StateError('offline');
+      fetched.completeError(error);
+      await Future<void>.delayed(Duration.zero);
+
+      expect(errors, [same(error)]);
+      expect(cached.asyncValue.error, same(error));
+      expect(await repository.fetch('study'), same(cached));
+    },
+  );
+
   test('watch emits the fetched model on success', () async {
     final repository = _Repository(_Delegate());
     addTearDown(repository.dispose);
