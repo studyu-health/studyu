@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:studyu_app/util/cache.dart';
+import 'package:studyu_core/core.dart';
 import 'package:studyu_flutter_common/studyu_flutter_common.dart';
 
 const storageChannel = MethodChannel(
@@ -124,5 +125,91 @@ void main() {
     expect(error.toString(), isNot(contains('private-subject-data')));
     expect(logs.join('\n'), contains('Failed to parse cached subject'));
     expect(logs.join('\n'), isNot(contains('private-subject-data')));
+  });
+
+  test('synchronize clears a stale cached invite code from remote', () async {
+    final values = <String, String>{};
+    var writeCount = 0;
+    messenger.setMockMethodCallHandler(storageChannel, (call) async {
+      final arguments = call.arguments as Map;
+      final key = arguments['key'] as String?;
+      return switch (call.method) {
+        'containsKey' => values.containsKey(key),
+        'read' => values[key],
+        'write' => (() {
+          writeCount += 1;
+          values[key!] = arguments['value'] as String;
+          return null;
+        })(),
+        'delete' => values.remove(key),
+        _ => null,
+      };
+    });
+
+    final study = Study('study-1', 'owner-1');
+    final progress = SubjectProgress(
+      subjectId: 'subject-1',
+      interventionId: 'intervention-a',
+      taskId: 'task-1',
+      resultType: 'bool',
+      result: Result<bool>.app(type: 'bool', periodId: 'p1', result: true),
+    )..completedAt = DateTime.utc(2026, 12, 2, 10);
+    final localSubject =
+        StudySubject.fromStudy(study, 'user-1', const [], 'CODE-1')
+          ..id = 'subject-1'
+          ..startedAt = DateTime.utc(2026, 12)
+          ..progress = [progress];
+
+    await Cache.storeSubject(localSubject);
+    final remoteSubject = StudySubject.fromJson(localSubject.toFullJson())
+      ..inviteCode = null;
+    final writesBeforeSync = writeCount;
+    final logs = <String>[];
+
+    final synced = await runZoned(
+      () => Cache.synchronize(remoteSubject),
+      zoneSpecification: ZoneSpecification(
+        print: (_, _, _, line) => logs.add(line),
+      ),
+    );
+
+    expect(synced.inviteCode, isNull);
+    expect(synced.progress, hasLength(1));
+    expect((await Cache.loadSubject()).inviteCode, isNull);
+    expect(writeCount, writesBeforeSync + 1);
+    expect(logs.join('\n'), isNot(contains('cannot be merged')));
+  });
+
+  test('synchronize skips cache rewrite when local and remote match', () async {
+    final values = <String, String>{};
+    var writeCount = 0;
+    messenger.setMockMethodCallHandler(storageChannel, (call) async {
+      final arguments = call.arguments as Map;
+      final key = arguments['key'] as String?;
+      return switch (call.method) {
+        'containsKey' => values.containsKey(key),
+        'read' => values[key],
+        'write' => (() {
+          writeCount += 1;
+          values[key!] = arguments['value'] as String;
+          return null;
+        })(),
+        'delete' => values.remove(key),
+        _ => null,
+      };
+    });
+
+    final study = Study('study-1', 'owner-1');
+    final subject = StudySubject.fromStudy(study, 'user-1', const [], 'CODE-1')
+      ..id = 'subject-1'
+      ..startedAt = DateTime.utc(2026, 12);
+    await Cache.storeSubject(subject);
+    final remoteSubject = StudySubject.fromJson(subject.toFullJson());
+    final writesBeforeSync = writeCount;
+
+    final synced = await Cache.synchronize(remoteSubject);
+
+    expect(synced, same(remoteSubject));
+    expect(writeCount, writesBeforeSync);
   });
 }

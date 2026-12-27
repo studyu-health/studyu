@@ -14,7 +14,10 @@ class Cache() {
   static Future<void> storeSubject(StudySubject? subject) async {
     // debugPrint("Store subject in cache");
     if (subject == null) return;
-    SecureStorage.write(cacheSubjectKey, jsonEncode(subject.toFullJson()));
+    await SecureStorage.write(
+      cacheSubjectKey,
+      jsonEncode(subject.toFullJson()),
+    );
     assert(subject == (await loadSubject()));
   }
 
@@ -107,8 +110,18 @@ class Cache() {
       return remoteSubject;
     }
     final localSubject = await loadSubject(backupSubject: remoteSubject);
+    final inviteCodeSynced =
+        localSubject.inviteCode != remoteSubject.inviteCode;
+    if (inviteCodeSynced) {
+      localSubject.inviteCode = remoteSubject.inviteCode;
+    }
     // local and remote subject are equal, nothing to synchronize
-    if (localSubject == remoteSubject) return remoteSubject;
+    if (localSubject == remoteSubject) {
+      if (inviteCodeSynced) {
+        await Cache.storeSubject(remoteSubject);
+      }
+      return remoteSubject;
+    }
     // remote subject belongs to a different study
     if (!isDebugMode &&
         remoteSubject.startedAt!.isAfter(localSubject.startedAt!)) {
