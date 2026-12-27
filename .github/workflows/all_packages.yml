@@ -71,6 +71,21 @@ jobs:
       - name: Run Test
         run: dart run melos run test:coverage --no-select
 
+      - name: Verify timeline dates across the autumn clock change
+        working-directory: app
+        env:
+          TZ: Europe/Berlin
+        run: flutter test --no-pub test/screens/study/dashboard/intervention_blinding_test.dart
+
+      - name: Check Designer form semantics in Chrome
+        working-directory: designer_v2
+        run: >-
+          flutter test --no-pub --platform chrome
+          test/features/design/enrollment/enrollment_type_semantics_test.dart
+          test/features/design/info/study_info_fields_semantics_test.dart
+          test/features/design/measurements/survey/survey_form_view_semantics_test.dart
+          test/features/design/questionnaire/question_form_view_semantics_test.dart
+
       - name: Upload Sonar coverage artifact
         uses: actions/upload-artifact@v7
         with:

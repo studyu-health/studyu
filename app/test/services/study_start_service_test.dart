@@ -2,13 +2,18 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:provider/provider.dart';
+import 'package:studyu_app/app_router.dart';
 import 'package:studyu_app/l10n/app_localizations.dart';
 import 'package:studyu_app/models/app_state.dart';
 import 'package:studyu_app/screens/app_onboarding/terms.dart';
+import 'package:studyu_app/screens/study/dashboard/dashboard.dart';
+import 'package:studyu_app/screens/study/dashboard/task_overview_tab/task_overview.dart';
 import 'package:studyu_app/services/study_start_service.dart';
 import 'package:studyu_core/core.dart';
 import 'package:supabase/supabase.dart';
@@ -41,6 +46,78 @@ void main() {
     respond = (request) =>
         http.Response('[${request.body}]', 201, request: request);
   });
+
+  for (final status in [StudyStatus.running, StudyStatus.draft]) {
+    testWidgets('preview opens today’s tasks for $status', (tester) async {
+      const storage = MethodChannel(
+        'plugins.it_nomads.com/flutter_secure_storage',
+      );
+      final values = <String, String>{};
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(storage, (call) async {
+        final args = call.arguments as Map;
+        final key = args['key'] as String;
+        switch (call.method) {
+          case 'write':
+            values[key] = args['value'] as String;
+          case 'containsKey':
+            return values.containsKey(key);
+          case 'read':
+            return values[key];
+          case 'delete':
+            values.remove(key);
+        }
+        return null;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(storage, null));
+      final study = Study.withId('owner')
+        ..status = status
+        ..interventions = [
+          Intervention('a', 'Tea'),
+          Intervention('b', 'Coffee'),
+        ];
+      final subject = StudySubject.fromStudy(study, 'user', ['a', 'b'], null);
+      final state = AppState()
+        ..activeSubject = subject
+        ..updatePreviewMode(true);
+      final router = GoRouter(
+        routes: [
+          GoRoute(path: '/', builder: (_, _) => const Placeholder()),
+          GoRoute(
+            path: '/dashboard',
+            name: RouteNames.dashboard,
+            builder: (_, _) => const DashboardScreen(),
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+      await tester.pumpWidget(
+        ChangeNotifierProvider.value(
+          value: state,
+          child: MaterialApp.router(
+            routerConfig: router,
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+          ),
+        ),
+      );
+      final started = await StudyStartService.startStudy(
+        tester.element(find.byType(Placeholder)),
+        subject,
+        currentUserId: () => 'user',
+        fetchSubject: (_) async => subject,
+        initState: (_, _) {},
+      );
+      expect(
+        writes.map((request) => request.method),
+        study.isRunning ? isEmpty : ['POST'],
+      );
+      if (study.isRunning) expect(values, isEmpty);
+      expect(started, isTrue);
+      await tester.pumpAndSettle();
+      expect(find.byType(TaskOverview), findsOneWidget);
+    });
+  }
 
   testWidgets('double tap on terms signs up and saves one subject', (
     tester,
@@ -104,7 +181,11 @@ void main() {
     await tester.pump();
     expect(savedIds, [subjects.single.id]);
     expect(writes, hasLength(1));
-    expect(subjects.single.startedAt, isNotNull);
+    final today = DateTime.now();
+    expect(
+      subjects.single.startedAt,
+      DateTime(today.year, today.month, today.day + 1).toUtc(),
+    );
     expect(state.activeSubject, isNot(same(subjects.single)));
     expect(state.activeSubject, subjects.single);
   });

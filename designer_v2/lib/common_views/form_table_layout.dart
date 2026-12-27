@@ -73,7 +73,7 @@ class const FormTableLayout({
         // change the text color for disabled controls
         child: Theme(
           data: theme.copyWith(
-            textTheme: TextTheme(
+            textTheme: theme.textTheme.copyWith(
               titleMedium: inputTextTheme.merge(stateColorStyle),
             ),
           ),

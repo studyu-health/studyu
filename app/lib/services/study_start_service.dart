@@ -61,17 +61,17 @@ class const StudyStartService._() {
         StudyULogger.warning('Re-stamping unsaved draft with current user');
         subject.userId = userId;
       }
-      // Start study at the next day
+      final trackProgress = state.trackParticipantProgress;
       final now = DateTime.now();
       final previousStartedAt = subject.startedAt;
-      subject.startedAt = DateTime(now.year, now.month, now.day + 1).toUtc();
+      subject.startedAt = state.isPreview
+          ? now.toUtc()
+          : DateTime(now.year, now.month, now.day + 1).toUtc();
       final StudySubject updated;
       try {
-        updated = await _saveAndLoadSubject(
-          subject,
-          state.isPreview,
-          fetchSubject,
-        );
+        updated = trackProgress
+            ? await _saveAndLoadSubject(subject, state.isPreview, fetchSubject)
+            : subject;
         subject.startedAt = updated.startedAt;
       } catch (_) {
         // Keep the draft retryable until the server confirms the start date.
@@ -81,8 +81,10 @@ class const StudyStartService._() {
       if (!context.mounted) return false;
       state.activeSubject = updated;
       (initState ?? (s, c) => s.init(c))(state, context);
-      await Cache.storeSubject(state.activeSubject);
-      await storeActiveSubjectId(updated.id);
+      if (trackProgress) {
+        await Cache.storeSubject(state.activeSubject);
+        await storeActiveSubjectId(updated.id);
+      }
       await PendingDeepLinkService.clearStorage();
       state.clearPendingDeepLink();
       if (!context.mounted) return false;

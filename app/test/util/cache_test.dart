@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:studyu_app/util/cache.dart';
+import 'package:studyu_core/core.dart';
 import 'package:studyu_flutter_common/studyu_flutter_common.dart';
 
 const storageChannel = MethodChannel(
@@ -95,6 +96,44 @@ void main() {
     expect(logs.join('\n'), contains('Failed to parse cached subject'));
     expect(logs.join('\n'), isNot(contains('sentinel-subject-data')));
   });
+
+  for (final value in [
+    '[]',
+    'null',
+    '"private-subject-data"',
+    '{"private-subject-data"',
+    null,
+  ]) {
+    test(
+      'rejects invalid cached subject (${value ?? 'missing'}) and keeps the remote subject',
+      () async {
+        messenger.setMockMethodCallHandler(storageChannel, (call) async {
+          return switch (call.method) {
+            'containsKey' => true,
+            'read' => value,
+            _ => fail('Unexpected storage call: ${call.method}'),
+          };
+        });
+        final remote = StudySubject.fromStudy(
+          Study.withId('owner'),
+          'user',
+          [],
+          null,
+        );
+        await expectLater(
+          Cache.loadSubject(),
+          throwsA(
+            isA<Exception>().having(
+              (e) => e.toString(),
+              'message',
+              isNot(contains('private-subject-data')),
+            ),
+          ),
+        );
+        expect(await Cache.synchronize(remote), same(remote));
+      },
+    );
+  }
 
   test('does not expose the contents of malformed cached JSON', () async {
     messenger.setMockMethodCallHandler(storageChannel, (call) async {

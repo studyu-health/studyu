@@ -5,11 +5,11 @@ import 'package:studyu_app/l10n/app_localizations.dart';
 import 'package:studyu_app/widgets/debug_information_card.dart';
 
 void main() {
-  testWidgets('shows the copy result inside a dialog', (tester) async {
+  Future<void> checkFailure(WidgetTester tester, Exception error) async {
     final messenger = tester.binding.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
       if (call.method == 'Clipboard.setData') {
-        throw PlatformException(code: 'copy_fail');
+        throw error;
       }
       return null;
     });
@@ -54,5 +54,13 @@ void main() {
       ),
       findsOneWidget,
     );
+  }
+
+  testWidgets('shows a platform error inside the dialog', (tester) async {
+    await checkFailure(tester, PlatformException(code: 'copy_fail'));
+  });
+
+  testWidgets('reports a missing clipboard handler', (tester) async {
+    await checkFailure(tester, MissingPluginException());
   });
 }

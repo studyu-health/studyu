@@ -25,10 +25,11 @@ class Cache() {
       final Map<String, dynamic> cachedSubject;
       try {
         cachedSubject = jsonDecode(cachedSubjectStr!) as Map<String, dynamic>;
-      } on FormatException {
-        // A FormatException quotes the cached JSON, and callers log exceptions.
+      } catch (_) {
+        // Never log the input or the decoder error. No progress can be recovered.
         StudyULogger.warning("Failed to parse cached subject");
-        throw Exception("Cached subject is not valid JSON");
+        if (backupSubject != null) return backupSubject;
+        throw Exception("Cached subject is not a JSON object");
       }
       try {
         return StudySubject.fromJson(cachedSubject);
