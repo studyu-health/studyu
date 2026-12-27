@@ -7,9 +7,10 @@ import 'package:studyu_app/l10n/app_localizations.dart';
 import 'package:studyu_app/screens/study/onboarding/invite_qr_scanner.dart';
 
 class _FakeMobileScannerPlatform({
-  final Object? startError,
+  var Object? startError,
   final bool hangOnStart = false,
 }) extends MobileScannerPlatform {
+  int starts = 0;
   final _barcodes = StreamController<BarcodeCapture?>.broadcast();
   final _torch = StreamController<TorchState>.broadcast();
   final _zoom = StreamController<double>.broadcast();
@@ -25,6 +26,7 @@ class _FakeMobileScannerPlatform({
 
   @override
   Future<MobileScannerViewAttributes> start(StartOptions startOptions) {
+    starts++;
     if (hangOnStart) {
       return Completer<MobileScannerViewAttributes>().future;
     }
@@ -155,4 +157,72 @@ void main() {
       expect(find.byType(InviteQrScannerScreen), findsNothing);
     });
   }
+
+  Future<void> changeLifecycle(
+    WidgetTester tester,
+    List<AppLifecycleState> states,
+  ) async {
+    for (final state in states) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    await tester.pumpAndSettle();
+  }
+
+  const permissionDialog = [
+    AppLifecycleState.inactive,
+    AppLifecycleState.resumed,
+  ];
+  const visitToSettings = [
+    AppLifecycleState.inactive,
+    AppLifecycleState.hidden,
+    AppLifecycleState.paused,
+    AppLifecycleState.hidden,
+    AppLifecycleState.inactive,
+    AppLifecycleState.resumed,
+  ];
+
+  testWidgets('starts the camera after access was granted in Settings', (
+    tester,
+  ) async {
+    final platform = _FakeMobileScannerPlatform(
+      startError: const MobileScannerException(
+        errorCode: MobileScannerErrorCode.permissionDenied,
+      ),
+    );
+    MobileScannerPlatform.instance = platform;
+    final deniedMessage = lookupAppLocalizations(const Locale('en'))
+        .camera_access_denied;
+    await tester.pumpWidget(_wrapScanner());
+    await tester.tap(find.text('Scan'));
+    await tester.pumpAndSettle();
+    expect(platform.starts, 1);
+
+    await changeLifecycle(tester, permissionDialog);
+    expect(platform.starts, 1);
+    expect(find.text(deniedMessage), findsOneWidget);
+
+    platform.startError = null;
+    await changeLifecycle(tester, visitToSettings);
+    expect(platform.starts, 2);
+    expect(find.text(deniedMessage), findsNothing);
+    expect(find.byKey(const ValueKey('qr_scanner_viewfinder')), findsOneWidget);
+  });
+
+  testWidgets('does not start the camera twice while it starts', (
+    tester,
+  ) async {
+    final platform = _FakeMobileScannerPlatform(hangOnStart: true);
+    MobileScannerPlatform.instance = platform;
+    await tester.pumpWidget(_wrapScanner());
+    await tester.tap(find.text('Scan'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    for (final state in visitToSettings) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(platform.starts, 1);
+    expect(find.text('Starting camera…'), findsOneWidget);
+  });
 }

@@ -25,6 +25,7 @@ class _InviteQrScannerScreenState()
   Timer? _webHintTimer;
   bool _showWebHint = false;
   bool _hasResult = false;
+  bool _wasInBackground = false;
 
   @override
   void initState() {
@@ -50,7 +51,8 @@ class _InviteQrScannerScreenState()
   }
 
   Future<void> _startScanner() async {
-    if (!mounted || !_ownsController || _controller.value.isRunning) return;
+    if (!mounted || !_ownsController) return;
+    if (_controller.value.isRunning || _controller.value.isStarting) return;
     try {
       await _controller.start();
     } on MobileScannerException catch (error) {
@@ -69,16 +71,19 @@ class _InviteQrScannerScreenState()
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (!_ownsController || !_controller.value.hasCameraPermission) return;
+    final hasPermission = _controller.value.hasCameraPermission;
     switch (state) {
       case AppLifecycleState.detached:
+        return;
       case AppLifecycleState.hidden:
       case AppLifecycleState.paused:
-        return;
+        _wasInBackground = true;
       case AppLifecycleState.resumed:
-        unawaited(_startScanner());
+        // The permission dialog also resumes the app. Do not ask again after it.
+        if (hasPermission || _wasInBackground) unawaited(_startScanner());
+        _wasInBackground = false;
       case AppLifecycleState.inactive:
-        unawaited(_controller.stop());
+        if (hasPermission) unawaited(_controller.stop());
     }
   }
 
