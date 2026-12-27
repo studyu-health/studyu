@@ -56,7 +56,7 @@ void main() {
         await tester.tapAt(start);
         await tester.pumpAndSettle();
         expect(answers, [1]);
-        expect(theme().thumbShape, isA<RoundSliderThumbShape>());
+        expect(theme().thumbShape, isA<HandleThumbShape>());
         expect(
           tester.widget<Slider>(slider).semanticFormatterCallback!(1),
           '1',
@@ -106,7 +106,7 @@ void main() {
     expect(hint, findsNothing);
     expect(
       SliderTheme.of(tester.element(find.byType(Slider))).thumbShape,
-      isA<RoundSliderThumbShape>(),
+      isA<HandleThumbShape>(),
     );
   });
 

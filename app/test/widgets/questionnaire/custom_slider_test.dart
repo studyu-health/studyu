@@ -322,6 +322,7 @@ void main() {
           initialAnswer: question.constructAnswer(question.initial),
           onDone: (_) {},
         ),
+        width: 480,
       ),
     );
     await tester.pumpAndSettle();
@@ -426,6 +427,71 @@ void main() {
       }
       expect(tester.takeException(), isNull);
     }
+  });
+
+  testWidgets('a 0 to 5 gradient shows the selected maximum above the handle', (
+    tester,
+  ) async {
+    final question = scale()
+      ..prompt = 'Rate your pain.'
+      ..maximum = 5
+      ..minColor = Colors.deepPurple.toARGB32()
+      ..annotations = [
+        annotation(0, 'no pain'),
+        annotation(5, 'Worst pain I can imagine'),
+      ];
+    final answers = <Answer>[];
+    await tester.pumpWidget(
+      setup(
+        QuestionContainer(
+          question: question,
+          index: 0,
+          onDone: (answer, _) => answers.add(answer),
+        ),
+        width: 412,
+        theme: studyu.theme,
+      ),
+    );
+    expect(find.byKey(const ValueKey('slider_selected_value')), findsNothing);
+    final header = tester.widget<QuestionHeader>(find.byType(QuestionHeader));
+    expect(
+      header.promptStyle,
+      Theme.of(tester.element(find.byType(QuestionHeader)))
+          .textTheme
+          .bodyMedium,
+    );
+    final slider = find.byType(Slider);
+    await tester.tapAt(tester.getRect(slider).centerRight - const Offset(1, 0));
+    await tester.pumpAndSettle();
+    expect(answers.single.response, 5);
+    expectSelected(tester, '5/5');
+    final theme = SliderTheme.of(tester.element(slider));
+    expect(theme.thumbShape, isA<HandleThumbShape>());
+    expect(theme.thumbColor, Colors.white);
+    expect(tester.widget<Slider>(slider).divisions, 5);
+    expect(sliderLabel('0'), findsOneWidget);
+    expect(sliderLabel('5'), findsOneWidget);
+    expect(find.byTooltip('About this scale'), findsNothing);
+  });
+
+  testWidgets('long endpoint words use full rows at normal text size', (
+    tester,
+  ) async {
+    final question = scale()
+      ..annotations = [
+        annotation(0, 'Nie'),
+        annotation(10, 'Schmerzempfindung'),
+      ];
+    await tester.pumpWidget(
+      setup(ScaleQuestionWidget(question: question, onDone: (_) {})),
+    );
+    expect(
+      tester.getTopLeft(find.text('Schmerzempfindung')).dy,
+      greaterThanOrEqualTo(tester.getBottomLeft(find.text('Nie')).dy),
+    );
+    await tester.tap(find.text('10'));
+    await tester.pumpAndSettle();
+    expectSelected(tester, '10/10');
   });
 
   testWidgets('short labels stay on one line before and after selection', (
@@ -602,6 +668,7 @@ void main() {
       await tester.pumpWidget(
         setup(
           ScaleQuestionWidget(question: scale(), onDone: (_) {}),
+          width: 480,
           direction: direction,
           trackShape: track,
         ),
@@ -984,6 +1051,7 @@ void main() {
       await tester.pumpWidget(
         setup(
           ScaleQuestionWidget(question: question, onDone: (_) {}),
+          width: 480,
           direction: direction,
         ),
       );

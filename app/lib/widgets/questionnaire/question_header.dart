@@ -4,6 +4,7 @@ import 'package:studyu_app/widgets/html_text.dart';
 class const QuestionHeader({
   super.key,
   final String? prompt,
+  final TextStyle? promptStyle,
   final String? subtitle,
   final String? rationale,
 }) extends StatelessWidget {
@@ -28,7 +29,7 @@ class const QuestionHeader({
       children: [
         HtmlText(
           prompt,
-          style: theme.textTheme.titleMedium,
+          style: promptStyle ?? theme.textTheme.titleMedium,
           customStylesBuilder: (element) => element.localName == 'p'
               ? {
                   'margin': '0',

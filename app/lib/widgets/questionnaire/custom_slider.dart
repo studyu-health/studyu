@@ -129,9 +129,8 @@ class const CustomSlider({
 
     final minNumber = numberFormat.format(minValue);
     final maxNumber = numberFormat.format(maxValue);
-    final numberStyle = theme.textTheme.labelLarge!;
-    final minNumberSize = measure(minNumber, numberStyle);
-    final maxNumberSize = measure(maxNumber, numberStyle);
+    final minNumberSize = measure(minNumber, labelStyle);
+    final maxNumberSize = measure(maxNumber, labelStyle);
     final widestNumber = minNumberSize.width > maxNumberSize.width
         ? minNumberSize.width
         : maxNumberSize.width;
@@ -211,7 +210,6 @@ class const CustomSlider({
         final columnWidth = (constraints.maxWidth - 2 * trackPadding - 24) / 2;
         final stackEndpoints =
             hasEndpointLabels &&
-            textScaler.scale(labelStyle.fontSize!) > labelStyle.fontSize! &&
             [minValue!, maxValue!].any(
               (number) => annotationFor(number)
                   .split(RegExp(r'\s+'))
@@ -294,9 +292,12 @@ class const CustomSlider({
                     : activeColor,
                 activeTickMarkColor: value == null ? inactiveTick : null,
                 inactiveTickMarkColor: value == null ? inactiveTick : null,
+                thumbSize: theme.useMaterial3
+                    ? null
+                    : const WidgetStatePropertyAll(Size(4, 44)),
                 thumbShape: value == null
                     ? SliderComponentShape.noThumb
-                    : const RoundSliderThumbShape(enabledThumbRadius: 15),
+                    : const HandleThumbShape(),
                 overlayColor: value == null
                     ? WidgetStateColor.resolveWith(
                         (states) => states.contains(WidgetState.focused)
@@ -343,7 +344,7 @@ class const CustomSlider({
                           onTap: selectLabel(number),
                           child: Text(
                             numberFormat.format(number),
-                            style: numberStyle,
+                            style: labelStyle,
                           ),
                         ),
                       ),
@@ -373,7 +374,7 @@ class const CustomSlider({
                                         ? FontWeight.bold
                                         : FontWeight.normal,
                                   )
-                                : numberStyle,
+                                : labelStyle,
                             textAlign: TextAlign.center,
                           ),
                         ),
