@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mockito/mockito.dart';
 import 'package:studyu_core/core.dart';
+import 'package:studyu_designer_v2/common_views/primary_button.dart';
 import 'package:studyu_designer_v2/features/dialogs/publish/study_publish_dialog_confirm.dart';
 import 'package:studyu_designer_v2/features/study/settings/study_settings_form_controller.dart';
 import 'package:studyu_designer_v2/features/study/study_controller.dart';
@@ -15,7 +16,14 @@ import 'package:studyu_designer_v2/localization/app_localizations_en.dart';
 import 'package:studyu_designer_v2/localization/app_translation.dart';
 import 'package:studyu_designer_v2/repositories/study_repository_interface.dart';
 
-class _Repository() extends Mock implements IStudyRepository;
+class _Repository() extends Mock implements IStudyRepository {
+  Study? launchedStudy;
+
+  @override
+  Future<void> launch(Study study) async {
+    launchedStudy = study;
+  }
+}
 
 class _Controller(final StudyControllerState initialState)
     extends StudyController {
@@ -43,8 +51,13 @@ class const _State(
 void main() {
   setUpAll(() => AppTranslation.setForTesting(AppLocalizationsEn()));
 
-  for (final published in [false, true]) {
-    testWidgets('Launch preserves saved publication $published on rebuild', (
+  for (final (published, sharing, toRegistry, expected) in [
+    (false, ResultSharing.private, true, ResultSharing.private),
+    (true, ResultSharing.public, false, ResultSharing.private),
+    (true, ResultSharing.public, true, ResultSharing.public),
+    (false, ResultSharing.organization, false, ResultSharing.organization),
+  ]) {
+    testWidgets('Launch $sharing with registry $published to $toRegistry', (
       tester,
     ) async {
       await tester.binding.setSurfaceSize(const Size(1000, 1000));
@@ -52,9 +65,7 @@ void main() {
       final study = Study('study', 'owner')
         ..participation = Participation.invite
         ..registryPublished = published
-        ..resultSharing = published
-            ? ResultSharing.public
-            : ResultSharing.private;
+        ..resultSharing = sharing;
       final repository = _Repository();
       final router = GoRouter(routes: []);
       addTearDown(router.dispose);
@@ -85,13 +96,23 @@ void main() {
 
       await showDialog();
       expect(tester.widget<Checkbox>(find.byType(Checkbox)).value, published);
-      expect(form.isPublishedToRegistryResultsControl.value, published);
-      await tester.tap(find.byType(Checkbox));
+      expect(
+        form.isPublishedToRegistryResultsControl.value,
+        sharing == ResultSharing.public,
+      );
+      if (published != toRegistry) {
+        await tester.tap(find.byType(Checkbox));
+      }
       await tester.pump();
       await showDialog();
-      expect(tester.widget<Checkbox>(find.byType(Checkbox)).value, !published);
+      expect(tester.widget<Checkbox>(find.byType(Checkbox)).value, toRegistry);
       expect(study.registryPublished, published);
       await tester.pumpAndSettle();
+
+      await tester.tap(find.byType(PrimaryButton));
+      await tester.pumpAndSettle();
+      expect(repository.launchedStudy!.registryPublished, toRegistry);
+      expect(repository.launchedStudy!.resultSharing, expected);
     });
   }
 }

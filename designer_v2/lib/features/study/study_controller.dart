@@ -59,6 +59,9 @@ class StudyController() extends _$StudyController {
   Future<void> publishStudy({bool toRegistry = false}) async {
     final study = state.studyValueRequired;
     study.registryPublished = toRegistry;
+    if (!toRegistry && study.resultSharing == ResultSharing.public) {
+      study.resultSharing = ResultSharing.private;
+    }
 
     // Remove all invites if study is open
     if (study.participation == Participation.open) {
