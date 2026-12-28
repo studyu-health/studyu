@@ -43,6 +43,13 @@ jobs:
           target: google_apis
           arch: x86_64
           working-directory: app
+          # Flutter sometimes cannot connect to the app on the emulator. Print the
+          # device log and try one more time. The action needs a one-line script.
           script: >-
+            for attempt in 1 2; do
             flutter test integration_test/android/secure_storage_diagnostics_test.dart
-            -d emulator-5554 --dart-define=STUDYU_ENV=.env.dev
+            -d emulator-5554 --dart-define=STUDYU_ENV=.env.dev && exit 0;
+            echo "::warning::Android diagnostics attempt $attempt failed";
+            adb -s emulator-5554 logcat -d -t 500 '*:W' flutter:V;
+            done;
+            exit 1
