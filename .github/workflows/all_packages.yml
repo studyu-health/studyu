@@ -77,6 +77,13 @@ jobs:
           TZ: Europe/Berlin
         run: flutter test --no-pub test/screens/study/dashboard/intervention_blinding_test.dart
 
+      - name: Check cache recovery in Chrome without debug mode
+        working-directory: app
+        run: >-
+          flutter test --no-pub --platform chrome
+          --dart-define=STUDYU_DEBUG_MODE=false
+          test/util/cache_test.dart
+
       - name: Check Designer form semantics in Chrome
         working-directory: designer_v2
         run: >-
