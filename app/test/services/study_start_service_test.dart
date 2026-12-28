@@ -48,7 +48,7 @@ void main() {
   });
 
   for (final status in [StudyStatus.running, StudyStatus.draft]) {
-    testWidgets('preview opens today’s tasks for $status', (tester) async {
+    testWidgets('preview starts and opens tasks for $status', (tester) async {
       const storage = MethodChannel(
         'plugins.it_nomads.com/flutter_secure_storage',
       );
@@ -79,7 +79,8 @@ void main() {
       final subject = StudySubject.fromStudy(study, 'user', ['a', 'b'], null);
       final state = AppState()
         ..activeSubject = subject
-        ..updatePreviewMode(true);
+        ..selectedStudy = study
+        ..isPreview = true;
       final router = GoRouter(
         routes: [
           GoRoute(path: '/', builder: (_, _) => const Placeholder()),
@@ -101,19 +102,25 @@ void main() {
           ),
         ),
       );
-      final started = await StudyStartService.startStudy(
+      Future<bool> start() => StudyStartService.startStudy(
         tester.element(find.byType(Placeholder)),
         subject,
         currentUserId: () => 'user',
         fetchSubject: (_) async => subject,
-        initState: (_, _) {},
+        initState: study.isRunning ? null : (_, _) {},
       );
+      expect(await start(), isTrue);
+      if (study.isRunning) {
+        await tester.pumpAndSettle();
+        router.go('/');
+        await tester.pumpAndSettle();
+        expect(await start(), isTrue);
+      }
       expect(
         writes.map((request) => request.method),
         study.isRunning ? isEmpty : ['POST'],
       );
       if (study.isRunning) expect(values, isEmpty);
-      expect(started, isTrue);
       await tester.pumpAndSettle();
       expect(find.byType(TaskOverview), findsOneWidget);
     });

@@ -31,29 +31,51 @@ class Cache() {
         if (backupSubject != null) return backupSubject;
         throw Exception("Cached subject is not a JSON object");
       }
+      if (backupSubject != null &&
+          (cachedSubject['id'] != backupSubject.id ||
+              (cachedSubject['study_id'] != null &&
+                  cachedSubject['study_id'] != backupSubject.studyId) ||
+              (cachedSubject['user_id'] != null &&
+                  cachedSubject['user_id'] != backupSubject.userId))) {
+        return backupSubject;
+      }
       try {
-        return StudySubject.fromJson(cachedSubject);
+        final subject = StudySubject.fromJson(cachedSubject);
+        if (backupSubject == null ||
+            (cachedSubject['study'] != null &&
+                subject.startedAt != null &&
+                subject.progress.every(
+                  (p) => p.subjectId == subject.id && p.completedAt != null,
+                ))) {
+          return subject;
+        }
       } catch (_) {
         StudyULogger.warning("Failed to parse cached subject");
-        if (backupSubject != null) {
-          // Only take progress from cached subject and rest from backup,
-          // as the cached subject might be outdated or corrupted
-
-          // compare IDs to make sure we are not mixing up subjects
-          // If IDs do not match we should not use the cached subject
-          if (backupSubject.id != cachedSubject['id']) {
-            throw Exception(
-              "Cached subject ID does not match remote subject ID",
-            );
-          }
-          final cachedProgress = (cachedSubject['progress'] as List?)
-              ?.map((e) => SubjectProgress.fromJson(e as Map<String, dynamic>))
-              .toList();
-          backupSubject.progress = cachedProgress ?? backupSubject.progress;
-          return backupSubject;
+        if (backupSubject == null) {
+          throw Exception("No backup subject provided");
         }
-        throw Exception("No backup subject provided");
       }
+
+      final entries = cachedSubject['subject_progress'];
+      if (entries is! List) return backupSubject;
+      final progress = <SubjectProgress>[];
+      final seen = <DateTime>{};
+      for (final entry in entries.whereType<Map<String, dynamic>>()) {
+        if (entry['subject_id'] != backupSubject.id) continue;
+        try {
+          final answer = SubjectProgress.fromJson(entry);
+          final completedAt = answer.completedAt;
+          if (completedAt != null && seen.add(completedAt.toUtc())) {
+            progress.add(answer);
+          }
+        } catch (_) {
+          // Skip this answer without logging participant data or parser errors.
+        }
+      }
+      if (progress.isEmpty) return backupSubject;
+      return StudySubject.fromJson(backupSubject.toJson())
+        ..study = backupSubject.study
+        ..progress = progress;
     } else {
       throw Exception("No cached subject found");
     }
@@ -103,83 +125,51 @@ class Cache() {
 
   static Future<StudySubject> synchronize(StudySubject remoteSubject) async {
     if (isSynchronizing) return remoteSubject;
-    // No local subject found
-    if (!(await SecureStorage.containsKey(cacheSubjectKey))) {
-      return remoteSubject;
-    }
-    final localSubject = await loadSubject(backupSubject: remoteSubject);
-    // local and remote subject are equal, nothing to synchronize
-    if (localSubject == remoteSubject) return remoteSubject;
-    // remote subject belongs to a different study
-    if (!isDebugMode &&
-        remoteSubject.startedAt!.isAfter(localSubject.startedAt!)) {
-      return remoteSubject;
-    }
-
-    debugPrint("Synchronize subject with cache");
     isSynchronizing = true;
-
     try {
-      await uploadBlobFiles();
-
-      // only minimal update
-      // Check if progress has changed
-      if (localSubject.progress.length != remoteSubject.progress.length) {
-        StudyULogger.info("Cache synchronization: Merging progress");
-        /*if (remoteSubject.progress.isNotEmpty) {
-        // sort remote progress list from oldest to newest
-        remoteSubject.progress.sort((a, b) =>
-            a.completedAt.compareTo(b.completedAt));
-        // merge all local progress older than the latest remote progress to remote subject and upload
-        newProgress = localSubject.progress.where((element) =>
-            element.completedAt.isAfter(remoteSubject.progress.last.completedAt)
-        ).toList();
-      } else {
-        newProgress = localSubject.progress;
-      }*/
-        // save new progress
-        final List<SubjectProgress> newProgress = [
-          ...localSubject.progress,
-          ...remoteSubject.progress,
-        ];
-        newProgress.removeWhere(
-          (element) =>
-              localSubject.progress.contains(element) &&
-              remoteSubject.progress.contains(element),
-        );
-        for (final p in newProgress) {
-          await p.save();
-        }
-
-        // merge local and remote progress and remove duplicates
-        final List<SubjectProgress> finalProgress = [
-          ...localSubject.progress,
-          ...remoteSubject.progress,
-        ];
-        final duplicates = <DateTime?>{};
-        finalProgress.retainWhere(
-          (element) => duplicates.add(element.completedAt),
-        );
-        // replace remote progress with our merge
-        remoteSubject.progress = finalProgress;
-        await remoteSubject.save(onlyUpdate: true);
-      } else {
-        // Unable to determine what has changed
-        // We can either drop local or overwrite remote
-        // ... for now do nothing
-        if (!isDebugMode && localSubject.startedAt == remoteSubject.startedAt) {
-          StudyULogger.fatal(
-            "Cache synchronization found local changes that cannot be merged",
-          );
-          StudyULogger.error(
-            "localSubject: ${localSubject.toFullJson()} \nremoteSubject: ${remoteSubject.toFullJson()}",
-          );
-        }
+      if (!(await SecureStorage.containsKey(cacheSubjectKey))) {
+        return remoteSubject;
       }
-    } catch (exception) {
-      StudyULogger.warning(exception);
+      final localSubject = await loadSubject(backupSubject: remoteSubject);
+      if (localSubject == remoteSubject) return remoteSubject;
+      if (!isDebugMode &&
+          remoteSubject.startedAt != null &&
+          localSubject.startedAt != null &&
+          remoteSubject.startedAt!.isAfter(localSubject.startedAt!)) {
+        return remoteSubject;
+      }
+
+      debugPrint("Synchronize subject with cache");
+      final completed = remoteSubject.progress
+          .map((p) => p.completedAt?.toUtc())
+          .toSet();
+      final pending = localSubject.progress
+          .where((p) => completed.add(p.completedAt!.toUtc()))
+          .toList();
+      if (pending.isNotEmpty) {
+        // Keep pending answers in the next cache write even if an upload fails.
+        remoteSubject.progress = [...remoteSubject.progress, ...pending];
+      }
+
+      await uploadBlobFiles();
+      if (pending.isNotEmpty) {
+        StudyULogger.info("Cache synchronization: Merging progress");
+        for (final answer in pending) {
+          await answer.save();
+        }
+        await remoteSubject.save(onlyUpdate: true);
+      } else if (!isDebugMode &&
+          localSubject.startedAt == remoteSubject.startedAt &&
+          localSubject.progress.length == remoteSubject.progress.length) {
+        StudyULogger.fatal(
+          "Cache synchronization found local changes that cannot be merged",
+        );
+      }
+    } catch (_) {
+      StudyULogger.warning("Failed to synchronize cached subject");
+    } finally {
+      isSynchronizing = false;
     }
-    isSynchronizing = false;
     return remoteSubject;
   }
 

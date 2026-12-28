@@ -16,6 +16,9 @@ on:
 permissions:
   contents: read
 
+env:
+  MELOS_SDK_PATH: 'auto'
+
 jobs:
   diagnostics:
     runs-on: ubuntu-latest
