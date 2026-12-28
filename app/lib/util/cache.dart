@@ -39,43 +39,49 @@ class Cache() {
                   cachedSubject['user_id'] != backupSubject.userId))) {
         return backupSubject;
       }
+      // Parse answers separately so one damaged row cannot hide the others.
+      final entries = cachedSubject.remove('subject_progress');
+      StudySubject? subject;
       try {
-        final subject = StudySubject.fromJson(cachedSubject);
-        if (backupSubject == null ||
-            (cachedSubject['study'] != null &&
-                subject.startedAt != null &&
-                subject.progress.every(
-                  (p) => p.subjectId == subject.id && p.completedAt != null,
-                ))) {
-          return subject;
+        if (cachedSubject['study'] != null) {
+          subject = StudySubject.fromJson(cachedSubject);
         }
       } catch (_) {
+        // Never log the input or decoder error.
+      }
+      if (subject == null) {
         StudyULogger.warning("Failed to parse cached subject");
         if (backupSubject == null) {
           throw Exception("No backup subject provided");
         }
       }
 
-      final entries = cachedSubject['subject_progress'];
-      if (entries is! List) return backupSubject;
       final progress = <SubjectProgress>[];
-      final seen = <DateTime>{};
-      for (final entry in entries.whereType<Map<String, dynamic>>()) {
-        if (entry['subject_id'] != backupSubject.id) continue;
-        try {
-          final answer = SubjectProgress.fromJson(entry);
-          final completedAt = answer.completedAt;
-          if (completedAt != null && seen.add(completedAt.toUtc())) {
-            progress.add(answer);
+      if (entries is List) {
+        for (final entry in entries.whereType<Map<String, dynamic>>()) {
+          if (entry['subject_id'] != cachedSubject['id']) continue;
+          try {
+            final answer = SubjectProgress.fromJson(entry);
+            if (answer.completedAt != null) progress.add(answer);
+          } catch (_) {
+            // Skip this answer without logging participant data or parser errors.
           }
-        } catch (_) {
-          // Skip this answer without logging participant data or parser errors.
         }
       }
+      if (backupSubject == null) return subject!..progress = progress;
+      if (subject != null &&
+          subject.startedAt != null &&
+          (entries == null ||
+              (entries is List && entries.length == progress.length))) {
+        return subject..progress = progress;
+      }
       if (progress.isEmpty) return backupSubject;
+      final seen = <DateTime>{};
       return StudySubject.fromJson(backupSubject.toJson())
         ..study = backupSubject.study
-        ..progress = progress;
+        ..progress = progress
+            .where((p) => seen.add(p.completedAt!.toUtc()))
+            .toList();
     } else {
       throw Exception("No cached subject found");
     }

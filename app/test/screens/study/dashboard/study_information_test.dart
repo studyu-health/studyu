@@ -91,7 +91,7 @@ void main() {
     );
   });
 
-  for (final status in [StudyStatus.running, StudyStatus.draft]) {
+  for (final status in StudyStatus.values) {
     testWidgets('participation options in preview for $status', (tester) async {
       final study = Study('study', 'owner')..status = status;
       final subject = StudySubject.fromStudy(study, 'user', [], null)
@@ -116,7 +116,7 @@ void main() {
         ),
       );
       expect(find.text('Study information'), findsOneWidget);
-      final expected = study.isRunning ? findsNothing : findsOneWidget;
+      final expected = study.isDraft ? findsOneWidget : findsNothing;
       expect(find.text('Manage participation'), expected);
       expect(find.text('Leave study'), expected);
       expect(find.text('Leave study and delete my data'), expected);

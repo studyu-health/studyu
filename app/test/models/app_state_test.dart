@@ -10,6 +10,25 @@ void main() {
     null,
   );
 
+  for (final status in [StudyStatus.running, StudyStatus.closed]) {
+    test('debug preview detaches $status and retains Fitbit access', () {
+      final live = subject(status);
+      final credentials = StudyFitbitCredentials(
+        live.studyId,
+        FitbitAuthCredentials(clientId: 'test', clientSecret: 'test'),
+      );
+      live.study.fitbitCredentials = credentials;
+      final state = AppState()..activeSubject = live;
+      expect(state.trackParticipantProgress, isTrue);
+      state.updatePreviewMode(true);
+      expect(state.trackParticipantProgress, isFalse);
+      expect(state.activeSubject, isNot(same(live)));
+      expect(state.activeSubject!.study.fitbitCredentials, same(credentials));
+      state.updatePreviewMode(false);
+      expect(state.activeSubject, same(live));
+    });
+  }
+
   test('tracked preview keeps the live subject', () {
     final live = subject(StudyStatus.draft);
     final state = AppState()..activeSubject = live;
@@ -50,6 +69,7 @@ void main() {
     expect(state.showParticipantRecovery, isTrue);
     state.isPreview = true;
     expect(state.showParticipantRecovery, isFalse);
+    expect(state.trackParticipantProgress, isFalse);
   });
 
   test('preview study can update before a subject is created', () {

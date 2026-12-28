@@ -216,6 +216,29 @@ void main() {
       });
     });
 
+    test(
+      'offline load rejects a missing study without exposing data',
+      () async {
+        cached.remove('study');
+        await expectLater(
+          Cache.loadSubject(),
+          throwsA(
+            isA<Exception>().having(
+              (e) => e.toString(),
+              'message',
+              isNot(contains(remote.id)),
+            ),
+          ),
+        );
+      },
+    );
+
+    test('offline load preserves a valid cache without a start date', () async {
+      cached.remove('started_at');
+      cached['subject_progress'] = [answer(1).toJson(), answer(2).toJson()];
+      expect((await Cache.loadSubject()).toFullJson(), cached);
+    });
+
     for (final field in ['id', 'study_id', 'user_id']) {
       test('ignores a valid subject with a different $field', () async {
         cached[field] = 'other';
@@ -309,8 +332,12 @@ void main() {
           answer(1).toJson(),
           (answer(2)..subjectId = 'other').toJson(),
           (answer(3)..completedAt = null).toJson(),
+          {...answer(4).toJson(), 'completed_at': 'invalid'},
+          answer(5).toJson(),
         ];
-        await Cache.synchronize(await Cache.loadSubject());
+        final local = await Cache.loadSubject();
+        expect(local.progress, [answer(1), answer(5)]);
+        await Cache.synchronize(local);
         expect(writes, isEmpty);
       },
     );

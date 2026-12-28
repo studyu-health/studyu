@@ -81,7 +81,7 @@ void main() {
     );
   });
 
-  for (final status in [StudyStatus.running, StudyStatus.draft]) {
+  for (final status in StudyStatus.values) {
     testWidgets('Next Day updates the preview schedule for $status', (
       tester,
     ) async {
@@ -106,7 +106,7 @@ void main() {
       expect(overview().scheduleToday!.single.task.id, task.id);
       expect(
         writes.map((request) => request.method),
-        status == StudyStatus.running ? isEmpty : ['DELETE', 'POST', 'PATCH'],
+        status == StudyStatus.draft ? ['DELETE', 'POST', 'PATCH'] : isEmpty,
       );
     });
   }

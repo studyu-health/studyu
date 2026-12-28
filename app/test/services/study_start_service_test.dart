@@ -47,7 +47,7 @@ void main() {
         http.Response('[${request.body}]', 201, request: request);
   });
 
-  for (final status in [StudyStatus.running, StudyStatus.draft]) {
+  for (final status in StudyStatus.values) {
     testWidgets('preview starts and opens tasks for $status', (tester) async {
       const storage = MethodChannel(
         'plugins.it_nomads.com/flutter_secure_storage',
@@ -107,10 +107,10 @@ void main() {
         subject,
         currentUserId: () => 'user',
         fetchSubject: (_) async => subject,
-        initState: study.isRunning ? null : (_, _) {},
+        initState: study.isDraft ? (_, _) {} : null,
       );
       expect(await start(), isTrue);
-      if (study.isRunning) {
+      if (!study.isDraft) {
         await tester.pumpAndSettle();
         router.go('/');
         await tester.pumpAndSettle();
@@ -118,9 +118,9 @@ void main() {
       }
       expect(
         writes.map((request) => request.method),
-        study.isRunning ? isEmpty : ['POST'],
+        study.isDraft ? ['POST'] : isEmpty,
       );
-      if (study.isRunning) expect(values, isEmpty);
+      if (!study.isDraft) expect(values, isEmpty);
       await tester.pumpAndSettle();
       expect(find.byType(TaskOverview), findsOneWidget);
     });

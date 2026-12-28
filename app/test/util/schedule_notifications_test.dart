@@ -41,7 +41,7 @@ class _Plugin() extends Fake implements FlutterLocalNotificationsPlugin {
 
 void main() {
   setUpAll(tz.initializeTimeZones);
-  for (final status in [StudyStatus.running, StudyStatus.draft]) {
+  for (final status in StudyStatus.values) {
     testWidgets('preview only replaces reminders when tracked ($status)', (
       tester,
     ) async {
@@ -81,10 +81,10 @@ void main() {
 
       state.updatePreviewMode(true);
       await scheduleNotifications(context);
-      expect(plugin.cancellations, study.isRunning ? 1 : 2);
+      expect(plugin.cancellations, study.isDraft ? 2 : 1);
       expect(
         plugin.reminders,
-        study.isRunning ? original : greaterThan(original),
+        study.isDraft ? greaterThan(original) : original,
       );
     });
   }
