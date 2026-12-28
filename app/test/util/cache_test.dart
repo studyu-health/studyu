@@ -2,11 +2,14 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:studyu_app/screens/app_onboarding/loading_screen.dart';
 import 'package:studyu_app/util/cache.dart';
+import 'package:studyu_app/util/debug_mode.dart';
 import 'package:studyu_core/core.dart';
 import 'package:studyu_flutter_common/studyu_flutter_common.dart';
 import 'package:supabase/supabase.dart';
@@ -194,10 +197,12 @@ void main() {
     setUp(() async {
       writes.clear();
       failUpload = false;
-      documents = await Directory.systemTemp.createTemp();
-      addTearDown(() => documents.delete(recursive: true));
-      messenger.setMockMethodCallHandler(paths, (_) async => documents.path);
-      addTearDown(() => messenger.setMockMethodCallHandler(paths, null));
+      if (!kIsWeb) {
+        documents = await Directory.systemTemp.createTemp();
+        addTearDown(() => documents.delete(recursive: true));
+        messenger.setMockMethodCallHandler(paths, (_) async => documents.path);
+        addTearDown(() => messenger.setMockMethodCallHandler(paths, null));
+      }
       remote = StudySubject.fromStudy(Study.withId('owner'), 'user', [], null)
         ..startedAt = DateTime.utc(2026);
       cached = remote.toFullJson();
@@ -239,6 +244,13 @@ void main() {
       expect((await Cache.loadSubject()).toFullJson(), cached);
     });
 
+    test('offline startup only recovers the selected subject', () async {
+      cached['subject_progress'] = [answer(1).toJson(), null];
+
+      expect(await loadOfflineSubject('other'), isNull);
+      expect((await loadOfflineSubject(remote.id))?.progress, [answer(1)]);
+    });
+
     for (final field in ['id', 'study_id', 'user_id']) {
       test('ignores a valid subject with a different $field', () async {
         cached[field] = 'other';
@@ -250,10 +262,12 @@ void main() {
         expect(await Cache.synchronize(remote), same(remote));
         expect(remote.progress, isEmpty);
         expect(writes, isEmpty);
-        expect(
-          Directory('${documents.path}/multimodal-upload').existsSync(),
-          isFalse,
-        );
+        if (!kIsWeb) {
+          expect(
+            Directory('${documents.path}/multimodal-upload').existsSync(),
+            isFalse,
+          );
+        }
         expect(await Cache.loadSubject(backupSubject: remote), same(remote));
       });
     }
@@ -312,6 +326,42 @@ void main() {
       },
     );
 
+    test(
+      'rejects stale answers after partial recovery outside debug mode',
+      () async {
+        remote.startedAt = DateTime.utc(2026, 1, 3);
+        cached['subject_progress'] = [
+          answer(2).toJson(),
+          {...answer(3).toJson(), 'completed_at': 'invalid'},
+        ];
+
+        expect(
+          (await Cache.loadSubject(backupSubject: remote)).startedAt,
+          DateTime.utc(2026),
+        );
+        await Cache.synchronize(remote);
+
+        if (isDebugMode) {
+          expect(remote.progress, [answer(2)]);
+        } else {
+          expect(remote.progress, isEmpty);
+          expect(writes, isEmpty);
+        }
+      },
+    );
+
+    if (kIsWeb) {
+      test('posts recovered progress without a native file provider', () async {
+        cached['subject_progress'] = [answer(1).toJson(), null];
+
+        await Cache.synchronize(remote);
+
+        expect(writes.map((request) => request.method), ['POST', 'PATCH']);
+        expect(writes.first.url.path, endsWith('/subject_progress'));
+        expect(jsonDecode(writes.first.body), answer(1).toJson());
+      });
+    }
+
     test('uploads only missing keys when counts differ', () async {
       remote.progress = [answer(1)];
       cached['subject_progress'] = [
@@ -342,7 +392,7 @@ void main() {
       },
     );
 
-    for (final blob in [true, false]) {
+    for (final blob in [if (!kIsWeb) true, false]) {
       test(
         'keeps and retries answers after a failed ${blob ? 'blob' : 'progress'} upload',
         () async {

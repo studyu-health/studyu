@@ -77,7 +77,12 @@ class Cache() {
       }
       if (progress.isEmpty) return backupSubject;
       final seen = <DateTime>{};
+      // Preserve the cached start for the stale check even if the study is damaged.
+      final startedAt = cachedSubject['started_at'];
       return StudySubject.fromJson(backupSubject.toJson())
+        ..startedAt =
+            (startedAt is String ? DateTime.tryParse(startedAt) : null) ??
+            backupSubject.startedAt
         ..study = backupSubject.study
         ..progress = progress
             .where((p) => seen.add(p.completedAt!.toUtc()))
@@ -157,7 +162,7 @@ class Cache() {
         remoteSubject.progress = [...remoteSubject.progress, ...pending];
       }
 
-      await uploadBlobFiles();
+      if (!kIsWeb) await uploadBlobFiles();
       if (pending.isNotEmpty) {
         StudyULogger.info("Cache synchronization: Merging progress");
         for (final answer in pending) {
