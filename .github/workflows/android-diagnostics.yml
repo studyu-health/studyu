@@ -22,7 +22,7 @@ env:
 jobs:
   diagnostics:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
         with:
@@ -32,6 +32,15 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: ./.github/workflows/init-workspace
+      # Build before the emulator starts. The build and the emulator together
+      # can overload the runner.
+      - name: Build the test app
+        working-directory: app
+        run: |
+          flutter build apk --debug --target-platform android-x64 \
+            --target integration_test/android/secure_storage_diagnostics_test.dart \
+            --dart-define=STUDYU_ENV=.env.dev
+          android/gradlew --project-dir android --stop
       - name: Enable KVM for the runner
         run: |
           sudo chgrp "$(id -gn)" /dev/kvm
@@ -47,9 +56,10 @@ jobs:
           # device log and try one more time. The action needs a one-line script.
           script: >-
             for attempt in 1 2; do
+            timeout --kill-after=30s 8m
             flutter test integration_test/android/secure_storage_diagnostics_test.dart
             -d emulator-5554 --dart-define=STUDYU_ENV=.env.dev && exit 0;
             echo "::warning::Android diagnostics attempt $attempt failed";
-            adb -s emulator-5554 logcat -d -t 500 '*:W' flutter:V;
+            adb -s emulator-5554 logcat -d -b main,system,crash -t 1000 '*:W' ActivityManager:I flutter:V;
             done;
             exit 1
