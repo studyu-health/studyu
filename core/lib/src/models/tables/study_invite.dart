@@ -7,13 +7,17 @@ part 'study_invite.g.dart';
 
 @JsonSerializable()
 class StudyInvite(
-  var String code,
+  String code,
   @JsonKey(name: 'study_id') var String studyId, {
   @JsonKey(name: 'preselected_intervention_ids')
   var List<String>? preselectedInterventionIds,
   @JsonKey(name: participantCountJsonKey, includeToJson: false)
   var int participantCount = 0,
 }) extends SupabaseObjectFunctions<StudyInvite> {
+  final String code = normalizeCode(code);
+
+  static String normalizeCode(String input) => input.trim().toUpperCase();
+
   static const String tableName = 'study_invite';
   static const String participantCountJsonKey =
       'study_invite_participant_count';

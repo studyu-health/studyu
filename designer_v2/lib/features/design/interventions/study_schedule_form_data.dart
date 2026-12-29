@@ -9,6 +9,7 @@ class StudyScheduleFormData({
   required final int numCycles,
   required final int phaseDuration,
   required final bool includeBaseline,
+  required final bool blindInterventions,
 }) implements IStudyFormData {
   factory fromDomainModel(StudySchedule schedule) {
     return StudyScheduleFormData(
@@ -17,6 +18,7 @@ class StudyScheduleFormData({
       numCycles: schedule.numberOfCycles,
       phaseDuration: schedule.phaseDuration,
       includeBaseline: schedule.includeBaseline,
+      blindInterventions: schedule.blindInterventions,
     );
   }
 
@@ -27,6 +29,7 @@ class StudyScheduleFormData({
     schedule.numberOfCycles = numCycles;
     schedule.phaseDuration = phaseDuration;
     schedule.includeBaseline = includeBaseline;
+    schedule.blindInterventions = blindInterventions;
     return schedule;
   }
 

@@ -1,0 +1,957 @@
+name: StudyU Review Bot (CI Triage)
+
+on:
+  workflow_run:
+    workflows:
+      - All Packages
+      - E2E tests
+      - MegaLinter
+      - SonarQube
+      - Test Supabase
+      - Linter
+    types:
+      - completed
+
+permissions: {}
+
+concurrency:
+  group: opencode-ci-triage-${{ github.event.workflow_run.name }}-${{ github.event.workflow_run.head_branch }}
+  cancel-in-progress: true
+
+jobs:
+  triage:
+    name: Analyze CI Failure
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+    if: >-
+      (github.event.workflow_run.conclusion == 'failure' ||
+        github.event.workflow_run.conclusion == 'timed_out') &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.actor.login != 'dependabot[bot]'
+    outputs:
+      should_publish: ${{ steps.parse.outputs.should_publish }}
+      pr_number: ${{ steps.resolve.outputs.pr_number }}
+      head_sha: ${{ steps.resolve.outputs.head_sha }}
+      workflow_name: ${{ steps.resolve.outputs.workflow_name }}
+      run_url: ${{ steps.resolve.outputs.run_url }}
+      model: ${{ steps.config.outputs.model }}
+    steps:
+      - name: Resolve open PR and failed job logs
+        id: resolve
+        uses: actions/github-script@v9
+        with:
+          script: |
+            const fs = require('node:fs');
+            const path = require('node:path');
+
+            const { owner, repo } = context.repo;
+            const expectedRepo = `${owner}/${repo}`;
+            const run = context.payload.workflow_run;
+            const headSha = run.head_sha;
+            const headBranch = run.head_branch || '';
+
+            const isEligiblePr = (pr) =>
+              Boolean(
+                pr &&
+                  pr.state === 'open' &&
+                  !pr.draft &&
+                  pr.head?.sha === headSha &&
+                  pr.head?.repo?.full_name === expectedRepo
+              );
+
+            const findOpenPr = async () => {
+              // 1. Check pull_requests attached to workflow_run payload
+              for (const candidate of Array.isArray(run.pull_requests) ? run.pull_requests : []) {
+                try {
+                  const { data: pr } = await github.rest.pulls.get({
+                    owner,
+                    repo,
+                    pull_number: candidate.number,
+                  });
+                  if (isEligiblePr(pr)) return pr;
+                } catch (err) {
+                  core.warning(`Failed to fetch PR #${candidate.number}: ${err.message}`);
+                }
+              }
+
+              // 2. Check open PRs matching head branch before commit-SHA lookup
+              if (headBranch) {
+                try {
+                  const { data: branchPrs } = await github.rest.pulls.list({
+                    owner,
+                    repo,
+                    state: 'open',
+                    head: `${owner}:${headBranch}`,
+                    per_page: 10,
+                  });
+                  for (const candidate of branchPrs) {
+                    if (isEligiblePr(candidate)) return candidate;
+                  }
+                } catch (err) {
+                  core.warning(`Failed to list PRs for branch ${headBranch}: ${err.message}`);
+                }
+              }
+
+              // 3. Fallback to PRs associated with the exact commit SHA (covers on: push workflows)
+              try {
+                const { data: associated } =
+                  await github.rest.repos.listPullRequestsAssociatedWithCommit({
+                    owner,
+                    repo,
+                    commit_sha: headSha,
+                    per_page: 20,
+                  });
+                if (headBranch) {
+                  for (const candidate of associated) {
+                    if (candidate.head?.ref === headBranch && isEligiblePr(candidate)) {
+                      return candidate;
+                    }
+                  }
+                }
+                for (const candidate of associated) {
+                  if (isEligiblePr(candidate)) return candidate;
+                }
+              } catch (err) {
+                core.warning(`Failed to list PRs for commit ${headSha}: ${err.message}`);
+              }
+
+              return null;
+            };
+
+            const pr = await findOpenPr();
+            if (!pr) {
+              core.notice(`No open non-draft PR matches ${run.name} run ${run.id} (${headSha}); skipping triage.`);
+              core.setOutput('should_run', 'false');
+              return;
+            }
+
+            const { data: jobsData } = await github.rest.actions.listJobsForWorkflowRun({
+              owner,
+              repo,
+              run_id: run.id,
+              per_page: 100,
+            });
+            const failedJobs = (jobsData.jobs || [])
+              .filter((job) => job.conclusion === 'failure' || job.conclusion === 'timed_out')
+              .slice(0, 5);
+
+            if (failedJobs.length === 0) {
+              core.notice(`No failed or timed-out jobs found for ${run.name} run ${run.id}; skipping triage.`);
+              core.setOutput('should_run', 'false');
+              return;
+            }
+
+            const SIGNAL_REGEX =
+              /##\[error\]|Error:|Exception|FAILED|FAIL |AssertionError|Quality Gate|exit code|Process completed with exit code|Test failed|not ok /i;
+            const ANSI_REGEX = /\x1b\[[0-9;]*[A-Za-z]/g;
+            const TIMESTAMP_REGEX = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z\s/;
+
+            const truncateUtf8 = (text, maxBytes) => {
+              const buf = Buffer.from(text, 'utf8');
+              if (buf.length <= maxBytes) return text;
+              let start = buf.length - maxBytes;
+              while (start < buf.length && (buf[start] & 0xc0) === 0x80) {
+                start += 1;
+              }
+              return `[...log truncated...]\n${buf.subarray(start).toString('utf8')}`;
+            };
+
+            const condenseLog = (rawText, maxBytes) => {
+              const lines = String(rawText || '')
+                .replace(/\r\n/g, '\n')
+                .split('\n')
+                .map((line) => line.replace(ANSI_REGEX, '').replace(TIMESTAMP_REGEX, ''));
+
+              const keep = new Set();
+              const CONTEXT = 4;
+              const TAIL_LINES = 120;
+
+              for (let i = 0; i < lines.length; i += 1) {
+                if (SIGNAL_REGEX.test(lines[i])) {
+                  const from = Math.max(0, i - CONTEXT);
+                  const to = Math.min(lines.length - 1, i + CONTEXT);
+                  for (let j = from; j <= to; j += 1) {
+                    keep.add(j);
+                  }
+                }
+              }
+
+              const tailStart = Math.max(0, lines.length - TAIL_LINES);
+              for (let i = tailStart; i < lines.length; i += 1) {
+                keep.add(i);
+              }
+
+              const sorted = Array.from(keep).sort((a, b) => a - b);
+              const out = [];
+              let prev = -2;
+              for (const idx of sorted) {
+                if (idx > prev + 1 && out.length > 0) {
+                  out.push('...');
+                }
+                out.push(lines[idx]);
+                prev = idx;
+              }
+              return truncateUtf8(out.join('\n').trim(), maxBytes);
+            };
+
+            const toLogString = (data) => {
+              if (typeof data === 'string') return data;
+              if (Buffer.isBuffer(data)) return data.toString('utf8');
+              if (data instanceof ArrayBuffer) return Buffer.from(data).toString('utf8');
+              if (ArrayBuffer.isView(data)) {
+                return Buffer.from(data.buffer, data.byteOffset, data.byteLength).toString('utf8');
+              }
+              return String(data || '');
+            };
+
+            const MAX_JOB_BYTES = 10000;
+            const MAX_TOTAL_BYTES = 40000;
+            const logSections = [];
+            const jobSummaries = [];
+            let totalBytes = 0;
+
+            for (const job of failedJobs) {
+              const failedSteps = (job.steps || [])
+                .filter((step) => step.conclusion === 'failure' || step.conclusion === 'timed_out')
+                .map((step) =>
+                  step.conclusion === 'timed_out' ? `${step.name} (timed out)` : step.name
+                );
+              jobSummaries.push({
+                name: job.name,
+                htmlUrl: job.html_url || run.html_url,
+                failedSteps,
+              });
+
+              const remaining = MAX_TOTAL_BYTES - totalBytes;
+              if (remaining <= 200) break;
+
+              let excerpt;
+              try {
+                const logResponse = await github.rest.actions.downloadJobLogsForWorkflowRun({
+                  owner,
+                  repo,
+                  job_id: job.id,
+                });
+                const rawLog = toLogString(logResponse.data);
+                excerpt = condenseLog(rawLog, Math.min(MAX_JOB_BYTES, remaining - 200));
+              } catch (err) {
+                excerpt = `(Job logs unavailable: ${err.message})`;
+              }
+
+              const section = [
+                `## Job: ${job.name}`,
+                failedSteps.length > 0 ? `Failed steps: ${failedSteps.join(', ')}` : 'Failed steps: (unspecified)',
+                '',
+                excerpt || '(empty log)',
+                '',
+              ].join('\n');
+
+              logSections.push(section);
+              totalBytes += Buffer.byteLength(section, 'utf8');
+            }
+
+            const tempDir = process.env.RUNNER_TEMP;
+            const meta = {
+              number: pr.number,
+              title: pr.title || '',
+              body: pr.body || '',
+              baseRef: pr.base.ref,
+              headRef: pr.head.ref,
+              workflowName: run.name,
+              runUrl: run.html_url,
+              failedJobs: jobSummaries,
+            };
+
+            fs.writeFileSync(
+              path.join(tempDir, 'triage-meta.json'),
+              JSON.stringify(meta, null, 2),
+              'utf8'
+            );
+            fs.writeFileSync(
+              path.join(tempDir, 'ci-failure.log'),
+              `${logSections.join('\n').trim()}\n`,
+              'utf8'
+            );
+
+            core.setOutput('should_run', 'true');
+            core.setOutput('pr_number', String(pr.number));
+            core.setOutput('base_sha', pr.base.sha);
+            core.setOutput('head_sha', pr.head.sha);
+            core.setOutput('workflow_name', run.name);
+            core.setOutput('run_url', run.html_url);
+
+      - name: Verify OpenCode configuration
+        id: config
+        if: steps.resolve.outputs.should_run == 'true'
+        shell: bash
+        env:
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          OPENROUTER_MODEL: ${{ vars.OPENROUTER_MODEL }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${OPENROUTER_API_KEY}" ]]; then
+            echo "::error::Missing required repository secret: OPENROUTER_API_KEY" >&2
+            exit 1
+          fi
+          MODEL="$(printf '%s' "${OPENROUTER_MODEL}" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
+          if [[ -z "${MODEL}" ]]; then
+            echo "::error::Missing required repository variable: OPENROUTER_MODEL" >&2
+            exit 1
+          fi
+          if [[ "${MODEL}" =~ [[:space:]] ]]; then
+            echo "::error::OPENROUTER_MODEL must not contain whitespace or newlines." >&2
+            exit 1
+          fi
+          if [[ "${MODEL}" != openrouter/* ]]; then
+            MODEL="openrouter/${MODEL}"
+          fi
+          echo "model=${MODEL}" >> "${GITHUB_OUTPUT}"
+
+      - name: Checkout PR head
+        if: steps.resolve.outputs.should_run == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ steps.resolve.outputs.head_sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Prepare PR diff
+        if: steps.resolve.outputs.should_run == 'true'
+        shell: bash
+        env:
+          BASE_SHA: ${{ steps.resolve.outputs.base_sha }}
+          HEAD_SHA: ${{ steps.resolve.outputs.head_sha }}
+        run: |
+          set -euo pipefail
+          git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null || git fetch --no-tags origin "${BASE_SHA}"
+          git cat-file -e "${HEAD_SHA}^{commit}" 2>/dev/null || git fetch --no-tags origin "${HEAD_SHA}"
+
+          git -c core.quotePath=false diff --stat "${BASE_SHA}...${HEAD_SHA}" > "${RUNNER_TEMP}/pr.stat"
+          git -c core.quotePath=false diff --unified=3 --no-color "${BASE_SHA}...${HEAD_SHA}" -- \
+            . \
+            ':!*.g.dart' \
+            ':!*.freezed.dart' \
+            ':!*.gr.dart' \
+            ':!**/pubspec.lock' \
+            ':!**/package-lock.json' \
+            ':!**/yarn.lock' \
+            ':!**/pnpm-lock.yaml' \
+            ':!**/Podfile.lock' \
+            ':!*.svg' \
+            ':!*.png' \
+            ':!*.jpg' \
+            ':!*.jpeg' \
+            ':!*.webp' \
+            ':!*.ico' \
+            ':!*.pdf' \
+            > "${RUNNER_TEMP}/pr-filtered.diff"
+
+          node <<'EOF'
+          const fs = require('node:fs');
+          const path = require('node:path');
+
+          const tempDir = process.env.RUNNER_TEMP;
+          const MAX_DIFF_BYTES = 153600;
+          const TRUNCATION_NOTICE =
+            '\n\n[Diff truncated at 150 KB. Use read, glob, and grep tools to inspect additional changed files.]\n';
+
+          const filtered = fs.readFileSync(path.join(tempDir, 'pr-filtered.diff'));
+          if (filtered.length === 0) {
+            fs.writeFileSync(
+              path.join(tempDir, 'pr.diff'),
+              '(No non-generated file changes in diff; inspect pr.stat or repository files.)\n',
+              'utf8'
+            );
+          } else if (filtered.length > MAX_DIFF_BYTES) {
+            let cut = MAX_DIFF_BYTES;
+            while (cut > 0 && (filtered[cut] & 0xc0) === 0x80) {
+              cut -= 1;
+            }
+            const truncated = Buffer.concat([
+              filtered.subarray(0, cut),
+              Buffer.from(TRUNCATION_NOTICE, 'utf8'),
+            ]);
+            fs.writeFileSync(path.join(tempDir, 'pr.diff'), truncated);
+          } else {
+            fs.writeFileSync(path.join(tempDir, 'pr.diff'), filtered);
+          }
+          EOF
+
+      - name: Install OpenCode CLI and apply read-only policy
+        if: steps.resolve.outputs.should_run == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm install --global @opencode/cli@2.6.7
+          opencode --version
+          sudo mkdir -p /etc/opencode
+          sudo tee /etc/opencode/opencode.json > /dev/null <<'EOF'
+          {
+            "$schema": "https://opencode.ai/config.json",
+            "policies": [
+              { "action": "provider.use", "resource": "*", "effect": "deny" },
+              { "action": "provider.use", "resource": "openrouter", "effect": "allow" },
+              { "action": "mcp.use", "resource": "*", "effect": "deny" },
+              { "action": "websearch.use", "resource": "*", "effect": "deny" },
+              { "action": "skill.use", "resource": "*", "effect": "deny" },
+              { "action": "skill.use", "resource": "asd-ste100", "effect": "allow" },
+              { "action": "tool.use", "resource": "*", "effect": "deny" },
+              { "action": "tool.use", "resource": "read:*", "effect": "allow" },
+              { "action": "tool.use", "resource": "glob:*", "effect": "allow" },
+              { "action": "tool.use", "resource": "grep:*", "effect": "allow" },
+              { "action": "tool.use", "resource": "skill:asd-ste100", "effect": "allow" }
+            ],
+            "permissions": [
+              { "action": "read", "resource": "*", "effect": "allow" },
+              { "action": "glob", "resource": "*", "effect": "allow" },
+              { "action": "grep", "resource": "*", "effect": "allow" },
+              { "action": "external_directory", "resource": "*", "effect": "deny" },
+              { "action": "edit", "resource": "*", "effect": "deny" },
+              { "action": "shell", "resource": "*", "effect": "deny" },
+              { "action": "webfetch", "resource": "*", "effect": "deny" },
+              { "action": "websearch", "resource": "*", "effect": "deny" },
+              { "action": "question", "resource": "*", "effect": "deny" },
+              { "action": "generate_image", "resource": "*", "effect": "deny" },
+              { "action": "subagent", "resource": "*", "effect": "deny" },
+              { "action": "skill", "resource": "*", "effect": "deny" },
+              { "action": "skill", "resource": "asd-ste100", "effect": "allow" },
+              { "action": "execute", "resource": "*", "effect": "deny" }
+            ]
+          }
+          EOF
+
+      - name: Build CI triage prompt
+        if: steps.resolve.outputs.should_run == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          node <<'EOF'
+          const fs = require('node:fs');
+          const path = require('node:path');
+
+          const tempDir = process.env.RUNNER_TEMP;
+          const meta = JSON.parse(fs.readFileSync(path.join(tempDir, 'triage-meta.json'), 'utf8'));
+          const diffStat = fs.readFileSync(path.join(tempDir, 'pr.stat'), 'utf8').trim();
+
+          const failedJobLines = (meta.failedJobs || []).map((job) => {
+            const stepsText = job.failedSteps?.length ? job.failedSteps.join(', ') : 'unspecified';
+            return `- ${job.name} (failed steps: ${stepsText})`;
+          });
+
+          const prompt = [
+            '## Setup',
+            'Load the `asd-ste100` skill using the `skill` tool and follow its concise, unambiguous writing rules.',
+            '',
+            '## Task',
+            'Analyze the failed GitHub Actions workflow run for this StudyU pull request.',
+            'Inspect the attached `ci-failure.log` and `pr.diff`. Use `read`, `glob`, and `grep` to verify relevant source, test, or workflow files.',
+            'Determine whether the failure is:',
+            '- `related`: caused by changes in this PR.',
+            '- `unrelated`: flaky test, CI infrastructure or network issue, or pre-existing failure on the base branch.',
+            '- `uncertain`: insufficient log or code evidence to decide.',
+            '',
+            '## Failure Context',
+            `- Workflow: ${meta.workflowName}`,
+            `- PR: #${meta.number} — ${meta.title}`,
+            `- Branches: ${meta.headRef} -> ${meta.baseRef}`,
+            '- Failed jobs:',
+            ...(failedJobLines.length > 0 ? failedJobLines : ['- (unknown)']),
+            '',
+            '### Diff Stat',
+            '```text',
+            diffStat || '(empty)',
+            '```',
+            '',
+            '## Output Contract',
+            'Return ONLY a single valid JSON object in your final assistant message, with no prose outside the JSON object:',
+            '```json',
+            '{',
+            '  "verdict": "related",',
+            '  "confidence": "high",',
+            '  "summary": "1-2 sentence direct conclusion explaining whether the failure is related to this PR.",',
+            '  "root_cause": "Concise technical root cause citing exact files, symbols, or log errors.",',
+            '  "suggested_fix": "Concrete steps or code fix to resolve the failure (or re-run guidance if transient)."',
+            '}',
+            '```',
+            'Rules:',
+            '- `verdict` must be one of `related`, `unrelated`, or `uncertain`.',
+            '- `confidence` must be one of `high`, `medium`, or `low`.',
+            '- Do not invent log lines or file paths. Cite only verified evidence.',
+            '- Output no markdown prose outside the JSON object.',
+          ].join('\n');
+
+          fs.writeFileSync(path.join(tempDir, 'prompt.txt'), `${prompt}\n`, 'utf8');
+          EOF
+
+      - name: Run OpenCode CI triage
+        if: steps.resolve.outputs.should_run == 'true'
+        shell: bash
+        env:
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          MODEL: ${{ steps.config.outputs.model }}
+        run: |
+          set -euo pipefail
+          opencode run \
+            --standalone \
+            --archived \
+            --format json \
+            --model "${MODEL}" \
+            --file "${RUNNER_TEMP}/pr.diff" \
+            --file "${RUNNER_TEMP}/ci-failure.log" \
+            < "${RUNNER_TEMP}/prompt.txt" \
+            > "${RUNNER_TEMP}/opencode-events.jsonl"
+
+      - name: Parse triage output
+        id: parse
+        if: steps.resolve.outputs.should_run == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          node <<'EOF'
+          const fs = require('node:fs');
+          const path = require('node:path');
+
+          const tempDir = process.env.RUNNER_TEMP;
+          const rawEvents = fs.readFileSync(path.join(tempDir, 'opencode-events.jsonl'), 'utf8');
+          const meta = JSON.parse(fs.readFileSync(path.join(tempDir, 'triage-meta.json'), 'utf8'));
+
+          const messageTexts = new Map();
+          const errors = [];
+          const num = (v) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : 0);
+          const seenSteps = new Set();
+          let stepIdx = 0;
+          const usage = {
+            hasCost: false,
+            costUsd: 0,
+            steps: 0,
+            inputTokens: 0,
+            outputTokens: 0,
+            reasoningTokens: 0,
+            cacheReadTokens: 0,
+            cacheWriteTokens: 0,
+            totalTokens: 0,
+          };
+          for (const line of rawEvents.split('\n')) {
+            const trimmed = line.trim();
+            if (!trimmed) continue;
+            let event;
+            try {
+              event = JSON.parse(trimmed);
+            } catch {
+              continue;
+            }
+            if (event?.type === 'text' && event?.part && typeof event.part.text === 'string') {
+              const id = event.part.messageID || '__default__';
+              messageTexts.set(id, (messageTexts.get(id) || '') + event.part.text);
+            } else if (event?.type === 'step_finish' && event?.part && typeof event.part === 'object') {
+              const part = event.part;
+              const stepKey = part.id || part.messageID || `step-${stepIdx}`;
+              stepIdx += 1;
+              if (seenSteps.has(stepKey)) continue;
+              seenSteps.add(stepKey);
+              if (typeof part.cost === 'number' && Number.isFinite(part.cost) && part.cost >= 0) {
+                usage.hasCost = true;
+                usage.costUsd += part.cost;
+              }
+              if (part.tokens && typeof part.tokens === 'object') {
+                const tokens = part.tokens;
+                const input = num(tokens.input);
+                const output = num(tokens.output);
+                const reasoning = num(tokens.reasoning);
+                const cacheRead = num(tokens.cache?.read);
+                const cacheWrite = num(tokens.cache?.write);
+                const stepTotal = num(tokens.total) || (input + output + reasoning + cacheRead + cacheWrite);
+                usage.inputTokens += input;
+                usage.outputTokens += output;
+                usage.reasoningTokens += reasoning;
+                usage.cacheReadTokens += cacheRead;
+                usage.cacheWriteTokens += cacheWrite;
+                usage.totalTokens += stepTotal;
+              }
+              usage.steps += 1;
+            } else if (event?.type === 'error') {
+              errors.push(event.error?.message || event.message || JSON.stringify(event));
+            }
+          }
+
+          const messages = Array.from(messageTexts.values())
+            .map((text) => text.trim())
+            .filter(Boolean);
+          const lastMessageText = messages.length > 0 ? messages[messages.length - 1] : '';
+          const allText = messages.join('\n\n');
+
+          if (!lastMessageText && !allText) {
+            const detail = errors.length > 0 ? ` Errors: ${errors.join(' | ')}` : '';
+            throw new Error(`OpenCode returned no assistant text output.${detail}`);
+          }
+
+          const isTriageObject = (value) =>
+            value !== null &&
+            typeof value === 'object' &&
+            !Array.isArray(value) &&
+            (typeof value.verdict === 'string' ||
+              typeof value.root_cause === 'string' ||
+              typeof value.summary === 'string');
+
+          const tryParseTriage = (candidate) => {
+            try {
+              const parsed = JSON.parse(candidate.trim());
+              return isTriageObject(parsed) ? parsed : null;
+            } catch {
+              return null;
+            }
+          };
+
+          const extractBalancedObjects = (text) => {
+            const objects = [];
+            let depth = 0;
+            let start = -1;
+            let inString = false;
+            let escaped = false;
+
+            for (let i = 0; i < text.length; i += 1) {
+              const ch = text[i];
+              if (inString) {
+                if (escaped) {
+                  escaped = false;
+                } else if (ch === '\\') {
+                  escaped = true;
+                } else if (ch === '"') {
+                  inString = false;
+                }
+                continue;
+              }
+              if (ch === '"') {
+                inString = true;
+                continue;
+              }
+              if (ch === '{') {
+                if (depth === 0) start = i;
+                depth += 1;
+              } else if (ch === '}' && depth > 0) {
+                depth -= 1;
+                if (depth === 0 && start !== -1) {
+                  objects.push(text.slice(start, i + 1));
+                  start = -1;
+                }
+              }
+            }
+            return objects;
+          };
+
+          const extractTriage = (text) => {
+            if (!text) return null;
+
+            const direct = tryParseTriage(text);
+            if (direct) return direct;
+
+            const fenceRegex = /```(?:json)?\s*\r?\n([\s\S]*?)```/gi;
+            let fenceMatch;
+            while ((fenceMatch = fenceRegex.exec(text)) !== null) {
+              const fenced = tryParseTriage(fenceMatch[1]);
+              if (fenced) return fenced;
+            }
+
+            const balanced = extractBalancedObjects(text);
+            for (let i = balanced.length - 1; i >= 0; i -= 1) {
+              const found = tryParseTriage(balanced[i]);
+              if (found) return found;
+            }
+            return null;
+          };
+
+          const VALID_VERDICTS = new Set(['related', 'unrelated', 'uncertain']);
+          const VALID_CONFIDENCE = new Set(['high', 'medium', 'low']);
+
+          const parsed = extractTriage(lastMessageText) || extractTriage(allText);
+          let result;
+          if (parsed) {
+            const rawVerdict = String(parsed.verdict || '').trim().toLowerCase();
+            const rawConfidence = String(parsed.confidence || '').trim().toLowerCase();
+            result = {
+              verdict: VALID_VERDICTS.has(rawVerdict) ? rawVerdict : 'uncertain',
+              confidence: VALID_CONFIDENCE.has(rawConfidence) ? rawConfidence : 'low',
+              summary:
+                typeof parsed.summary === 'string' && parsed.summary.trim()
+                  ? parsed.summary.trim()
+                  : 'No summary provided.',
+              root_cause:
+                typeof parsed.root_cause === 'string' && parsed.root_cause.trim()
+                  ? parsed.root_cause.trim()
+                  : 'No root cause details provided.',
+              suggested_fix:
+                typeof parsed.suggested_fix === 'string' && parsed.suggested_fix.trim()
+                  ? parsed.suggested_fix.trim()
+                  : 'Inspect the linked workflow logs for details.',
+              failedJobs: Array.isArray(meta.failedJobs) ? meta.failedJobs : [],
+              usage,
+            };
+          } else {
+            result = {
+              verdict: 'uncertain',
+              confidence: 'low',
+              summary: lastMessageText || allText,
+              root_cause: 'StudyU Review Bot returned unstructured output. See the summary above.',
+              suggested_fix: 'Inspect the linked workflow logs and re-run if transient.',
+              failedJobs: Array.isArray(meta.failedJobs) ? meta.failedJobs : [],
+              usage,
+            };
+          }
+
+          fs.writeFileSync(
+            path.join(tempDir, 'triage-result.json'),
+            JSON.stringify(result, null, 2),
+            'utf8'
+          );
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, 'should_publish=true\n', 'utf8');
+          EOF
+
+      - name: Upload triage artifact
+        if: steps.parse.outputs.should_publish == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: opencode-ci-triage-${{ steps.resolve.outputs.pr_number }}-${{ github.run_id }}
+          path: ${{ runner.temp }}/triage-result.json
+          retention-days: 1
+          if-no-files-found: error
+
+  publish:
+    name: Publish CI Triage Comment
+    needs: triage
+    if: needs.triage.outputs.should_publish == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+      pull-requests: write
+    steps:
+      - name: Download triage artifact
+        uses: actions/download-artifact@v8
+        with:
+          name: opencode-ci-triage-${{ needs.triage.outputs.pr_number }}-${{ github.run_id }}
+          path: ${{ runner.temp }}/triage-artifacts
+
+      - name: Post or update PR triage comment
+        uses: actions/github-script@v9
+        env:
+          PR_NUMBER: ${{ needs.triage.outputs.pr_number }}
+          HEAD_SHA: ${{ needs.triage.outputs.head_sha }}
+          WORKFLOW_NAME: ${{ needs.triage.outputs.workflow_name }}
+          RUN_URL: ${{ needs.triage.outputs.run_url }}
+          REVIEW_MODEL: ${{ needs.triage.outputs.model }}
+          ARTIFACT_DIR: ${{ runner.temp }}/triage-artifacts
+        with:
+          script: |
+            const fs = require('node:fs');
+            const path = require('node:path');
+
+            const artifactDir = process.env.ARTIFACT_DIR;
+            const issue_number = Number.parseInt(process.env.PR_NUMBER, 10);
+            const headSha = process.env.HEAD_SHA;
+            const workflowName = process.env.WORKFLOW_NAME;
+            const runUrl = process.env.RUN_URL;
+            const model = process.env.REVIEW_MODEL;
+            const shortSha = headSha.slice(0, 7);
+            const { owner, repo } = context.repo;
+
+            const { data: currentPr } = await github.rest.pulls.get({
+              owner,
+              repo,
+              pull_number: issue_number,
+            });
+            if (
+              currentPr.state !== 'open' ||
+              currentPr.draft ||
+              currentPr.head?.sha !== headSha ||
+              currentPr.head?.repo?.full_name !== `${owner}/${repo}`
+            ) {
+              core.notice(
+                `Skipping stale CI triage comment for PR #${issue_number} (state=${currentPr.state}, draft=${currentPr.draft}, head=${currentPr.head?.sha}).`
+              );
+              return;
+            }
+
+            const stripControlMarkers = (text) => {
+              let out = String(text || '');
+              const re =
+                /<!--\s*opencode-(?:review(?:-summary|-run:\s*[^>]*|:\s*commit=[^>]*)|ci-triage:[^>]*)\s*-->/gi;
+              let prev;
+              do {
+                prev = out;
+                out = out.replace(re, '');
+              } while (out !== prev);
+              return out;
+            };
+
+            const wrapCodeFence = (content, lang = 'text') => {
+              const text = String(content || '').trim();
+              const matches = text.match(/`{3,}/g) || [];
+              const maxTicks = matches.reduce((max, s) => Math.max(max, s.length), 2);
+              const fence = '`'.repeat(maxTicks + 1);
+              return `${fence}${lang}\n${text}\n${fence}`;
+            };
+
+            const buildDetailsBlock = (summaryTitle, content) =>
+              `<details>\n<summary>${summaryTitle}</summary>\n\n${wrapCodeFence(content, 'text')}\n\n</details>`;
+
+            const result = JSON.parse(
+              fs.readFileSync(path.join(artifactDir, 'triage-result.json'), 'utf8')
+            );
+
+            const VERDICT_LABELS = {
+              related: 'Related to PR',
+              unrelated: 'Likely unrelated / flaky',
+              uncertain: 'Uncertain',
+            };
+            const verdictLabel = VERDICT_LABELS[result.verdict] || 'Uncertain';
+            const confidence = result.confidence || 'low';
+
+            const safeWorkflowName = stripControlMarkers(workflowName).trim() || 'workflow';
+
+            const failedJobsLines = (Array.isArray(result.failedJobs) ? result.failedJobs : []).map(
+              (job) => {
+                const steps = job.failedSteps?.length ? ` (${job.failedSteps.join(', ')})` : '';
+                const line = job.htmlUrl
+                  ? `- [${job.name}](${job.htmlUrl})${steps}`
+                  : `- ${job.name}${steps}`;
+                return stripControlMarkers(line);
+              }
+            );
+
+            const formatTokens = (n) => {
+              if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
+              if (n >= 1_000) return `${(n / 1_000).toFixed(1)}k`;
+              return String(Math.round(n));
+            };
+
+            const formatUsd = (cost) => {
+              if (cost === 0) return '$0.00';
+              if (cost < 0.0001) return '<$0.0001';
+              if (cost < 0.01) return `~$${cost.toFixed(4)}`;
+              if (cost < 1) return `~$${cost.toFixed(3)}`;
+              return `~$${cost.toFixed(2)}`;
+            };
+
+            const formatUsageLabel = (usage, reviewModel) => {
+              if (!usage || typeof usage !== 'object') return '';
+              const totalTokens =
+                typeof usage.totalTokens === 'number' && Number.isFinite(usage.totalTokens) && usage.totalTokens > 0
+                  ? usage.totalTokens
+                  : 0;
+              const tokensPart = totalTokens > 0 ? ` (${formatTokens(totalTokens)} tok)` : '';
+              if (usage.hasCost && typeof usage.costUsd === 'number' && Number.isFinite(usage.costUsd) && usage.costUsd > 0) {
+                return `Est. cost: ${formatUsd(usage.costUsd)}${tokensPart}`;
+              }
+              if (usage.hasCost && usage.costUsd === 0 && typeof reviewModel === 'string' && reviewModel.endsWith(':free')) {
+                return `Est. cost: $0.00${tokensPart}`;
+              }
+              if (totalTokens > 0) {
+                return `Usage: ${formatTokens(totalTokens)} tok`;
+              }
+              return '';
+            };
+
+            const markerName = safeWorkflowName.replace(/-->/g, '').replace(/[\r\n]/g, ' ').trim();
+            const marker = `<!-- opencode-ci-triage: workflow=${markerName} -->`;
+
+            const usageLabel = formatUsageLabel(result.usage, model);
+            const footerParts = [
+              'Analyzed by StudyU Review Bot',
+              `Model: \`${model}\``,
+              `Commit: \`${shortSha}\``,
+            ];
+            if (usageLabel) {
+              footerParts.push(usageLabel);
+            }
+            const footerLine = `<sub>${footerParts.join(' · ')}</sub>`;
+
+            const bodyParts = [
+              `### StudyU Review Bot: CI Failure Triage (${safeWorkflowName})`,
+              '',
+              `**Verdict:** ${verdictLabel} (${confidence} confidence) | **Commit:** \`${shortSha}\` | [Workflow run](${runUrl})`,
+            ];
+
+            if (failedJobsLines.length > 0) {
+              bodyParts.push('', '**Failed jobs:**', ...failedJobsLines);
+            }
+
+            const safeSummary =
+              stripControlMarkers(result.summary || 'No summary provided.').trim() ||
+              'No summary provided.';
+            const safeRootCause =
+              stripControlMarkers(
+                result.root_cause || 'No root cause details provided.'
+              ).trim() || 'No root cause details provided.';
+            const safeSuggestedFix =
+              stripControlMarkers(
+                result.suggested_fix || 'Inspect the linked workflow logs for details.'
+              ).trim() || 'Inspect the linked workflow logs for details.';
+
+            const failedJobNames = (Array.isArray(result.failedJobs) ? result.failedJobs : [])
+              .map((job) => {
+                const steps = job.failedSteps?.length ? ` (${job.failedSteps.join(', ')})` : '';
+                return `${job.name}${steps}`;
+              })
+              .join('; ');
+            const triageAiPrompt = [
+              `Investigate the failing CI workflow "${safeWorkflowName}" for PR #${issue_number} at commit ${shortSha} before editing.`,
+              `Verdict: ${verdictLabel} (${confidence} confidence)`,
+              failedJobNames ? `Failed jobs: ${failedJobNames}` : '',
+              `Root cause: ${safeRootCause}`,
+              `Suggested fix: ${safeSuggestedFix}`,
+              'Verify against the current repository code and workflow logs. Apply a minimal fix only if the failure is caused by this PR, and run the relevant checks.',
+            ]
+              .filter(Boolean)
+              .join('\n');
+
+            bodyParts.push(
+              '',
+              safeSummary,
+              '',
+              '#### Root cause',
+              safeRootCause,
+              '',
+              '#### Suggested fix',
+              safeSuggestedFix,
+              '',
+              buildDetailsBlock('Prompt for AI Agents', stripControlMarkers(triageAiPrompt)),
+              '',
+              '---',
+              footerLine,
+              marker
+            );
+
+            const body = bodyParts.join('\n');
+
+            const existingComments = await github.paginate(github.rest.issues.listComments, {
+              owner,
+              repo,
+              issue_number,
+              per_page: 100,
+            });
+            const existing = existingComments.find(
+              (comment) =>
+                comment.user?.login === 'github-actions[bot]' &&
+                typeof comment.body === 'string' &&
+                comment.body.includes(marker)
+            );
+
+            if (existing) {
+              await github.rest.issues.updateComment({
+                owner,
+                repo,
+                comment_id: existing.id,
+                body,
+              });
+            } else {
+              await github.rest.issues.createComment({
+                owner,
+                repo,
+                issue_number,
+                body,
+              });
+            }

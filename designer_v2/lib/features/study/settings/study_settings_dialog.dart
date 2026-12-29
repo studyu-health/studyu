@@ -38,9 +38,13 @@ class const StudySettingsDialog(super.studyId, {super.key})
                       labelHelpText: tr.study_settings_publish_study_tooltip,
                       input: Align(
                         alignment: Alignment.centerRight,
-                        child: ReactiveSwitch(
-                          formControl:
-                              formViewModel.isPublishedToRegistryControl,
+                        child: Semantics(
+                          container: true,
+                          label: tr.study_settings_publish_study,
+                          child: ReactiveSwitch(
+                            formControl:
+                                formViewModel.isPublishedToRegistryControl,
+                          ),
                         ),
                       ),
                     ),
@@ -49,9 +53,13 @@ class const StudySettingsDialog(super.studyId, {super.key})
                       labelHelpText: tr.study_settings_publish_results_tooltip,
                       input: Align(
                         alignment: Alignment.centerRight,
-                        child: ReactiveSwitch(
-                          formControl:
-                              formViewModel.isPublishedToRegistryResultsControl,
+                        child: Semantics(
+                          container: true,
+                          label: tr.study_settings_publish_results,
+                          child: ReactiveSwitch(
+                            formControl: formViewModel
+                                .isPublishedToRegistryResultsControl,
+                          ),
                         ),
                       ),
                     ),

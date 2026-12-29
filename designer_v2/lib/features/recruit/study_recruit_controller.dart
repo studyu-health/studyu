@@ -273,6 +273,7 @@ class StudyRecruitController()
         .availableActions(model)
         .where(
           (action) =>
+              action.type == ModelActionType.clipboard ||
               action.type == ModelActionType.copyLink ||
               action.type == ModelActionType.share,
         )

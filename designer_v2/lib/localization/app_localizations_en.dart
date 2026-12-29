@@ -405,6 +405,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get studies_load_failed => 'Couldn\'t load studies. Try again.';
 
   @override
+  String get study_creation_failed =>
+      'The study could not be created. Please try again.';
+
+  @override
   String get navlink_learn => 'Learn';
 
   @override
@@ -2980,4 +2984,15 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get form_field_report_data_source_empty =>
       'No scale survey question defined';
+
+  @override
+  String get blind_interventions => 'Blind interventions';
+
+  @override
+  String get blind_interventions_label =>
+      'Show each intervention only when its phase starts.';
+
+  @override
+  String get blind_interventions_tooltip =>
+      'This hides future assignments in the app. The study data still contains the full schedule. Participants may guess a repeating sequence.';
 }

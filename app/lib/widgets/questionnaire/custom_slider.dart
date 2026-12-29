@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:studyu_app/l10n/app_localizations.dart';
 import 'package:studyu_app/theme.dart';
 import 'package:studyu_core/core.dart';
 
@@ -43,6 +44,11 @@ class const CustomSlider({
 
     final textTheme = Theme.of(context).textTheme;
     final labelTextStyle = textTheme.bodyLarge;
+    final inactiveTickMarkColor = isColored
+        ? activeColor
+        : value == null
+        ? Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.38)
+        : null;
 
     // Only use annotations if they are present and non-empty
     final bool hasAnnotations = steps!.annotations.isNotEmpty;
@@ -139,12 +145,25 @@ class const CustomSlider({
               trackHeight: allocatedHeight * 0.0125 < 9
                   ? 9
                   : allocatedHeight * 0.0125,
-              inactiveTickMarkColor: isColored ? activeColor : null,
-              activeTrackColor: activeColor,
+              // Flutter can paint the minimum tick as active at the fallback position.
+              activeTickMarkColor: value == null ? inactiveTickMarkColor : null,
+              inactiveTickMarkColor: inactiveTickMarkColor,
+              activeTrackColor: value == null
+                  ? Colors.transparent
+                  : activeColor,
               inactiveTrackColor: inactiveColor,
-              overlayColor: activeColor?.withValues(alpha: 0.1),
+              overlayColor: value == null
+                  ? WidgetStateColor.resolveWith(
+                      (states) => states.contains(WidgetState.focused)
+                          ? Theme.of(context).colorScheme.primary
+                                .withValues(alpha: 0.12)
+                          : Colors.transparent,
+                    )
+                  : activeColor?.withValues(alpha: 0.1),
               thumbColor: thumbColor,
-              thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 15.0),
+              thumbShape: value == null
+                  ? SliderComponentShape.noThumb
+                  : const RoundSliderThumbShape(enabledThumbRadius: 15.0),
               trackShape: CustomTrackShape(),
               showValueIndicator: ShowValueIndicator.never,
               valueIndicatorTextStyle: const TextStyle(fontSize: 12),
@@ -165,18 +184,40 @@ class const CustomSlider({
                 else
                   const SizedBox.shrink(),
                 Slider(
-                  value: value!,
+                  // Flutter needs a position even before the first answer.
+                  value: value ?? minValue!,
                   min: minValue!,
                   max: maxValue!,
                   divisions: divisions,
                   onChanged: onChanged,
                   onChangeEnd: onChangeEnd,
-                  label: value!.toStringAsFixed(labelValuePrecision),
+                  label: value?.toStringAsFixed(labelValuePrecision),
+                  semanticFormatterCallback: (position) => value == null
+                      ? ''
+                      : position.toStringAsFixed(labelValuePrecision),
                 ),
               ],
             ),
           ),
         ),
+        if (value == null)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(
+              switch (Theme.of(context).platform) {
+                TargetPlatform.android ||
+                TargetPlatform.iOS ||
+                TargetPlatform.fuchsia => AppLocalizations.of(
+                  context,
+                )!.slider_tap_to_answer,
+                _ => AppLocalizations.of(context)!.slider_click_to_answer,
+              },
+              style: textTheme.bodySmall?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+              textAlign: TextAlign.center,
+            ),
+          ),
       ],
     );
   }

@@ -11,9 +11,13 @@ import 'package:studyu_designer_v2/features/dashboard/studies_filter.dart';
 import 'package:studyu_designer_v2/features/dashboard/studies_filter/filter_to_postgrest.dart';
 import 'package:studyu_designer_v2/features/dashboard/studies_filter/filter_types.dart';
 import 'package:studyu_designer_v2/features/study/study_actions.dart';
+import 'package:studyu_designer_v2/localization/app_translation.dart';
+import 'package:studyu_designer_v2/repositories/api_client.dart'
+    show StudyNotFoundException;
 import 'package:studyu_designer_v2/repositories/auth_repository.dart';
 import 'package:studyu_designer_v2/repositories/study_repository.dart';
 import 'package:studyu_designer_v2/repositories/user_repository.dart';
+import 'package:studyu_designer_v2/services/notification_service.dart';
 import 'package:studyu_designer_v2/utils/model_action.dart';
 
 part 'dashboard_controller.g.dart';
@@ -49,6 +53,9 @@ class DashboardController()
   late final DashboardDispatch _dispatch;
   late final DashboardMyStudiesDispatch _dispatchMyStudies;
 
+  bool _isCreatingStudy = false;
+  bool _shouldOpenNewStudy = false;
+  Study? _pendingStudy;
   Timer? _searchDebounce;
   Timer? _highlightTimer;
   static const _searchDebounceDuration = Duration(milliseconds: 300);
@@ -436,13 +443,39 @@ class DashboardController()
   }
 
   void onSelectStudy(Study study) {
+    _shouldOpenNewStudy = false;
     _dispatch(study.id);
   }
 
-  void onClickNewStudy() {
-    final Study newStudy = _studyRepository.delegate.createNewInstance();
-    newStudy.save();
-    _dispatch(newStudy.id);
+  Future<void> onClickNewStudy() async {
+    _shouldOpenNewStudy = true;
+    if (_isCreatingStudy) return;
+    _isCreatingStudy = true;
+    try {
+      final pending = _pendingStudy;
+      final study = pending ?? _studyRepository.delegate.createNewInstance();
+      _pendingStudy = study;
+      if (pending == null) {
+        await study.save();
+      } else {
+        try {
+          await _studyRepository.delegate.fetch(study.id);
+        } on StudyNotFoundException {
+          if (!ref.mounted) return;
+          await study.save();
+        }
+      }
+      if (!ref.mounted) return;
+      if (_shouldOpenNewStudy) _dispatch(study.id);
+      _pendingStudy = null;
+    } catch (_) {
+      if (!ref.mounted) return;
+      ref
+          .read(notificationServiceProvider)
+          .showMessage(tr.study_creation_failed);
+    } finally {
+      _isCreatingStudy = false;
+    }
   }
 
   Future<void> pinStudy(String modelId) => _runStudyAction(modelId, () async {

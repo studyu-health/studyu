@@ -1,0 +1,1246 @@
+name: StudyU Review Bot
+
+on:
+  pull_request:
+    types:
+      - opened
+      - reopened
+      - ready_for_review
+      - synchronize
+  issue_comment:
+    types:
+      - created
+
+permissions: {}
+
+jobs:
+  review:
+    name: Review PR
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: opencode-review-${{ github.event.pull_request.number || github.event.issue.number }}
+      cancel-in-progress: true
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+    if: >-
+      (
+        github.event_name == 'pull_request' &&
+        !github.event.pull_request.draft &&
+        github.event.pull_request.head.repo.full_name == github.repository &&
+        github.event.pull_request.user.login != 'dependabot[bot]'
+      ) || (
+        github.event_name == 'issue_comment' &&
+        github.event.issue.pull_request &&
+        contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association) &&
+        (
+          github.event.comment.body == '/review' ||
+          startsWith(github.event.comment.body, '/review ') ||
+          startsWith(github.event.comment.body, fromJSON('"/review\n"')) ||
+          startsWith(github.event.comment.body, fromJSON('"/review\r"')) ||
+          startsWith(github.event.comment.body, fromJSON('"/review\t"'))
+        )
+      )
+    outputs:
+      should_publish: ${{ steps.parse.outputs.should_publish }}
+      pr_number: ${{ steps.pr.outputs.pr_number }}
+      head_sha: ${{ steps.pr.outputs.head_sha }}
+      review_mode: ${{ steps.diff.outputs.effective_mode }}
+      prev_sha: ${{ steps.diff.outputs.effective_prev_sha }}
+      model: ${{ steps.config.outputs.model }}
+    steps:
+      - name: Verify OpenCode configuration
+        id: config
+        shell: bash
+        env:
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          OPENROUTER_MODEL: ${{ vars.OPENROUTER_MODEL }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${OPENROUTER_API_KEY}" ]]; then
+            echo "::error::Missing required repository secret: OPENROUTER_API_KEY" >&2
+            exit 1
+          fi
+          MODEL="$(printf '%s' "${OPENROUTER_MODEL}" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
+          if [[ -z "${MODEL}" ]]; then
+            echo "::error::Missing required repository variable: OPENROUTER_MODEL" >&2
+            exit 1
+          fi
+          if [[ "${MODEL}" =~ [[:space:]] ]]; then
+            echo "::error::OPENROUTER_MODEL must not contain whitespace or newlines." >&2
+            exit 1
+          fi
+          if [[ "${MODEL}" != openrouter/* ]]; then
+            MODEL="openrouter/${MODEL}"
+          fi
+          echo "model=${MODEL}" >> "${GITHUB_OUTPUT}"
+
+      - name: Resolve PR metadata
+        id: pr
+        uses: actions/github-script@v9
+        with:
+          script: |
+            const fs = require('node:fs');
+            const path = require('node:path');
+
+            let pr;
+            if (context.eventName === 'pull_request') {
+              pr = context.payload.pull_request;
+            } else if (context.eventName === 'issue_comment') {
+              const commentBody = (context.payload.comment?.body || '').trim();
+              if (!/^\/review(?:\s|$)/.test(commentBody)) {
+                core.notice('Comment did not match /review trigger.');
+                core.setOutput('should_run', 'false');
+                return;
+              }
+              const { owner, repo } = context.repo;
+              const pull_number = context.payload.issue.number;
+              const response = await github.rest.pulls.get({ owner, repo, pull_number });
+              pr = response.data;
+              if (pr.state !== 'open') {
+                core.notice(`Skipping closed PR #${pr.number}.`);
+                core.setOutput('should_run', 'false');
+                return;
+              }
+              const expectedRepo = `${owner}/${repo}`;
+              if (!pr.head?.repo || pr.head.repo.full_name !== expectedRepo) {
+                core.notice(`Skipping PR #${pr.number} from fork repository.`);
+                core.setOutput('should_run', 'false');
+                return;
+              }
+            } else {
+              core.setOutput('should_run', 'false');
+              return;
+            }
+
+            const meta = {
+              number: pr.number,
+              title: pr.title || '',
+              body: pr.body || '',
+              baseRef: pr.base.ref,
+              headRef: pr.head.ref,
+            };
+            fs.writeFileSync(
+              path.join(process.env.RUNNER_TEMP, 'pr-meta.json'),
+              JSON.stringify(meta, null, 2),
+              'utf8'
+            );
+
+            let lastReviewedSha = '';
+            if (context.eventName === 'pull_request' && context.payload.action === 'synchronize') {
+              try {
+                const { owner, repo } = context.repo;
+                const commitMarkerRe = /<!-- opencode-review: commit=([0-9a-f]{40}) -->/i;
+                const candidates = [];
+
+                const comments = await github.paginate(github.rest.issues.listComments, {
+                  owner,
+                  repo,
+                  issue_number: pr.number,
+                  per_page: 100,
+                });
+                for (const comment of comments) {
+                  if (
+                    comment.user?.login === 'github-actions[bot]' &&
+                    typeof comment.body === 'string' &&
+                    comment.body.includes('<!-- opencode-review-summary -->')
+                  ) {
+                    const match = commitMarkerRe.exec(comment.body);
+                    if (match) {
+                      candidates.push({
+                        sha: match[1].toLowerCase(),
+                        time: Date.parse(comment.updated_at || comment.created_at || '') || 0,
+                      });
+                    }
+                  }
+                }
+
+                const reviews = await github.paginate(github.rest.pulls.listReviews, {
+                  owner,
+                  repo,
+                  pull_number: pr.number,
+                  per_page: 100,
+                });
+                for (const review of reviews) {
+                  if (
+                    review.user?.login === 'github-actions[bot]' &&
+                    typeof review.body === 'string'
+                  ) {
+                    const match = commitMarkerRe.exec(review.body);
+                    if (match) {
+                      candidates.push({
+                        sha: match[1].toLowerCase(),
+                        time: Date.parse(review.submitted_at || '') || 0,
+                      });
+                    }
+                  }
+                }
+
+                candidates.sort((a, b) => b.time - a.time);
+                const latest = candidates[0];
+                if (latest && latest.sha !== pr.head.sha.toLowerCase()) {
+                  lastReviewedSha = latest.sha;
+                }
+              } catch (err) {
+                core.warning(`Failed to look up previous review commit (${err.message}); running full review.`);
+              }
+            }
+
+            core.setOutput('should_run', 'true');
+            core.setOutput('pr_number', String(pr.number));
+            core.setOutput('base_sha', pr.base.sha);
+            core.setOutput('head_sha', pr.head.sha);
+            core.setOutput('last_reviewed_sha', lastReviewedSha);
+
+      - name: Checkout PR head
+        if: steps.pr.outputs.should_run == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ steps.pr.outputs.head_sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Prepare PR diff and hunk map
+        id: diff
+        if: steps.pr.outputs.should_run == 'true'
+        shell: bash
+        env:
+          BASE_SHA: ${{ steps.pr.outputs.base_sha }}
+          HEAD_SHA: ${{ steps.pr.outputs.head_sha }}
+          LAST_REVIEWED_SHA: ${{ steps.pr.outputs.last_reviewed_sha }}
+        run: |
+          set -euo pipefail
+          git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null || git fetch --no-tags origin "${BASE_SHA}"
+          git cat-file -e "${HEAD_SHA}^{commit}" 2>/dev/null || git fetch --no-tags origin "${HEAD_SHA}"
+
+          git -c core.quotePath=false diff --stat "${BASE_SHA}...${HEAD_SHA}" > "${RUNNER_TEMP}/pr-full.stat"
+          git -c core.quotePath=false diff --unified=3 --no-color "${BASE_SHA}...${HEAD_SHA}" > "${RUNNER_TEMP}/pr-full.diff"
+
+          EFFECTIVE_MODE="full"
+          EFFECTIVE_PREV_SHA=""
+          DIFF_RANGE="${BASE_SHA}...${HEAD_SHA}"
+
+          if [[ -n "${LAST_REVIEWED_SHA}" ]]; then
+            git cat-file -e "${LAST_REVIEWED_SHA}^{commit}" 2>/dev/null || git fetch --no-tags origin "${LAST_REVIEWED_SHA}" 2>/dev/null || true
+            if git cat-file -e "${LAST_REVIEWED_SHA}^{commit}" 2>/dev/null && git merge-base --is-ancestor "${LAST_REVIEWED_SHA}" "${HEAD_SHA}"; then
+              BASE_LAST="$(git merge-base "${BASE_SHA}" "${LAST_REVIEWED_SHA}" 2>/dev/null || true)"
+              BASE_HEAD="$(git merge-base "${BASE_SHA}" "${HEAD_SHA}" 2>/dev/null || true)"
+              if [[ -n "${BASE_LAST}" && "${BASE_LAST}" == "${BASE_HEAD}" ]]; then
+                EFFECTIVE_MODE="incremental"
+                EFFECTIVE_PREV_SHA="${LAST_REVIEWED_SHA}"
+                DIFF_RANGE="${LAST_REVIEWED_SHA}..${HEAD_SHA}"
+                echo "::notice::Running incremental review for ${DIFF_RANGE}."
+              else
+                echo "::notice::Base branch commits were merged since ${LAST_REVIEWED_SHA}; running full review."
+              fi
+            else
+              echo "::notice::Previous reviewed commit ${LAST_REVIEWED_SHA} is not an ancestor of ${HEAD_SHA}; running full review."
+            fi
+          fi
+
+          git -c core.quotePath=false diff --stat "${DIFF_RANGE}" > "${RUNNER_TEMP}/pr.stat"
+          git -c core.quotePath=false diff --unified=3 --no-color "${DIFF_RANGE}" -- \
+            . \
+            ':!*.g.dart' \
+            ':!*.freezed.dart' \
+            ':!*.gr.dart' \
+            ':!**/pubspec.lock' \
+            ':!**/package-lock.json' \
+            ':!**/yarn.lock' \
+            ':!**/pnpm-lock.yaml' \
+            ':!**/Podfile.lock' \
+            ':!*.svg' \
+            ':!*.png' \
+            ':!*.jpg' \
+            ':!*.jpeg' \
+            ':!*.webp' \
+            ':!*.ico' \
+            ':!*.pdf' \
+            > "${RUNNER_TEMP}/pr-filtered.diff"
+
+          echo "effective_mode=${EFFECTIVE_MODE}" >> "${GITHUB_OUTPUT}"
+          echo "effective_prev_sha=${EFFECTIVE_PREV_SHA}" >> "${GITHUB_OUTPUT}"
+
+          if [[ ! -s "${RUNNER_TEMP}/pr-filtered.diff" ]]; then
+            echo "::notice::No reviewable diff remained after excluding generated, lock, and binary files."
+            echo "has_diff=false" >> "${GITHUB_OUTPUT}"
+            exit 0
+          fi
+
+          node <<'EOF'
+          const fs = require('node:fs');
+          const path = require('node:path');
+
+          const tempDir = process.env.RUNNER_TEMP;
+          const MAX_DIFF_BYTES = 204800;
+          const TRUNCATION_NOTICE =
+            '\n\n[Diff truncated at 200 KB. Use read, glob, and grep tools to inspect additional changed files.]\n';
+
+          const filtered = fs.readFileSync(path.join(tempDir, 'pr-filtered.diff'));
+          const diffTruncated = filtered.length > MAX_DIFF_BYTES;
+          if (diffTruncated) {
+            let cut = MAX_DIFF_BYTES;
+            while (cut > 0 && (filtered[cut] & 0xc0) === 0x80) {
+              cut -= 1;
+            }
+            const truncated = Buffer.concat([
+              filtered.subarray(0, cut),
+              Buffer.from(TRUNCATION_NOTICE, 'utf8'),
+            ]);
+            fs.writeFileSync(path.join(tempDir, 'pr.diff'), truncated);
+          } else {
+            fs.writeFileSync(path.join(tempDir, 'pr.diff'), filtered);
+          }
+          fs.appendFileSync(
+            process.env.GITHUB_OUTPUT,
+            `diff_truncated=${diffTruncated}\n`,
+            'utf8'
+          );
+
+          const fullDiff = fs.readFileSync(path.join(tempDir, 'pr-full.diff'), 'utf8');
+          const hunks = Object.create(null);
+          let currentFile = null;
+          let currentHunk = null;
+          let inHunk = false;
+          let newLine = 0;
+
+          for (const rawLine of fullDiff.split('\n')) {
+            const line = rawLine.replace(/\r$/, '');
+            if (line.startsWith('diff --git ')) {
+              currentFile = null;
+              currentHunk = null;
+              inHunk = false;
+              continue;
+            }
+            if (!inHunk && line.startsWith('+++ ')) {
+              if (line === '+++ /dev/null') {
+                currentFile = null;
+              } else if (line.startsWith('+++ b/')) {
+                currentFile = line.slice(6);
+                if (!hunks[currentFile]) {
+                  hunks[currentFile] = [];
+                }
+              } else {
+                currentFile = null;
+              }
+              currentHunk = null;
+              continue;
+            }
+            if (line.startsWith('@@ ')) {
+              const match = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@/.exec(line);
+              if (match && currentFile) {
+                newLine = Number.parseInt(match[1], 10);
+                currentHunk = [];
+                hunks[currentFile].push(currentHunk);
+                inHunk = true;
+              } else {
+                currentHunk = null;
+                inHunk = false;
+              }
+              continue;
+            }
+            if (!inHunk || !currentFile || !currentHunk) {
+              continue;
+            }
+            if (line.startsWith('\\')) {
+              continue;
+            }
+            if (line.startsWith('+') || line.startsWith(' ')) {
+              currentHunk.push(newLine);
+              newLine += 1;
+            }
+          }
+
+          const serialized = {};
+          for (const [filePath, fileHunks] of Object.entries(hunks)) {
+            const nonEmptyHunks = fileHunks
+              .filter((lines) => lines.length > 0)
+              .map((lines) => Array.from(new Set(lines)).sort((a, b) => a - b));
+            if (nonEmptyHunks.length > 0) {
+              serialized[filePath] = nonEmptyHunks;
+            }
+          }
+          fs.writeFileSync(
+            path.join(tempDir, 'diff-hunks.json'),
+            JSON.stringify(serialized, null, 2),
+            'utf8'
+          );
+          EOF
+
+          echo "has_diff=true" >> "${GITHUB_OUTPUT}"
+
+      - name: Install OpenCode CLI and apply read-only policy
+        if: steps.diff.outputs.has_diff == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm install --global @opencode/cli@2.6.7
+          opencode --version
+          sudo mkdir -p /etc/opencode
+          sudo tee /etc/opencode/opencode.json > /dev/null <<'EOF'
+          {
+            "$schema": "https://opencode.ai/config.json",
+            "policies": [
+              { "action": "provider.use", "resource": "*", "effect": "deny" },
+              { "action": "provider.use", "resource": "openrouter", "effect": "allow" },
+              { "action": "mcp.use", "resource": "*", "effect": "deny" },
+              { "action": "websearch.use", "resource": "*", "effect": "deny" },
+              { "action": "skill.use", "resource": "*", "effect": "deny" },
+              { "action": "skill.use", "resource": "code-review", "effect": "allow" },
+              { "action": "skill.use", "resource": "asd-ste100", "effect": "allow" },
+              { "action": "tool.use", "resource": "*", "effect": "deny" },
+              { "action": "tool.use", "resource": "read:*", "effect": "allow" },
+              { "action": "tool.use", "resource": "glob:*", "effect": "allow" },
+              { "action": "tool.use", "resource": "grep:*", "effect": "allow" },
+              { "action": "tool.use", "resource": "skill:code-review", "effect": "allow" },
+              { "action": "tool.use", "resource": "skill:asd-ste100", "effect": "allow" }
+            ],
+            "permissions": [
+              { "action": "read", "resource": "*", "effect": "allow" },
+              { "action": "glob", "resource": "*", "effect": "allow" },
+              { "action": "grep", "resource": "*", "effect": "allow" },
+              { "action": "external_directory", "resource": "*", "effect": "deny" },
+              { "action": "edit", "resource": "*", "effect": "deny" },
+              { "action": "shell", "resource": "*", "effect": "deny" },
+              { "action": "webfetch", "resource": "*", "effect": "deny" },
+              { "action": "websearch", "resource": "*", "effect": "deny" },
+              { "action": "question", "resource": "*", "effect": "deny" },
+              { "action": "generate_image", "resource": "*", "effect": "deny" },
+              { "action": "subagent", "resource": "*", "effect": "deny" },
+              { "action": "skill", "resource": "*", "effect": "deny" },
+              { "action": "skill", "resource": "code-review", "effect": "allow" },
+              { "action": "skill", "resource": "asd-ste100", "effect": "allow" },
+              { "action": "execute", "resource": "*", "effect": "deny" }
+            ]
+          }
+          EOF
+
+      - name: Build review prompt
+        if: steps.diff.outputs.has_diff == 'true'
+        shell: bash
+        env:
+          CUSTOM_PROMPT: ${{ vars.OPENCODE_REVIEW_PROMPT }}
+          REVIEW_MODE: ${{ steps.diff.outputs.effective_mode }}
+          PREV_SHA: ${{ steps.diff.outputs.effective_prev_sha }}
+          HEAD_SHA: ${{ steps.pr.outputs.head_sha }}
+        run: |
+          set -euo pipefail
+          node <<'EOF'
+          const fs = require('node:fs');
+          const path = require('node:path');
+
+          const tempDir = process.env.RUNNER_TEMP;
+          const meta = JSON.parse(fs.readFileSync(path.join(tempDir, 'pr-meta.json'), 'utf8'));
+          const diffStat = fs.readFileSync(path.join(tempDir, 'pr.stat'), 'utf8').trim();
+          const fullDiffStatPath = path.join(tempDir, 'pr-full.stat');
+          const fullDiffStat = fs.existsSync(fullDiffStatPath)
+            ? fs.readFileSync(fullDiffStatPath, 'utf8').trim()
+            : diffStat;
+          const customPrompt = (process.env.CUSTOM_PROMPT || '').trim();
+          const reviewMode = (process.env.REVIEW_MODE || 'full').trim();
+          const prevSha = (process.env.PREV_SHA || '').trim();
+          const headSha = (process.env.HEAD_SHA || '').trim();
+          const prevShort = prevSha.slice(0, 7);
+          const headShort = headSha.slice(0, 7);
+
+          const defaultInstructions = [
+            'Review this StudyU pull request following AGENTS.md and the `code-review` skill.',
+            'Prioritize correctness, security, privacy, data integrity, compatibility, user-facing regressions, edge cases, and missing tests.',
+            'Check alignment between the PR description (`Description`, `Database changes`, `Testing Steps`, `PR Checklist`) and the actual diff. Flag missing requirements, unmentioned side effects, undocumented schema migrations, or contradictions.',
+            'Skip pure formatting, style preferences, and issues already enforced by linters or restated diffs.',
+            'Verify each finding against the repository before reporting it.',
+            'Format each comment body using Conventional Comments (for example: "**issue (blocking):** ...", "**suggestion (non-blocking):** ...", "**question (non-blocking):** ...").',
+          ].join('\n');
+
+          const MAX_DESC_CHARS = 20000;
+          const HEAD_DESC_CHARS = 13000;
+          const TAIL_DESC_CHARS = 6500;
+          const description = (meta.body || '').trim();
+          const truncatedDescription =
+            description.length > MAX_DESC_CHARS
+              ? `${description.slice(0, HEAD_DESC_CHARS)}\n\n[...middle of PR description omitted...]\n\n${description.slice(-TAIL_DESC_CHARS)}`
+              : description || '(No PR description provided.)';
+
+          const scopeSection =
+            reviewMode === 'incremental' && prevShort
+              ? [
+                  '',
+                  '## Incremental Review Scope',
+                  `This is an incremental re-review on commit \`${headShort}\`. The attached \`pr.diff\` contains only changes introduced since the previous reviewed commit \`${prevShort}\` (\`${prevShort}..${headShort}\`).`,
+                  '- Post inline comments only on newly introduced or remaining defects in this incremental diff.',
+                  '- Keep `summary` to a concise, up-to-date overview of the whole PR (2 to 4 sentences) plus what changed in this update.',
+                  '',
+                  '### Full PR Diff Stat',
+                  '```text',
+                  fullDiffStat || '(empty)',
+                  '```',
+                ]
+              : [];
+
+          const prompt = [
+            '## Setup',
+            'Before reviewing, load the `code-review` and `asd-ste100` skills using the `skill` tool and follow their instructions.',
+            '',
+            '## Review Instructions',
+            customPrompt || defaultInstructions,
+            ...scopeSection,
+            '',
+            '## Pull Request Context',
+            `- PR: #${meta.number}`,
+            `- Title: ${meta.title}`,
+            `- Branches: ${meta.headRef} -> ${meta.baseRef}`,
+            '',
+            '### PR Description',
+            truncatedDescription,
+            '',
+            reviewMode === 'incremental' ? '### Incremental Diff Stat' : '### Diff Stat',
+            '```text',
+            diffStat || '(empty)',
+            '```',
+            '',
+            'The filtered unified diff is attached as `pr.diff`. You may inspect the checked-out repository using only `read`, `glob`, and `grep` (plus the allowlisted `code-review` and `asd-ste100` skills).',
+            '',
+            '## Output Contract',
+            'Return ONLY a single valid JSON object in your final assistant message, with no prose outside the JSON object:',
+            '```json',
+            '{',
+            '  "summary": "Markdown summary of the change and key findings.",',
+            '  "comments": [',
+            '    {',
+            '      "path": "relative/path/from/repo/root",',
+            '      "line": 42,',
+            '      "body": "**issue (blocking):** Evidence, impact, and concrete fix.\\n\\n```suggestion\\nreplacementLine();\\n```",',
+            '      "ai_prompt": "Verify whether value can be null at relative/path/from/repo/root:42, apply replacementLine() if valid, and add a unit test."',
+            '    },',
+            '    {',
+            '      "path": "relative/path/from/repo/root",',
+            '      "start_line": 50,',
+            '      "line": 52,',
+            '      "body": "**suggestion (non-blocking):** Replace this block.\\n\\n```suggestion\\nlineA();\\nlineB();\\n```",',
+            '      "ai_prompt": "Replace lines 50-52 in relative/path/from/repo/root with lineA() and lineB() if confirmed valid, then run relevant tests."',
+            '    }',
+            '  ]',
+            '}',
+            '```',
+            'Rules:',
+            '- `path` must be relative to the repository root.',
+            '- `line` must be a positive integer right-side line number in the new file inside a changed diff hunk.',
+            '- Omit `start_line` for a single-line comment or single-line suggestion.',
+            '- Set `start_line` (a positive integer strictly less than `line`, both inside the same changed diff hunk) only when a comment or suggestion replaces a contiguous multi-line range (`start_line` through `line` inclusive).',
+            '- When a concrete, self-contained fix fits cleanly on the commented diff line(s), include a GitHub ` ```suggestion ` block inside `body` preserving exact indentation so reviewers can commit it with one click.',
+            '- Do not use ` ```suggestion ` when a fix spans multiple files or requires edits outside the diff hunk. Describe those in prose or a regular code block instead.',
+            '- Include an optional `ai_prompt` string (1 to 3 concise sentences naming exact file, line(s), defect, and concrete fix or verification step) so a reviewer can copy-paste it directly into an AI coding agent.',
+            '- Include at most 15 highest-signal comments.',
+            '- Return `"comments": []` when no actionable issues are found.',
+            '- Output no markdown prose outside the JSON object.',
+          ].join('\n');
+
+          fs.writeFileSync(path.join(tempDir, 'prompt.txt'), `${prompt}\n`, 'utf8');
+          EOF
+
+      - name: Run OpenCode review
+        if: steps.diff.outputs.has_diff == 'true'
+        shell: bash
+        env:
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          MODEL: ${{ steps.config.outputs.model }}
+        run: |
+          set -euo pipefail
+          opencode run \
+            --standalone \
+            --archived \
+            --format json \
+            --model "${MODEL}" \
+            --file "${RUNNER_TEMP}/pr.diff" \
+            < "${RUNNER_TEMP}/prompt.txt" \
+            > "${RUNNER_TEMP}/opencode-events.jsonl"
+
+      - name: Parse OpenCode output
+        id: parse
+        if: steps.diff.outputs.has_diff == 'true'
+        shell: bash
+        env:
+          DIFF_TRUNCATED: ${{ steps.diff.outputs.diff_truncated }}
+        run: |
+          set -euo pipefail
+          node <<'EOF'
+          const fs = require('node:fs');
+          const path = require('node:path');
+
+          const tempDir = process.env.RUNNER_TEMP;
+          const rawEvents = fs.readFileSync(path.join(tempDir, 'opencode-events.jsonl'), 'utf8');
+
+          const messageTexts = new Map();
+          const errors = [];
+          const num = (v) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : 0);
+          const seenSteps = new Set();
+          let stepIdx = 0;
+          const usage = {
+            hasCost: false,
+            costUsd: 0,
+            steps: 0,
+            inputTokens: 0,
+            outputTokens: 0,
+            reasoningTokens: 0,
+            cacheReadTokens: 0,
+            cacheWriteTokens: 0,
+            totalTokens: 0,
+          };
+          for (const line of rawEvents.split('\n')) {
+            const trimmed = line.trim();
+            if (!trimmed) continue;
+            let event;
+            try {
+              event = JSON.parse(trimmed);
+            } catch {
+              continue;
+            }
+            if (event?.type === 'text' && event?.part && typeof event.part.text === 'string') {
+              const id = event.part.messageID || '__default__';
+              messageTexts.set(id, (messageTexts.get(id) || '') + event.part.text);
+            } else if (event?.type === 'step_finish' && event?.part && typeof event.part === 'object') {
+              const part = event.part;
+              const stepKey = part.id || part.messageID || `step-${stepIdx}`;
+              stepIdx += 1;
+              if (seenSteps.has(stepKey)) continue;
+              seenSteps.add(stepKey);
+              if (typeof part.cost === 'number' && Number.isFinite(part.cost) && part.cost >= 0) {
+                usage.hasCost = true;
+                usage.costUsd += part.cost;
+              }
+              if (part.tokens && typeof part.tokens === 'object') {
+                const tokens = part.tokens;
+                const input = num(tokens.input);
+                const output = num(tokens.output);
+                const reasoning = num(tokens.reasoning);
+                const cacheRead = num(tokens.cache?.read);
+                const cacheWrite = num(tokens.cache?.write);
+                const stepTotal = num(tokens.total) || (input + output + reasoning + cacheRead + cacheWrite);
+                usage.inputTokens += input;
+                usage.outputTokens += output;
+                usage.reasoningTokens += reasoning;
+                usage.cacheReadTokens += cacheRead;
+                usage.cacheWriteTokens += cacheWrite;
+                usage.totalTokens += stepTotal;
+              }
+              usage.steps += 1;
+            } else if (event?.type === 'error') {
+              errors.push(event.error?.message || event.message || JSON.stringify(event));
+            }
+          }
+
+          const messages = Array.from(messageTexts.values())
+            .map((text) => text.trim())
+            .filter(Boolean);
+          const lastMessageText = messages.length > 0 ? messages[messages.length - 1] : '';
+          const allText = messages.join('\n\n');
+
+          if (!lastMessageText && !allText) {
+            const detail = errors.length > 0 ? ` Errors: ${errors.join(' | ')}` : '';
+            throw new Error(`OpenCode returned no assistant text output.${detail}`);
+          }
+
+          const isReviewObject = (value) =>
+            value !== null &&
+            typeof value === 'object' &&
+            !Array.isArray(value) &&
+            (typeof value.summary === 'string' || Array.isArray(value.comments));
+
+          const tryParseReview = (candidate) => {
+            try {
+              const parsed = JSON.parse(candidate.trim());
+              return isReviewObject(parsed) ? parsed : null;
+            } catch {
+              return null;
+            }
+          };
+
+          const extractBalancedObjects = (text) => {
+            const objects = [];
+            let depth = 0;
+            let start = -1;
+            let inString = false;
+            let escaped = false;
+
+            for (let i = 0; i < text.length; i += 1) {
+              const ch = text[i];
+              if (inString) {
+                if (escaped) {
+                  escaped = false;
+                } else if (ch === '\\') {
+                  escaped = true;
+                } else if (ch === '"') {
+                  inString = false;
+                }
+                continue;
+              }
+              if (ch === '"') {
+                inString = true;
+                continue;
+              }
+              if (ch === '{') {
+                if (depth === 0) start = i;
+                depth += 1;
+              } else if (ch === '}' && depth > 0) {
+                depth -= 1;
+                if (depth === 0 && start !== -1) {
+                  objects.push(text.slice(start, i + 1));
+                  start = -1;
+                }
+              }
+            }
+            return objects;
+          };
+
+          const extractReview = (text) => {
+            if (!text) return null;
+
+            const direct = tryParseReview(text);
+            if (direct) return direct;
+
+            const fenceRegex = /```(?:json)?\s*\r?\n([\s\S]*?)```/gi;
+            let fenceMatch;
+            while ((fenceMatch = fenceRegex.exec(text)) !== null) {
+              const fenced = tryParseReview(fenceMatch[1]);
+              if (fenced) return fenced;
+            }
+
+            const balanced = extractBalancedObjects(text);
+            for (let i = balanced.length - 1; i >= 0; i -= 1) {
+              const found = tryParseReview(balanced[i]);
+              if (found) return found;
+            }
+            return null;
+          };
+
+          const parsed = extractReview(lastMessageText) || extractReview(allText);
+          const reviewParsed = Boolean(parsed);
+          const diffTruncated = process.env.DIFF_TRUNCATED === 'true';
+          let summary;
+          let comments = [];
+
+          if (parsed) {
+            summary = typeof parsed.summary === 'string' && parsed.summary.trim()
+              ? parsed.summary.trim()
+              : 'No summary provided.';
+            if (Array.isArray(parsed.comments)) {
+              comments = parsed.comments
+                .filter(
+                  (c) =>
+                    c !== null &&
+                    typeof c === 'object' &&
+                    typeof c.path === 'string' &&
+                    c.path.trim().length > 0 &&
+                    Number.isInteger(c.line) &&
+                    c.line > 0 &&
+                    typeof c.body === 'string' &&
+                    c.body.trim().length > 0
+                )
+                .slice(0, 25)
+                .map((c) => {
+                  const normalized = {
+                    path: c.path.trim().replace(/^\.\//, ''),
+                    line: c.line,
+                    body: c.body.trim(),
+                  };
+                  if (Number.isInteger(c.start_line) && c.start_line > 0 && c.start_line < c.line) {
+                    normalized.start_line = c.start_line;
+                  }
+                  if (typeof c.ai_prompt === 'string' && c.ai_prompt.trim().length > 0) {
+                    normalized.ai_prompt = c.ai_prompt.trim();
+                  }
+                  return normalized;
+                });
+            }
+          } else {
+            summary = lastMessageText || allText;
+            comments = [];
+          }
+
+          fs.writeFileSync(
+            path.join(tempDir, 'review-result.json'),
+            JSON.stringify(
+              { summary, comments, usage, parsed: reviewParsed, diffTruncated },
+              null,
+              2
+            ),
+            'utf8'
+          );
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, 'should_publish=true\n', 'utf8');
+          EOF
+
+      - name: Upload review artifacts
+        if: steps.parse.outputs.should_publish == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: opencode-review-${{ steps.pr.outputs.pr_number }}-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/review-result.json
+            ${{ runner.temp }}/diff-hunks.json
+          retention-days: 1
+          if-no-files-found: error
+
+  publish:
+    name: Publish PR Review
+    needs: review
+    if: needs.review.outputs.should_publish == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency:
+      group: opencode-review-publish-${{ github.event.pull_request.number || github.event.issue.number }}
+      cancel-in-progress: false
+    permissions:
+      issues: write
+      pull-requests: write
+    steps:
+      - name: Download review artifacts
+        uses: actions/download-artifact@v8
+        with:
+          name: opencode-review-${{ needs.review.outputs.pr_number }}-${{ github.run_id }}
+          path: ${{ runner.temp }}/review-artifacts
+
+      - name: Post GitHub PR review
+        uses: actions/github-script@v9
+        env:
+          PR_NUMBER: ${{ needs.review.outputs.pr_number }}
+          HEAD_SHA: ${{ needs.review.outputs.head_sha }}
+          REVIEW_MODE: ${{ needs.review.outputs.review_mode }}
+          PREV_SHA: ${{ needs.review.outputs.prev_sha }}
+          REVIEW_MODEL: ${{ needs.review.outputs.model }}
+          ARTIFACT_DIR: ${{ runner.temp }}/review-artifacts
+        with:
+          script: |
+            const fs = require('node:fs');
+            const path = require('node:path');
+
+            const artifactDir = process.env.ARTIFACT_DIR;
+            const pull_number = Number.parseInt(process.env.PR_NUMBER, 10);
+            const headSha = process.env.HEAD_SHA;
+            const model = process.env.REVIEW_MODEL;
+            const shortSha = headSha.slice(0, 7);
+
+            const review = JSON.parse(
+              fs.readFileSync(path.join(artifactDir, 'review-result.json'), 'utf8')
+            );
+            const diffHunks = JSON.parse(
+              fs.readFileSync(path.join(artifactDir, 'diff-hunks.json'), 'utf8')
+            );
+
+            const stripSuggestionFence = (text) => text.replace(/```suggestion\b/g, '```');
+            const stripControlMarkers = (text) => {
+              let out = String(text || '');
+              const re =
+                /<!--\s*opencode-(?:review(?:-summary|-run:\s*[^>]*|:\s*commit=[^>]*)|ci-triage:[^>]*)\s*-->/gi;
+              let prev;
+              do {
+                prev = out;
+                out = out.replace(re, '');
+              } while (out !== prev);
+              return out;
+            };
+
+            const wrapCodeFence = (content, lang = 'text') => {
+              const text = String(content || '').trim();
+              const matches = text.match(/`{3,}/g) || [];
+              const maxTicks = matches.reduce((max, s) => Math.max(max, s.length), 2);
+              const fence = '`'.repeat(maxTicks + 1);
+              return `${fence}${lang}\n${text}\n${fence}`;
+            };
+
+            const buildDetailsBlock = (summaryTitle, content) =>
+              `<details>\n<summary>${summaryTitle}</summary>\n\n${wrapCodeFence(content, 'text')}\n\n</details>`;
+
+            const fallbackAiPrompt = (commentBody) =>
+              stripControlMarkers(
+                String(commentBody || '')
+                  .replace(/```suggestion\b[\s\S]*?```/g, '')
+                  .replace(/^\*\*[a-z]+(?:\s*\([^)]+\))?:\*\*\s*/i, '')
+              )
+                .replace(/\n{3,}/g, '\n\n')
+                .trim();
+
+            const formatLocation = (safePath, startLine, line) =>
+              startLine ? `${safePath} (lines ${startLine}-${line})` : `${safePath} (line ${line})`;
+
+            const findHunk = (fileHunks, line) => {
+              if (!Array.isArray(fileHunks)) return null;
+              for (const hunk of fileHunks) {
+                if (Array.isArray(hunk) && hunk.includes(line)) {
+                  return hunk;
+                }
+              }
+              return null;
+            };
+
+            const inlineComments = [];
+            const inlineRawEntries = [];
+            const fallbackNotes = [];
+            const allFindings = [];
+
+            for (const comment of Array.isArray(review.comments) ? review.comments : []) {
+              const targetHunk = findHunk(diffHunks[comment.path], comment.line);
+              const hasStartLine =
+                Number.isInteger(comment.start_line) &&
+                comment.start_line > 0 &&
+                comment.start_line < comment.line;
+              const safePath = stripControlMarkers(comment.path).trim() || 'unknown';
+              const validStartLine =
+                hasStartLine && targetHunk && targetHunk.includes(comment.start_line)
+                  ? comment.start_line
+                  : null;
+              const promptInstruction =
+                (typeof comment.ai_prompt === 'string' &&
+                  stripControlMarkers(comment.ai_prompt).trim()) ||
+                fallbackAiPrompt(comment.body);
+
+              if (promptInstruction) {
+                allFindings.push({
+                  location: formatLocation(
+                    safePath,
+                    targetHunk ? validStartLine : hasStartLine ? comment.start_line : null,
+                    comment.line
+                  ),
+                  instruction: promptInstruction,
+                });
+              }
+
+              if (!targetHunk) {
+                const range = hasStartLine
+                  ? `${safePath}:${comment.start_line}-${comment.line}`
+                  : `${safePath}:${comment.line}`;
+                fallbackNotes.push(
+                  stripControlMarkers(`- \`${range}\`: ${stripSuggestionFence(comment.body)}`)
+                );
+                continue;
+              }
+
+              const inlineBodyBase = validStartLine
+                ? comment.body
+                : hasStartLine
+                  ? stripSuggestionFence(comment.body)
+                  : comment.body;
+              const inlineBody = promptInstruction
+                ? `${inlineBodyBase}\n\n${buildDetailsBlock(
+                    'Prompt for AI Agents',
+                    [
+                      'Verify this finding against the current repository code before editing.',
+                      '',
+                      `File: ${formatLocation(safePath, validStartLine, comment.line)}`,
+                      promptInstruction,
+                    ].join('\n')
+                  )}`
+                : inlineBodyBase;
+
+              const commentPayload = {
+                path: comment.path,
+                line: comment.line,
+                side: 'RIGHT',
+                body: inlineBody,
+              };
+              if (validStartLine) {
+                commentPayload.start_line = validStartLine;
+                commentPayload.start_side = 'RIGHT';
+              }
+              inlineComments.push(commentPayload);
+              inlineRawEntries.push({
+                safePath,
+                start_line: validStartLine,
+                line: comment.line,
+                rawBody: inlineBodyBase,
+              });
+            }
+
+            const formatTokens = (n) => {
+              if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
+              if (n >= 1_000) return `${(n / 1_000).toFixed(1)}k`;
+              return String(Math.round(n));
+            };
+
+            const formatUsd = (cost) => {
+              if (cost === 0) return '$0.00';
+              if (cost < 0.0001) return '<$0.0001';
+              if (cost < 0.01) return `~$${cost.toFixed(4)}`;
+              if (cost < 1) return `~$${cost.toFixed(3)}`;
+              return `~$${cost.toFixed(2)}`;
+            };
+
+            const formatUsageLabel = (usage, reviewModel) => {
+              if (!usage || typeof usage !== 'object') return '';
+              const totalTokens =
+                typeof usage.totalTokens === 'number' && Number.isFinite(usage.totalTokens) && usage.totalTokens > 0
+                  ? usage.totalTokens
+                  : 0;
+              const tokensPart = totalTokens > 0 ? ` (${formatTokens(totalTokens)} tok)` : '';
+              if (usage.hasCost && typeof usage.costUsd === 'number' && Number.isFinite(usage.costUsd) && usage.costUsd > 0) {
+                return `Est. cost: ${formatUsd(usage.costUsd)}${tokensPart}`;
+              }
+              if (usage.hasCost && usage.costUsd === 0 && typeof reviewModel === 'string' && reviewModel.endsWith(':free')) {
+                return `Est. cost: $0.00${tokensPart}`;
+              }
+              if (totalTokens > 0) {
+                return `Usage: ${formatTokens(totalTokens)} tok`;
+              }
+              return '';
+            };
+
+            const formatNotesSection = (notes) =>
+              notes.length > 0 ? `\n\n### Additional notes\n\n${notes.join('\n\n')}` : '';
+
+            const reviewMode = (process.env.REVIEW_MODE || 'full').trim();
+            const prevSha = (process.env.PREV_SHA || '').trim();
+            const prevShort = prevSha.slice(0, 7);
+            const isIncremental = reviewMode === 'incremental' && Boolean(prevShort);
+            const reviewParsed = review.parsed === true;
+            const summaryMarker = '<!-- opencode-review-summary -->';
+            const commitMarker = reviewParsed ? `<!-- opencode-review: commit=${headSha} -->` : '';
+            const runMarker = `<!-- opencode-review-run: ${context.runId}:${headSha} -->`;
+            const scopeLabel = isIncremental
+              ? `Incremental since \`${prevShort}\``
+              : 'Full review';
+            const findingLabel =
+              inlineComments.length > 0
+                ? `${inlineComments.length} inline comment(s)`
+                : 'No new inline findings';
+
+            const usageLabel = formatUsageLabel(review.usage, model);
+            const footerParts = [`Model: \`${model}\``];
+            if (usageLabel) {
+              footerParts.push(usageLabel);
+            }
+            const footerLine = `<sub>${footerParts.join(' · ')}</sub>`;
+
+            const baseBody =
+              stripControlMarkers(review.summary || 'No summary provided.').trim() ||
+              'No summary provided.';
+            const summaryNotes =
+              inlineComments.length === 0 ? formatNotesSection(fallbackNotes) : '';
+            const notices = [];
+            if (!reviewParsed) {
+              notices.push(
+                `> Note: StudyU Review Bot returned unstructured output for commit \`${shortSha}\`. The incremental review baseline was not advanced.`
+              );
+            }
+            if (review.diffTruncated === true) {
+              notices.push(
+                '> Note: The attached diff exceeded 200 KB and was truncated. Files past the cutoff were only reviewed if inspected via repository tools.'
+              );
+            }
+            const noticeBlock = notices.length > 0 ? `\n\n${notices.join('\n\n')}` : '';
+
+            const reviewAiPromptBlock =
+              allFindings.length > 0
+                ? `\n\n${buildDetailsBlock(
+                    `Prompt for AI Agents (${allFindings.length} finding${allFindings.length === 1 ? '' : 's'})`,
+                    [
+                      'Verify each finding against the current repository code before editing. Fix only still-valid issues, keep changes minimal, and run the relevant checks.',
+                      ...allFindings.map(
+                        (f, idx) => `${idx + 1}. File: ${f.location}\n${f.instruction}`
+                      ),
+                    ].join('\n\n')
+                  )}`
+                : '';
+
+            const buildSummaryBody = (markerForSummary) => {
+              const summaryLines = [
+                '## StudyU Review Bot: PR Summary',
+                '',
+                `> **Commit:** \`${shortSha}\` | **Scope:** ${scopeLabel} | **Findings:** ${findingLabel}`,
+                '',
+                baseBody,
+                summaryNotes,
+                noticeBlock,
+                inlineComments.length === 0 ? reviewAiPromptBlock : '',
+                '',
+                '---',
+                footerLine,
+                summaryMarker,
+              ];
+              if (markerForSummary) {
+                summaryLines.push(markerForSummary);
+              }
+              return summaryLines.join('\n').replace(/\n{3,}/g, '\n\n');
+            };
+
+            const { owner, repo } = context.repo;
+            const existingComments = await github.paginate(github.rest.issues.listComments, {
+              owner,
+              repo,
+              issue_number: pull_number,
+              per_page: 100,
+            });
+            const existingSummary = existingComments.find(
+              (comment) =>
+                comment.user?.login === 'github-actions[bot]' &&
+                typeof comment.body === 'string' &&
+                comment.body.includes(summaryMarker)
+            );
+
+            let existingReviews = null;
+            if (inlineComments.length > 0 || !reviewParsed) {
+              existingReviews = await github.paginate(github.rest.pulls.listReviews, {
+                owner,
+                repo,
+                pull_number,
+                per_page: 100,
+              });
+            }
+
+            const commitMarkerRe = /<!-- opencode-review: commit=([0-9a-f]{40}) -->/i;
+            let preservedCommitMarker = '';
+            if (!reviewParsed) {
+              const candidates = [];
+              if (typeof existingSummary?.body === 'string') {
+                const match = commitMarkerRe.exec(existingSummary.body);
+                if (match) {
+                  candidates.push({
+                    sha: match[1].toLowerCase(),
+                    time: Date.parse(existingSummary.updated_at || existingSummary.created_at || '') || 0,
+                  });
+                }
+              }
+              for (const existingReview of Array.isArray(existingReviews) ? existingReviews : []) {
+                if (
+                  existingReview.user?.login === 'github-actions[bot]' &&
+                  typeof existingReview.body === 'string'
+                ) {
+                  const match = commitMarkerRe.exec(existingReview.body);
+                  if (match) {
+                    candidates.push({
+                      sha: match[1].toLowerCase(),
+                      time: Date.parse(existingReview.submitted_at || '') || 0,
+                    });
+                  }
+                }
+              }
+              candidates.sort((a, b) => b.time - a.time);
+              if (candidates[0]) {
+                preservedCommitMarker = `<!-- opencode-review: commit=${candidates[0].sha} -->`;
+              }
+            }
+            const summaryCommitMarker = reviewParsed ? commitMarker : preservedCommitMarker;
+
+            let summaryCommentId = existingSummary?.id || null;
+            let summaryUrl = existingSummary?.html_url || '';
+            let createdNewSummary = false;
+
+            if (inlineComments.length > 0) {
+              if (!summaryCommentId) {
+                const pendingSummaryBody = [
+                  '## StudyU Review Bot: PR Summary',
+                  '',
+                  `> **Commit:** \`${shortSha}\` | **Scope:** ${scopeLabel} | **Status:** Publishing inline review...`,
+                  '',
+                  summaryMarker,
+                ].join('\n');
+                const { data: createdSummary } = await github.rest.issues.createComment({
+                  owner,
+                  repo,
+                  issue_number: pull_number,
+                  body: pendingSummaryBody,
+                });
+                summaryCommentId = createdSummary.id;
+                summaryUrl = createdSummary.html_url || '';
+                createdNewSummary = true;
+              }
+
+              const alreadyPosted = (existingReviews || []).some(
+                (existingReview) =>
+                  existingReview.user?.login === 'github-actions[bot]' &&
+                  typeof existingReview.body === 'string' &&
+                  existingReview.body.includes(runMarker)
+              );
+
+              if (alreadyPosted) {
+                core.notice(
+                  `Inline review for run ${context.runId} on ${shortSha} already exists; skipping duplicate createReview.`
+                );
+              } else {
+                const summaryRef = summaryUrl
+                  ? `[PR summary comment](${summaryUrl})`
+                  : 'PR summary comment';
+                const reviewHeader = isIncremental
+                  ? `StudyU Review Bot: incremental review for commit \`${shortSha}\` (since \`${prevShort}\`). See the ${summaryRef} for the overview.`
+                  : `StudyU Review Bot: inline review for commit \`${shortSha}\`. See the ${summaryRef} for the overview.`;
+                const reviewMarkers = [runMarker, commitMarker].filter(Boolean).join('\n');
+                const reviewBody = `${reviewHeader}${formatNotesSection(fallbackNotes)}${reviewAiPromptBlock}\n\n${reviewMarkers}`;
+
+                try {
+                  try {
+                    await github.rest.pulls.createReview({
+                      owner,
+                      repo,
+                      pull_number,
+                      commit_id: headSha,
+                      event: 'COMMENT',
+                      body: reviewBody,
+                      comments: inlineComments,
+                    });
+                  } catch (err) {
+                    if (err?.status === 422) {
+                      core.warning(
+                        'PR review placement failed with HTTP 422; retrying as summary-only review on current head.'
+                      );
+                      const allNotes = [
+                        ...inlineRawEntries.map((entry) => {
+                          const range = entry.start_line
+                            ? `${entry.safePath}:${entry.start_line}-${entry.line}`
+                            : `${entry.safePath}:${entry.line}`;
+                          return stripControlMarkers(
+                            `- \`${range}\`: ${stripSuggestionFence(entry.rawBody)}`
+                          );
+                        }),
+                        ...fallbackNotes,
+                      ];
+                      await github.rest.pulls.createReview({
+                        owner,
+                        repo,
+                        pull_number,
+                        event: 'COMMENT',
+                        body: `${reviewHeader}${formatNotesSection(allNotes)}${reviewAiPromptBlock}\n\n${reviewMarkers}`,
+                        comments: [],
+                      });
+                    } else {
+                      throw err;
+                    }
+                  }
+                } catch (publishErr) {
+                  if (createdNewSummary && summaryCommentId) {
+                    try {
+                      await github.rest.issues.deleteComment({
+                        owner,
+                        repo,
+                        comment_id: summaryCommentId,
+                      });
+                    } catch (cleanupErr) {
+                      core.warning(
+                        `Failed to clean up pending summary comment: ${cleanupErr.message}`
+                      );
+                    }
+                  }
+                  throw publishErr;
+                }
+              }
+
+              await github.rest.issues.updateComment({
+                owner,
+                repo,
+                comment_id: summaryCommentId,
+                body: buildSummaryBody(summaryCommitMarker),
+              });
+            } else if (summaryCommentId) {
+              await github.rest.issues.updateComment({
+                owner,
+                repo,
+                comment_id: summaryCommentId,
+                body: buildSummaryBody(summaryCommitMarker),
+              });
+            } else {
+              await github.rest.issues.createComment({
+                owner,
+                repo,
+                issue_number: pull_number,
+                body: buildSummaryBody(summaryCommitMarker),
+              });
+            }

@@ -30,7 +30,11 @@ class const DataReferenceEditor<T>({
       data: theme.copyWith(
         inputDecorationTheme: ThemeConfig.dropdownInputDecorationTheme(theme),
       ),
-      child: buildReactiveDropdownField,
+      child: Semantics(
+        container: true,
+        label: tr.form_field_report_data_source_title,
+        child: buildReactiveDropdownField,
+      ),
     ),
   );
 

@@ -65,23 +65,28 @@ class const StudyDesignEnrollmentFormView(super.studyId, {super.key})
                                   value: option.value,
                                   enabled: !formViewModel.isReadonly,
                                   // disables in readonly mode
-                                  title: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        option.value.whoShort,
-                                        style: theme.textTheme.bodyLarge,
-                                      ),
-                                      const SizedBox(height: 2.0),
-                                    ],
+                                  title: Semantics(
+                                    hint: option.description,
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          option.value.whoShort,
+                                          style: theme.textTheme.bodyLarge,
+                                        ),
+                                        const SizedBox(height: 2.0),
+                                      ],
+                                    ),
                                   ),
                                   subtitle: (option.description) != null
-                                      ? TextParagraph(
-                                          text: option.description,
-                                          selectable: false,
-                                          style: ThemeConfig.bodyTextMuted(
-                                            theme,
+                                      ? ExcludeSemantics(
+                                          child: TextParagraph(
+                                            text: option.description,
+                                            selectable: false,
+                                            style: ThemeConfig.bodyTextMuted(
+                                              theme,
+                                            ),
                                           ),
                                         )
                                       : null,
