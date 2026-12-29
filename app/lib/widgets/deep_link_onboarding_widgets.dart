@@ -53,6 +53,8 @@ class _DeepLinkWebLandingPageState() extends State<DeepLinkWebLandingPage> {
   final _troubleshootKey = GlobalKey();
   bool _handoffAttempted = false;
   bool _inviteCodeCopied = false;
+  Object? _iosDownloadRequest;
+  bool _iosCopyFailed = false;
   String? _handoffError;
 
   bool get _isMobile =>
@@ -75,6 +77,8 @@ class _DeepLinkWebLandingPageState() extends State<DeepLinkWebLandingPage> {
     _copyFeedbackTimer?.cancel();
     _handoffAttempted = false;
     _inviteCodeCopied = false;
+    _iosDownloadRequest = null;
+    _iosCopyFailed = false;
     _handoffError = null;
     _inviteFuture = null;
     _studyFuture = null;
@@ -219,14 +223,43 @@ class _DeepLinkWebLandingPageState() extends State<DeepLinkWebLandingPage> {
     });
   }
 
-  void _downloadAppOnIos() {
-    setState(() => _handoffError = null);
-    if (widget.inviteCode != null) {
-      // Start the copy during the tap. Do not delay navigation for its result.
-      unawaited(_copyInviteForHandoff());
+  Future<void> _downloadAppOnIos() async {
+    if (_iosDownloadRequest != null) return;
+    final request = Object();
+    final inviteCode = widget.inviteCode;
+    final l10n = AppLocalizations.of(context)!;
+    setState(() {
+      _iosDownloadRequest = request;
+      _iosCopyFailed = false;
+      _handoffError = null;
+    });
+    if (inviteCode != null) {
+      try {
+        // Start the write during the tap, before any asynchronous work.
+        await Clipboard.setData(
+          ClipboardData(
+            text: generateAppDeepLink(
+              'invite/${Uri.encodeComponent(inviteCode)}',
+            ),
+          ),
+        );
+      } catch (_) {
+        if (!mounted || _iosDownloadRequest != request) return;
+        setState(() {
+          _iosDownloadRequest = null;
+          _iosCopyFailed = true;
+          _handoffAttempted = true;
+          _handoffError = l10n.invite_landing_copy_error;
+        });
+        _expandTroubleshoot();
+        return;
+      }
     }
+    if (!mounted || _iosDownloadRequest != request) return;
+    setState(() => _iosDownloadRequest = null);
     final appStoreUrl = _appStoreUrl();
     if (appStoreUrl != null) {
+      // Same-tab HTTPS navigation avoids a popup after the clipboard wait.
       _navigateTo(appStoreUrl);
     } else {
       setState(() => _handoffAttempted = true);
@@ -262,23 +295,6 @@ class _DeepLinkWebLandingPageState() extends State<DeepLinkWebLandingPage> {
         : appLink;
     _navigateTo(target);
     _expandTroubleshoot();
-  }
-
-  Future<void> _copyInviteForHandoff() async {
-    final l10n = AppLocalizations.of(context)!;
-    try {
-      await Clipboard.setData(
-        ClipboardData(
-          text: generateAppDeepLink(
-            'invite/${Uri.encodeComponent(widget.inviteCode!)}',
-          ),
-        ),
-      );
-    } catch (_) {
-      if (mounted) {
-        setState(() => _handoffError = l10n.invite_landing_copy_error);
-      }
-    }
   }
 
   Widget _buildOptionHeader(
@@ -866,7 +882,9 @@ class _DeepLinkWebLandingPageState() extends State<DeepLinkWebLandingPage> {
                           ),
                         ),
                         key: const ValueKey('invite-download-app'),
-                        onPressed: _downloadAppOnIos,
+                        onPressed: _iosDownloadRequest != null
+                            ? null
+                            : _downloadAppOnIos,
                         icon: const Icon(Icons.download),
                         label: Text(
                           l10n.invite_landing_download_app,
@@ -890,7 +908,9 @@ class _DeepLinkWebLandingPageState() extends State<DeepLinkWebLandingPage> {
                           ),
                         ),
                         key: const ValueKey('invite-open-existing-app'),
-                        onPressed: _openInstalledApp,
+                        onPressed: _iosDownloadRequest != null
+                            ? null
+                            : _openInstalledApp,
                         child: Text(
                           l10n.invite_landing_already_installed_open,
                           textAlign: TextAlign.center,
@@ -953,7 +973,9 @@ class _DeepLinkWebLandingPageState() extends State<DeepLinkWebLandingPage> {
                                             style: FilledButton.styleFrom(
                                               minimumSize: const Size(0, 48),
                                             ),
-                                            onPressed: isIos
+                                            onPressed: _iosDownloadRequest != null
+                                                ? null
+                                                : isIos && !_iosCopyFailed
                                                 ? _downloadAppOnIos
                                                 : followLink,
                                             icon: const Icon(Icons.download),
@@ -963,7 +985,9 @@ class _DeepLinkWebLandingPageState() extends State<DeepLinkWebLandingPage> {
                                             style: TextButton.styleFrom(
                                               minimumSize: const Size(0, 48),
                                             ),
-                                            onPressed: isIos
+                                            onPressed: _iosDownloadRequest != null
+                                                ? null
+                                                : isIos && !_iosCopyFailed
                                                 ? _downloadAppOnIos
                                                 : followLink,
                                             icon: const Icon(Icons.download),
@@ -992,7 +1016,9 @@ class _DeepLinkWebLandingPageState() extends State<DeepLinkWebLandingPage> {
                                         tooltip: _inviteCodeCopied
                                             ? l10n.invite_landing_copied
                                             : l10n.invite_landing_copy_code,
-                                        onPressed: _copyInviteCode,
+                                        onPressed: _iosDownloadRequest != null
+                                            ? null
+                                            : _copyInviteCode,
                                         icon: Icon(
                                           _inviteCodeCopied
                                               ? Icons.check_rounded

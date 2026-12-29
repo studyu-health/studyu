@@ -364,40 +364,181 @@ void main() {
     debugDefaultTargetPlatformOverride = null;
   });
 
-  testWidgets('clipboard failure does not block iOS store download', (
-    tester,
-  ) async {
-    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
-    addTearDown(() => debugDefaultTargetPlatformOverride = null);
-    final opened = <Uri>[];
-    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-      SystemChannels.platform,
-      (call) async {
+  group('iOS clipboard handoff', () {
+    late Completer<void> copy;
+    late List<Uri> opened;
+    late List<String> writes;
+    const launcherChannel = MethodChannel('plugins.flutter.io/url_launcher');
+
+    Future<void> showLanding(WidgetTester tester, {String? code = 'code'}) =>
+        tester.pumpWidget(
+          MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: DeepLinkWebLandingPage(
+              inviteCode: code,
+              studyId: code == null ? 'public-study' : null,
+              navigate: opened.add,
+            ),
+          ),
+        );
+
+    setUp(() {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      copy = Completer<void>();
+      opened = [];
+      writes = [];
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
         if (call.method == 'Clipboard.setData') {
-          throw PlatformException(code: 'denied');
+          writes.add((call.arguments as Map)['text'] as String);
+          await copy.future;
         }
         return null;
-      },
-    );
-    addTearDown(
-      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-        SystemChannels.platform,
-        null,
-      ),
-    );
-    await tester.pumpWidget(
-      MaterialApp(
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        home: DeepLinkWebLandingPage(inviteCode: 'code', navigate: opened.add),
-      ),
-    );
-    await tester.tap(find.byKey(const ValueKey('invite-download-app')));
-    await tester.pump();
-    expect(opened.single.host, 'apps.apple.com');
-    expect(find.textContaining('Could not copy'), findsOneWidget);
-    await tester.pumpWidget(const SizedBox());
-    debugDefaultTargetPlatformOverride = null;
+      });
+      messenger.setMockMethodCallHandler(launcherChannel, (call) async {
+        if (call.method == 'launch') {
+          opened.add(Uri.parse((call.arguments as Map)['url'] as String));
+          return true;
+        }
+        return false;
+      });
+    });
+
+    tearDown(() {
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(SystemChannels.platform, null);
+      messenger.setMockMethodCallHandler(launcherChannel, null);
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    for (final action in ['invite-download-app', 'invite-store-link']) {
+      for (final fails in [false, true]) {
+        testWidgets('$action awaits clipboard, fails=$fails', (tester) async {
+          const code = 'Studie /2026+#%2F';
+          await showLanding(tester, code: code);
+          await tester.tap(find.byType(ExpansionTile));
+          await tester.pumpAndSettle();
+          final button = find.byKey(ValueKey(action));
+          await tester.ensureVisible(button);
+          await tester.pumpAndSettle();
+          await tester.tap(button);
+          await tester.pump();
+          expect(writes, [
+            'https://app.studyu.health/invite/Studie%20%2F2026%2B%23%252F',
+          ]);
+          expect(opened, isEmpty);
+          // A fast store response cannot help until the write completes.
+          await tester.pump(const Duration(milliseconds: 25));
+          expect(opened, isEmpty);
+          expect(
+            tester
+                .widget<FilledButton>(
+                  find.byKey(const ValueKey('invite-download-app')),
+                )
+                .onPressed,
+            isNull,
+          );
+          if (fails) {
+            copy.completeError(PlatformException(code: 'denied'));
+          } else {
+            copy.complete();
+          }
+          await tester.pumpAndSettle();
+          if (fails) {
+            expect(opened, isEmpty);
+            expect(find.textContaining('Could not copy'), findsOneWidget);
+            expect(find.text(code), findsOneWidget);
+            // A second tap can open the store with manual code entry.
+            final store = find.byKey(const ValueKey('invite-store-link'));
+            await tester.ensureVisible(store);
+            await tester.pumpAndSettle();
+            await tester.tap(store);
+            await tester.pumpAndSettle();
+            expect(writes, hasLength(1));
+          }
+          expect(
+            opened.single.toString(),
+            'https://apps.apple.com/app/id123456789',
+          );
+          await tester.pumpWidget(const SizedBox());
+        });
+      }
+    }
+
+    testWidgets('repeated taps do not start a second clipboard write', (
+      tester,
+    ) async {
+      await showLanding(tester);
+      final button = find.byKey(const ValueKey('invite-download-app'));
+      final onPressed = tester.widget<FilledButton>(button).onPressed!;
+      await tester.tap(button);
+      // Exercise a second callback before a disabled button rebuilds.
+      onPressed();
+      await tester.pump();
+      expect(writes, hasLength(1));
+      expect(opened, isEmpty);
+      copy.complete();
+      await tester.pumpAndSettle();
+      expect(opened, hasLength(1));
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    for (final fails in [false, true]) {
+      testWidgets('disposal cancels navigation, fails=$fails', (tester) async {
+        await showLanding(tester);
+        await tester.tap(find.byKey(const ValueKey('invite-download-app')));
+        await tester.pump();
+        await tester.pumpWidget(const SizedBox());
+        if (fails) {
+          copy.completeError(PlatformException(code: 'denied'));
+        } else {
+          copy.complete();
+        }
+        await tester.pumpAndSettle();
+        expect(opened, isEmpty);
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('changed invite cancels stale handoff, fails=$fails', (
+        tester,
+      ) async {
+        await showLanding(tester, code: 'old-code');
+        await tester.tap(find.byKey(const ValueKey('invite-download-app')));
+        await tester.pump();
+        await showLanding(tester, code: 'new-code');
+        if (fails) {
+          copy.completeError(PlatformException(code: 'denied'));
+        } else {
+          copy.complete();
+        }
+        await tester.pumpAndSettle();
+        expect(opened, isEmpty);
+        expect(find.textContaining('Could not copy'), findsNothing);
+        expect(
+          tester
+              .widget<FilledButton>(
+                find.byKey(const ValueKey('invite-download-app')),
+              )
+              .onPressed,
+          isNotNull,
+        );
+        await tester.pumpWidget(const SizedBox());
+      });
+    }
+
+    testWidgets('public study download does not access the clipboard', (
+      tester,
+    ) async {
+      await showLanding(tester, code: null);
+      await tester.tap(find.byKey(const ValueKey('invite-download-app')));
+      await tester.pumpAndSettle();
+      expect(writes, isEmpty);
+      expect(opened.single.host, 'apps.apple.com');
+      await tester.pumpWidget(const SizedBox());
+    });
   });
 
   testWidgets('invite landing restores percent-encoded URL in address bar', (
