@@ -100,7 +100,8 @@ class StudyRepository({
       },
     );
 
-    deleteParticipants(study);
+    // Clean up the cached draft, because [study] can contain launch settings
+    deleteParticipants(wrappedModel.model);
     return publishOperation.execute();
   }
 

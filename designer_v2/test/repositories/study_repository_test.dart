@@ -164,6 +164,44 @@ void main() {
     );
   });
 
+  test('a failed launch keeps the settings of the cached draft', () async {
+    final apiClient = MockStudyUApiClient();
+    final container = ProviderContainer(
+      overrides: [
+        apiClientProvider.overrideWithValue(apiClient),
+        authRepositoryProvider.overrideWithValue(MockAuthRepository()),
+      ],
+    );
+    addTearDown(container.dispose);
+    final subscription = container.listen(
+      studyRepositoryProvider,
+      (_, _) {},
+      fireImmediately: true,
+    );
+    addTearDown(subscription.close);
+    final repository = subscription.read();
+    final draft = Study('study', 'me')
+      ..registryPublished = true
+      ..resultSharing = ResultSharing.public;
+    repository.upsertLocally(draft).markAsFetched();
+    when(apiClient.saveStudy(any)).thenThrow(Exception('offline'));
+
+    final launched = draft.exactDuplicate()
+      ..registryPublished = false
+      ..resultSharing = ResultSharing.private;
+    try {
+      await repository.launch(launched);
+    } catch (_) {
+      // Only the cached draft matters here
+    }
+    await pumpEventQueue();
+
+    final cached = repository.get(draft.id)!.model;
+    expect(cached.status, StudyStatus.draft);
+    expect(cached.registryPublished, isTrue);
+    expect(cached.resultSharing, ResultSharing.public);
+  });
+
   group('StudyRepository.close', () {
     late MockStudyUApiClient apiClient;
     late StudyRepository repository;

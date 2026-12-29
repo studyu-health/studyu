@@ -57,7 +57,8 @@ class StudyController() extends _$StudyController {
   }
 
   Future<void> publishStudy({bool toRegistry = false}) async {
-    final study = state.studyValueRequired;
+    // Change a copy, so that a failed launch leaves the draft unchanged
+    final study = state.studyValueRequired.exactDuplicate();
     study.registryPublished = toRegistry;
     if (!toRegistry && study.resultSharing == ResultSharing.public) {
       study.resultSharing = ResultSharing.private;

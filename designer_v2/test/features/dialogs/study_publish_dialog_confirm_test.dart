@@ -9,11 +9,11 @@ import 'package:mockito/mockito.dart';
 import 'package:studyu_core/core.dart';
 import 'package:studyu_designer_v2/common_views/primary_button.dart';
 import 'package:studyu_designer_v2/features/dialogs/publish/study_publish_dialog_confirm.dart';
-import 'package:studyu_designer_v2/features/study/settings/study_settings_form_controller.dart';
 import 'package:studyu_designer_v2/features/study/study_controller.dart';
 import 'package:studyu_designer_v2/features/study/study_controller_state.dart';
 import 'package:studyu_designer_v2/localization/app_localizations_en.dart';
 import 'package:studyu_designer_v2/localization/app_translation.dart';
+import 'package:studyu_designer_v2/repositories/model_repository.dart';
 import 'package:studyu_designer_v2/repositories/study_repository_interface.dart';
 
 class _Repository() extends Mock implements IStudyRepository {
@@ -29,23 +29,9 @@ class _Controller(final StudyControllerState initialState)
     extends StudyController {
   @override
   StudyControllerState build(String studyId) => initialState;
-}
 
-class const _State(
-  final Study savedStudy,
-  IStudyRepository repository,
-  GoRouter router,
-  String studyId,
-) extends StudyControllerState {
-  this
-    : super(
-        studyId: studyId,
-        studyRepository: repository,
-        router: router,
-        currentUser: null,
-      );
-  @override
-  Study get studyValue => savedStudy;
+  void emitSaving() =>
+      state = state.copyWith(syncState: const AsyncValue.loading());
 }
 
 void main() {
@@ -69,50 +55,47 @@ void main() {
       final repository = _Repository();
       final router = GoRouter(routes: []);
       addTearDown(router.dispose);
-      final form = StudySettingsFormViewModel(
-        studyRepository: repository,
-        initialStudy: study,
+      final controller = _Controller(
+        StudyControllerState(
+          studyId: study.id,
+          studyRepository: repository,
+          router: router,
+          currentUser: null,
+          studyWithMetadata: WrappedModel(study),
+        ),
       );
-      final container = ProviderContainer(
-        overrides: [
-          studyControllerProvider(study.id).overrideWith(
-            () => _Controller(_State(study, repository, router, study.id)),
-          ),
-          studySettingsFormViewModelProvider(study.id)
-              .overrideWith((ref) => form),
-        ],
-      );
-      addTearDown(container.dispose);
 
-      Future<void> showDialog() => tester.pumpWidget(
-        UncontrolledProviderScope(
-          container: container,
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            studyControllerProvider(study.id).overrideWith(() => controller),
+          ],
           child: MaterialApp(
-            key: UniqueKey(),
             home: Scaffold(body: PublishConfirmationDialog(study.id)),
           ),
         ),
       );
 
-      await showDialog();
-      expect(tester.widget<Checkbox>(find.byType(Checkbox)).value, published);
-      expect(
-        form.isPublishedToRegistryResultsControl.value,
-        sharing == ResultSharing.public,
-      );
+      bool? isChecked() => tester.widget<Checkbox>(find.byType(Checkbox)).value;
+      expect(isChecked(), published);
       if (published != toRegistry) {
         await tester.tap(find.byType(Checkbox));
+        await tester.pump();
       }
-      await tester.pump();
-      await showDialog();
-      expect(tester.widget<Checkbox>(find.byType(Checkbox)).value, toRegistry);
-      expect(study.registryPublished, published);
+
+      // An autosave can finish while the dialog is open
+      controller.emitSaving();
       await tester.pumpAndSettle();
+      expect(isChecked(), toRegistry);
 
       await tester.tap(find.byType(PrimaryButton));
       await tester.pumpAndSettle();
       expect(repository.launchedStudy!.registryPublished, toRegistry);
       expect(repository.launchedStudy!.resultSharing, expected);
+
+      // The draft only changes when the launch is saved
+      expect(study.registryPublished, published);
+      expect(study.resultSharing, sharing);
     });
   }
 }
