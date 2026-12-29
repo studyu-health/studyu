@@ -60,6 +60,20 @@ void main() {
       expect(error.errorValue, targetStudy.id);
     });
 
+    test('rejects invite-only studies before authentication', () async {
+      final targetStudy = study();
+      DeepLinkService.fetchStudyForDeepLink = (_) async => targetStudy;
+
+      final result = await DeepLinkService.processDeepLink(
+        studyId: targetStudy.id,
+        inviteCode: null,
+        isAuthenticated: false,
+      );
+
+      expect(result, isA<DeepLinkError>());
+      expect((result as DeepLinkError).type, DeepLinkErrorType.inviteOnly);
+    });
+
     test('marks a public study as already enrolled', () async {
       final targetStudy = study()..participation = Participation.open;
       DeepLinkService.fetchStudyForDeepLink = (_) async => targetStudy;

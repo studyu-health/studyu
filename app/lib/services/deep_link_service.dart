@@ -126,13 +126,13 @@ class DeepLinkService() {
       return DeepLinkError(DeepLinkErrorType.studyNotFound, studyId);
     }
 
-    if (!isAuthenticated) {
-      return DeepLinkNeedsAuth(study: study);
-    }
-
     // Check if study requires an invite
     if (study.participation == Participation.invite) {
       return DeepLinkError(DeepLinkErrorType.inviteOnly);
+    }
+
+    if (!isAuthenticated) {
+      return DeepLinkNeedsAuth(study: study);
     }
 
     // Check if user is already enrolled in this study
