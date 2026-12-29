@@ -156,14 +156,13 @@ void main() {
     task.questions.questions.single.prompt = 'Updated photo question';
     h.appState.updateStudy(replacement);
     await tester.pumpAndSettle();
-    await h.settleFileOperations(tester);
+    await h.expectStagedPhotoDeleted(tester);
     h.stagePhoto();
     await tester.tap(find.text('Return captured photo'));
     await tester.pumpAndSettle();
-    await h.settleFileOperations(tester);
+    await h.expectStagedPhotoDeleted(tester);
 
     expect(tester.takeException(), isNull);
-    expect(File(h.image.localFilePath).existsSync(), isFalse);
     expect(find.text(h.loc.take_a_photo), findsOneWidget);
     expect(h.getQuestionnaire(tester).validateSyncAndBuildPayload(), isNull);
   });
@@ -265,6 +264,19 @@ class _PhotoTaskHarness() {
     final file = File(image.localFilePath);
     expect(file.existsSync(), isTrue);
     expect(file.readAsBytesSync(), photoBytes);
+  }
+
+  Future<void> expectStagedPhotoDeleted(WidgetTester tester) async {
+    final file = File(image.localFilePath);
+    final stopwatch = Stopwatch()..start();
+    while (file.existsSync() &&
+        stopwatch.elapsed < const Duration(seconds: 5)) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 5)),
+      );
+      await tester.pump();
+    }
+    expect(file.existsSync(), isFalse);
   }
 
   QuestionnaireWidgetState getQuestionnaire(WidgetTester tester) =>
