@@ -973,7 +973,8 @@ class _DeepLinkWebLandingPageState() extends State<DeepLinkWebLandingPage> {
                                             style: FilledButton.styleFrom(
                                               minimumSize: const Size(0, 48),
                                             ),
-                                            onPressed: _iosDownloadRequest != null
+                                            onPressed:
+                                                _iosDownloadRequest != null
                                                 ? null
                                                 : isIos && !_iosCopyFailed
                                                 ? _downloadAppOnIos
@@ -985,7 +986,8 @@ class _DeepLinkWebLandingPageState() extends State<DeepLinkWebLandingPage> {
                                             style: TextButton.styleFrom(
                                               minimumSize: const Size(0, 48),
                                             ),
-                                            onPressed: _iosDownloadRequest != null
+                                            onPressed:
+                                                _iosDownloadRequest != null
                                                 ? null
                                                 : isIos && !_iosCopyFailed
                                                 ? _downloadAppOnIos
