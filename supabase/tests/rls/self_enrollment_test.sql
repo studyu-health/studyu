@@ -1,15 +1,15 @@
 BEGIN;
 
-SELECT plan(12);
+SELECT plan(14);
 
 SELECT tests.create_supabase_user('self_owner', 'self_owner@studyu.health');
 SELECT tests.create_supabase_user('self_collaborator', 'self_collaborator@studyu.health');
 SELECT tests.create_supabase_user('self_guest');
-SELECT tests.create_supabase_user('self_other');
+SELECT tests.create_supabase_user('self_other', 'self_other@studyu.health');
 
 CREATE TEMP TABLE fixture (name text PRIMARY KEY, id uuid DEFAULT gen_random_uuid());
 INSERT INTO fixture (name) VALUES ('invite'), ('open');
-GRANT SELECT ON fixture TO authenticated;
+GRANT SELECT ON fixture TO authenticated, service_role;
 
 INSERT INTO public.study (
     id,
@@ -105,6 +105,23 @@ SELECT is(
     0,
     'The other user has no enrollment'
 );
+
+SET LOCAL ROLE service_role;
+SELECT lives_ok(
+    $$INSERT INTO public.study_subject (study_id, user_id, selected_intervention_ids)
+      SELECT f.id, u.id, ARRAY[]::text[] FROM fixture AS f, public.user AS u
+      WHERE f.name = 'open' AND u.email = 'self_other@studyu.health'$$,
+    'service_role can enroll any user'
+);
+SELECT throws_ok(
+    $$UPDATE public.study_subject
+      SET user_id = (SELECT id FROM public.user WHERE email = 'self_owner@studyu.health')
+      WHERE user_id = (SELECT id FROM public.user WHERE email = 'self_other@studyu.health')$$,
+    '42501', 'An enrollment cannot move to another user',
+    'service_role cannot transfer an enrollment to another user'
+);
+
+RESET ROLE;
 SELECT is(
     (
         SELECT count(*)::int
