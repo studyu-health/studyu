@@ -383,8 +383,9 @@ void main() {
           ),
         );
 
-    setUp(() {
+    void initializeHandoff() {
       debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      // Create the future and handlers inside the widget test's FakeAsync zone.
       copy = Completer<void>();
       opened = [];
       writes = [];
@@ -404,7 +405,7 @@ void main() {
         }
         return false;
       });
-    });
+    }
 
     tearDown(() {
       final messenger =
@@ -417,6 +418,7 @@ void main() {
     for (final action in ['invite-download-app', 'invite-store-link']) {
       for (final fails in [false, true]) {
         testWidgets('$action awaits clipboard, fails=$fails', (tester) async {
+          initializeHandoff();
           const code = 'Studie /2026+#%2F';
           await showLanding(tester, code: code);
           await tester.tap(find.byType(ExpansionTile));
@@ -464,6 +466,7 @@ void main() {
             'https://apps.apple.com/app/id123456789',
           );
           await tester.pumpWidget(const SizedBox());
+          debugDefaultTargetPlatformOverride = null;
         });
       }
     }
@@ -471,6 +474,7 @@ void main() {
     testWidgets('repeated taps do not start a second clipboard write', (
       tester,
     ) async {
+      initializeHandoff();
       await showLanding(tester);
       final button = find.byKey(const ValueKey('invite-download-app'));
       final onPressed = tester.widget<FilledButton>(button).onPressed!;
@@ -484,10 +488,12 @@ void main() {
       await tester.pumpAndSettle();
       expect(opened, hasLength(1));
       await tester.pumpWidget(const SizedBox());
+      debugDefaultTargetPlatformOverride = null;
     });
 
     for (final fails in [false, true]) {
       testWidgets('disposal cancels navigation, fails=$fails', (tester) async {
+        initializeHandoff();
         await showLanding(tester);
         await tester.tap(find.byKey(const ValueKey('invite-download-app')));
         await tester.pump();
@@ -500,11 +506,13 @@ void main() {
         await tester.pumpAndSettle();
         expect(opened, isEmpty);
         expect(tester.takeException(), isNull);
+        debugDefaultTargetPlatformOverride = null;
       });
 
       testWidgets('changed invite cancels stale handoff, fails=$fails', (
         tester,
       ) async {
+        initializeHandoff();
         await showLanding(tester, code: 'old-code');
         await tester.tap(find.byKey(const ValueKey('invite-download-app')));
         await tester.pump();
@@ -526,18 +534,21 @@ void main() {
           isNotNull,
         );
         await tester.pumpWidget(const SizedBox());
+        debugDefaultTargetPlatformOverride = null;
       });
     }
 
     testWidgets('public study download does not access the clipboard', (
       tester,
     ) async {
+      initializeHandoff();
       await showLanding(tester, code: null);
       await tester.tap(find.byKey(const ValueKey('invite-download-app')));
       await tester.pumpAndSettle();
       expect(writes, isEmpty);
       expect(opened.single.host, 'apps.apple.com');
       await tester.pumpWidget(const SizedBox());
+      debugDefaultTargetPlatformOverride = null;
     });
   });
 
