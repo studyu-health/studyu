@@ -26,6 +26,7 @@ class _AudioRecordingQuestionWidgetState()
   bool _isRecording = false;
   bool _hasRecorded = false;
   late final AudioRecorder _audioRecorder;
+  late final Future<void> _recorderDisposal;
   Timer? _timer;
   int _recordDurationSeconds = 0;
   FutureBlobFile? _recordedFile;
@@ -39,7 +40,7 @@ class _AudioRecordingQuestionWidgetState()
   @override
   void dispose() {
     _timer?.cancel();
-    _audioRecorder.dispose();
+    _recorderDisposal = _audioRecorder.dispose();
     super.dispose();
   }
 
@@ -175,7 +176,14 @@ class _AudioRecordingQuestionWidgetState()
       }
 
       await _audioRecorder.start(config, path: _recordedFile!.localFilePath);
-      if (!mounted) return;
+      if (!mounted) {
+        // Disposal finalizes the open recording, so delete the file after it.
+        await _recorderDisposal;
+        await TemporaryStorageHandler.deleteStagingFile(
+          _recordedFile!.localFilePath,
+        );
+        return;
+      }
       _startTimer();
     } catch (e) {
       debugPrint('Error starting recording: $e');
@@ -192,7 +200,12 @@ class _AudioRecordingQuestionWidgetState()
     try {
       _timer?.cancel();
       final recordedFilePath = await _audioRecorder.stop();
-      if (!mounted) return;
+      if (!mounted) {
+        if (recordedFilePath != null) {
+          await TemporaryStorageHandler.deleteStagingFile(recordedFilePath);
+        }
+        return;
+      }
       final recordedFile = _recordedFile;
       if (recordedFile == null) {
         throw ArgumentError('Recorded file is null');

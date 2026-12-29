@@ -80,10 +80,11 @@ void main() {
     expect(answers, isEmpty);
   });
 
-  for (final disposeDuringSync in [false, true]) {
-    testWidgets('successful Fitbit sync with disposal: $disposeDuringSync', (
+  for (final disposal in ['during sync', 'before tapping Details']) {
+    testWidgets('successful Fitbit sync with disposal $disposal', (
       tester,
     ) async {
+      final disposeDuringSync = disposal == 'during sync';
       _mockChannel(
         tester,
         'plugins.it_nomads.com/flutter_secure_storage',
@@ -157,6 +158,15 @@ void main() {
 
       expect(tester.takeException(), isNull);
       expect(answers, hasLength(disposeDuringSync ? 0 : 1));
+      if (disposeDuringSync) return;
+
+      await tester.pumpAndSettle();
+      await h.disposeQuestion(tester);
+      await tester.tap(find.byType(SnackBarAction));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.byType(AlertDialog), findsNothing);
     });
   }
 
@@ -193,6 +203,9 @@ void main() {
         recorder.calls.contains('start'),
         pendingMethod != 'hasPermission',
       );
+      if (pendingMethod != 'hasPermission') {
+        expect(File(recorder.path!).existsSync(), isFalse);
+      }
     });
   }
 
@@ -216,6 +229,7 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(answers, hasLength(1));
+    expect(File(recorder.path!).existsSync(), isTrue);
   });
 }
 
@@ -238,11 +252,20 @@ class _MockRecorder(WidgetTester tester, {final String? pendingMethod}) {
           (_) async => null,
         );
       }
-      if (call.method == 'start') _path = arguments['path'] as String;
+      if (call.method == 'start') path = arguments['path'] as String;
       if (call.method == pendingMethod) await gate.future;
+      if (path != null && ['start', 'stop'].contains(call.method)) {
+        _isOpen = call.method == 'start';
+        File(path!).writeAsBytesSync([1, 2, 3]);
+      }
+      if (call.method == 'dispose' && _isOpen) {
+        // The native recorder finalizes an open recording when it is disposed.
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        File(path!).writeAsBytesSync([1, 2, 3]);
+      }
       return switch (call.method) {
         'hasPermission' => true,
-        'stop' => _path,
+        'stop' => path,
         _ => null,
       };
     });
@@ -250,7 +273,8 @@ class _MockRecorder(WidgetTester tester, {final String? pendingMethod}) {
 
   final gate = Completer<void>();
   final calls = <String>[];
-  String? _path;
+  String? path;
+  bool _isOpen = false;
 }
 
 class _LocalHttpOverrides(final int port) extends HttpOverrides {

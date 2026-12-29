@@ -97,6 +97,7 @@ class _FitbitQuestionWidgetState() extends State<FitbitQuestionWidget> {
   }
 
   void _showSyncDetailsDialog(Map<String, Map<String, DateTime>> syncDates) {
+    if (!mounted) return;
     final dateTimePreferences = context.read<DateTimePreferences?>();
     final earliestDates = syncDates['earliest']!;
     final latestDates = syncDates['latest']!;

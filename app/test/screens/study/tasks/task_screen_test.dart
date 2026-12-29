@@ -96,6 +96,26 @@ void main() {
     expect(payload?.answers[h.question.id]?.response, same(h.image));
   });
 
+  testWidgets('task text changes preserve the photo answer', (tester) async {
+    final h = _PhotoTaskHarness();
+    await h.pump(tester);
+    await h.capture(tester);
+    final questionnaire = h.getQuestionnaire(tester);
+    final replacement = Study.fromJson(h.study.toJson());
+    (replacement.observations.single as QuestionnaireTask)
+      ..title = 'Updated title'
+      ..header = 'Updated header'
+      ..footer = 'Updated footer';
+    h.appState.updateStudy(replacement);
+    await tester.pumpAndSettle();
+    await h.expectStagedPhotoKept(tester);
+
+    expect(find.text('Updated title'), findsOneWidget);
+    expect(h.getQuestionnaire(tester), same(questionnaire));
+    final payload = questionnaire.validateSyncAndBuildPayload();
+    expect(payload?.answers[h.question.id]?.response, same(h.image));
+  });
+
   testWidgets('new required questions reset stale questionnaire validation', (
     tester,
   ) async {
