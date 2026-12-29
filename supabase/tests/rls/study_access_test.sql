@@ -486,6 +486,7 @@ INSERT INTO public.study (
 INSERT INTO public.study_invite (code, study_id, preselected_intervention_ids)
 VALUES ('cascade-delete-code', (SELECT id FROM public.study WHERE title = 'Study: delete cascade regression'), ARRAY['intervention-a']);
 
+RESET ROLE;
 INSERT INTO public.study_subject (study_id, user_id, selected_intervention_ids, invite_code)
 VALUES (
   (SELECT id FROM public.study WHERE title = 'Study: delete cascade regression'),
@@ -493,6 +494,7 @@ VALUES (
   ARRAY['intervention-a'],
   'cascade-delete-code'
 );
+SELECT tests.authenticate_as('test_creator_1');
 
 INSERT INTO public.study_fitbit_credentials (study_id, fitbit_credentials)
 VALUES (
