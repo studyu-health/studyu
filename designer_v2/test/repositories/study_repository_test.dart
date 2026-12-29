@@ -202,6 +202,44 @@ void main() {
     expect(cached.resultSharing, ResultSharing.public);
   });
 
+  test('a slow participant cleanup keeps the launched study cached', () async {
+    final apiClient = MockStudyUApiClient();
+    final container = ProviderContainer(
+      overrides: [
+        apiClientProvider.overrideWithValue(apiClient),
+        authRepositoryProvider.overrideWithValue(MockAuthRepository()),
+      ],
+    );
+    addTearDown(container.dispose);
+    final subscription = container.listen(
+      studyRepositoryProvider,
+      (_, _) {},
+      fireImmediately: true,
+    );
+    addTearDown(subscription.close);
+    final repository = subscription.read();
+    final draft = Study('study', 'me');
+    repository.upsertLocally(draft).markAsFetched();
+    final cleanup = Completer<List<StudySubject>>();
+    when(apiClient.deleteParticipants(any, any))
+        .thenAnswer((_) => cleanup.future);
+    when(apiClient.saveStudy(any)).thenAnswer(
+      (invocation) async => invocation.positionalArguments.single as Study,
+    );
+
+    final launching = repository.launch(
+      draft.exactDuplicate()..registryPublished = true,
+    );
+    await pumpEventQueue();
+    cleanup.complete([]);
+    await launching;
+    await pumpEventQueue();
+
+    final cached = repository.get(draft.id)!.model;
+    expect(cached.status, StudyStatus.running);
+    expect(cached.registryPublished, isTrue);
+  });
+
   group('StudyRepository.close', () {
     late MockStudyUApiClient apiClient;
     late StudyRepository repository;

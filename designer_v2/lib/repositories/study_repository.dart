@@ -67,7 +67,8 @@ class StudyRepository({
       applyOptimistic: () => study.participants = [],
       apply: () async {
         await apiClient.deleteParticipants(study, participants);
-        upsertLocally(study);
+        // The cached study can be newer than [study], for example after a launch
+        get(study.id)?.model.participants = [];
       },
       rollback: () => study.participants = participants,
       onUpdate: () => emitUpdate(),
