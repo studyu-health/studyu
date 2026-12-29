@@ -1,6 +1,7 @@
 BEGIN;
 
 -- Editors enroll without a code when they preview their own study.
+-- Upserts also run this check, so save an existing enrollment with UPDATE.
 ALTER POLICY "Invite code must match study_id" ON public.study_subject
 WITH CHECK (
     (

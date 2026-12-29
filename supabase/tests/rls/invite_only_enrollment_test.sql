@@ -1,6 +1,6 @@
 BEGIN;
 
-SELECT plan(12);
+SELECT plan(15);
 
 SELECT tests.create_supabase_user('enroll_owner', 'enroll_owner@studyu.health');
 SELECT tests.create_supabase_user('enroll_collaborator', 'enroll_collaborator@studyu.health');
@@ -123,6 +123,28 @@ SELECT is(
     (SELECT count(*)::int FROM public.study_subject WHERE user_id = auth.uid()),
     1,
     'Enrolled participant without a code keeps access'
+);
+
+RESET ROLE;
+SELECT is(
+    (
+        SELECT count(*)::int
+        FROM information_schema.routine_privileges
+        WHERE routine_schema = 'public'
+          AND routine_name = 'reject_subject_study_change'
+          AND grantee = 'PUBLIC'
+          AND privilege_type = 'EXECUTE'
+    ),
+    0,
+    'PUBLIC cannot execute reject_subject_study_change'
+);
+SELECT ok(
+    NOT has_function_privilege('anon', 'public.reject_subject_study_change()', 'EXECUTE'),
+    'anon cannot execute reject_subject_study_change'
+);
+SELECT ok(
+    NOT has_function_privilege('authenticated', 'public.reject_subject_study_change()', 'EXECUTE'),
+    'authenticated cannot execute reject_subject_study_change'
 );
 
 SELECT * FROM finish();
