@@ -705,7 +705,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get form_array_response_options_bool_yes => 'Ja';
 
   @override
-  String get form_array_response_options_bool_no => 'No';
+  String get form_array_response_options_bool_no => 'Nein';
 
   @override
   String get form_field_response_pain => 'Schmerz-Tracker';

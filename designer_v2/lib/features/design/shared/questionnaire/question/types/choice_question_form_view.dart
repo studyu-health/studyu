@@ -1,3 +1,4 @@
+import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:reactive_forms/reactive_forms.dart';
@@ -6,6 +7,7 @@ import 'package:studyu_designer_v2/common_views/action_menu.dart';
 import 'package:studyu_designer_v2/common_views/form_table_layout.dart';
 import 'package:studyu_designer_v2/common_views/standard_table.dart';
 import 'package:studyu_designer_v2/features/design/shared/questionnaire/question/question_form_controller.dart';
+import 'package:studyu_designer_v2/features/design/shared/questionnaire/question/question_form_data.dart';
 import 'package:studyu_designer_v2/localization/app_translation.dart';
 import 'package:studyu_designer_v2/theme.dart';
 
@@ -127,6 +129,13 @@ List<Widget> buildChoiceOptionRow(
           hintText: tr.form_array_response_options_choice_hint,
         ),
       )
+    else if (formControl is FormControl<bool>)
+      ReactiveTextField<bool>(
+        // Rebuild the field when the localized label changes
+        key: ValueKey(BoolLabelValueAccessor.labelFor(formControl.value)),
+        formControl: formControl,
+        valueAccessor: BoolLabelValueAccessor(),
+      )
     else
       ReactiveTextField<String>(
         formControl: formControl as FormControl<String>,
@@ -135,6 +144,22 @@ List<Widget> buildChoiceOptionRow(
         ),
       ),
   ];
+}
+
+/// Shows the localized label of a fixed Yes/No response option
+class BoolLabelValueAccessor() extends ControlValueAccessor<bool, String> {
+  static String? labelFor(bool? value) => BoolQuestionFormData
+      .kResponseOptions
+      .entries
+      .firstWhereOrNull((option) => option.value == value)
+      ?.key;
+
+  @override
+  String? modelToViewValue(bool? modelValue) => labelFor(modelValue);
+
+  @override
+  bool? viewToModelValue(String? viewValue) =>
+      BoolQuestionFormData.kResponseOptions[viewValue];
 }
 
 class ChoiceValueAccessor([final FormControl<Choice>? _control])

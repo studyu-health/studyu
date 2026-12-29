@@ -260,8 +260,10 @@ class BoolQuestionFormData({
     tr.form_array_response_options_bool_no: false,
   };
 
+  /// Uses the boolean values instead of the localized labels, so that the
+  /// qualification settings do not depend on the active locale
   @override
-  List<String> get responseOptions => kResponseOptions.keys.toList();
+  List<bool> get responseOptions => kResponseOptions.values.toList();
 
   factory fromDomainModel(
     BooleanQuestion question,
@@ -309,7 +311,7 @@ class BoolQuestionFormData({
   @override
   Answer constructAnswerFor(dynamic responseOption) {
     final question = toQuestion() as BooleanQuestion;
-    final value = kResponseOptions[responseOption]!;
+    final value = responseOption as bool;
     return question.constructAnswer(value);
   }
 }

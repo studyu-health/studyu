@@ -212,14 +212,12 @@ class QuestionFormViewModel({
   }
 
   // Yes/no
-  List<AbstractControl<String>> get boolOptions => BoolQuestionFormData
+  List<AbstractControl<bool>> get boolOptions => BoolQuestionFormData
       .kResponseOptions
-      .keys
+      .values
       .map((e) => FormControl(value: e, disabled: true))
       .toList();
-  late final FormArray<String> boolResponseOptionsArray = FormArray(
-    boolOptions,
-  );
+  late final FormArray<bool> boolResponseOptionsArray = FormArray(boolOptions);
 
   // Image
   List<AbstractControl<String>> get imageOptions => BoolQuestionFormData
