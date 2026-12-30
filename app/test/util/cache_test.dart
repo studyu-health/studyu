@@ -430,6 +430,30 @@ void main() {
       });
     }
 
+    test('caches merged answers when the invite code did not change', () async {
+      remote.progress = [answer(2)];
+      cached['subject_progress'] = [answer(1).toJson()];
+
+      final synced = await Cache.synchronize(remote);
+
+      expect(cacheWrites, 1);
+      expect(synced.progress, [answer(2), answer(1)]);
+      expect(await Cache.loadSubject(), synced);
+    });
+
+    test('clears a deleted code when the server has more answers', () async {
+      remote.progress = [answer(1), answer(2)];
+      cached['invite_code'] = 'old';
+      cached['subject_progress'] = [answer(1).toJson()];
+
+      final synced = await Cache.synchronize(remote);
+
+      expect(cacheWrites, 1);
+      expect(synced.inviteCode, isNull);
+      expect(await Cache.loadSubject(), synced);
+      expect(writes, isEmpty);
+    });
+
     test('uploads only missing keys when counts differ', () async {
       remote.progress = [answer(1)];
       cached['subject_progress'] = [
