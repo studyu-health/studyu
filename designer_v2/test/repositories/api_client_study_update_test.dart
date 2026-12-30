@@ -1,7 +1,8 @@
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart';
+import 'package:http/testing.dart';
 import 'package:studyu_core/core.dart';
 import 'package:studyu_designer_v2/repositories/api_client.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -12,36 +13,35 @@ void main() {
   late Study study;
   late bool rowExists;
 
-  setUp(() async {
+  setUp(() {
     requests = [];
     rowExists = true;
     study = Study('study-id', 'me')
       ..status = StudyStatus.closed
       ..registryPublished = true
       ..resultSharing = ResultSharing.public;
-    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     final client = SupabaseClient(
-      'http://${server.address.address}:${server.port}',
+      'https://supabase.test',
       'test-anon-key',
       authOptions: const AuthClientOptions(autoRefreshToken: false),
+      httpClient: MockClient((request) async {
+        requests.add((
+          method: request.method,
+          uri: request.url,
+          body: request.body,
+        ));
+        final noRow = request.method == 'PATCH' && !rowExists;
+        return Response(
+          noRow
+              ? '{"code":"PGRST116","message":"0 rows"}'
+              : jsonEncode(study.toJson()),
+          noRow ? 406 : 200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+          request: request,
+        );
+      }),
     );
-    addTearDown(() async {
-      await client.dispose();
-      await server.close(force: true);
-    });
-    server.listen((request) async {
-      final body = await utf8.decoder.bind(request).join();
-      requests.add((method: request.method, uri: request.uri, body: body));
-      final response = request.response;
-      response.headers.contentType = ContentType.json;
-      if (request.method == 'PATCH' && !rowExists) {
-        response.statusCode = HttpStatus.notAcceptable;
-        response.write('{"code":"PGRST116","message":"0 rows"}');
-      } else {
-        response.write(jsonEncode(study.toJson()));
-      }
-      await response.close();
-    });
+    addTearDown(client.dispose);
     apiClient = StudyUApiClient(supabaseClient: client);
   });
 
