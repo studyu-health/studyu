@@ -175,6 +175,9 @@ class const Timeline({
     final start = isPreview
         ? today
         : DateTime(today.year, today.month, today.day + 1);
+    // Calendar days can span 23 or 25 hours.
+    DateTime dateAt(int days) =>
+        days == 0 ? start : DateTime(start.year, start.month, start.day + days);
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
@@ -187,7 +190,7 @@ class const Timeline({
             color: interventions == null || interventions[index].isBaseline()
                 ? Colors.grey
                 : theme.colorScheme.secondary,
-            date: start.add(Duration(days: index * schedule.phaseDuration)),
+            date: dateAt(index * schedule.phaseDuration),
             isFirst: index == 0,
           ),
         InterventionTile(
@@ -195,7 +198,7 @@ class const Timeline({
           iconName: 'flagCheckered',
           color: Colors.green,
           isLast: true,
-          date: start.add(Duration(days: schedule.length)),
+          date: dateAt(schedule.length),
         ),
       ],
     );

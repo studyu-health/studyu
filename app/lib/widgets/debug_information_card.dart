@@ -77,9 +77,15 @@ class _DebugInformationCardState() extends State<DebugInformationCard> {
     final l10n = AppLocalizations.of(context)!;
     String message;
     try {
-      await Clipboard.setData(ClipboardData(text: report));
+      // Clipboard.setData uses an optional channel and treats a missing
+      // platform handler as success. Require a reply for the copy confirmation.
+      const platform = SystemChannels.platform;
+      await MethodChannel(
+        platform.name,
+        platform.codec,
+      ).invokeMethod<void>('Clipboard.setData', {'text': report});
       message = l10n.all_information_copied;
-    } on PlatformException {
+    } catch (_) {
       message = l10n.copy_failed;
     }
     if (!mounted) return;

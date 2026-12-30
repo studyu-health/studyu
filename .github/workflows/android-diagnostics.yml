@@ -1,0 +1,65 @@
+name: Android storage diagnostics
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/android-diagnostics.yml'
+      - 'app/android/**'
+      - 'app/integration_test/android/**'
+      - 'app/lib/util/cache.dart'
+      - 'app/lib/widgets/debug_information_card.dart'
+      - 'app/lib/widgets/secure_storage_debug_card.dart'
+      - 'flutter_common/lib/src/utils/storage.dart'
+      - 'pubspec.lock'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  MELOS_SDK_PATH: 'auto'
+
+jobs:
+  diagnostics:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: ./.github/workflows/init-workspace
+      # Build before the emulator starts. The build and the emulator together
+      # can overload the runner.
+      - name: Build the test app
+        working-directory: app
+        run: |
+          flutter build apk --debug --target-platform android-x64 \
+            --target integration_test/android/secure_storage_diagnostics_test.dart \
+            --dart-define=STUDYU_ENV=.env.dev
+          android/gradlew --project-dir android --stop
+      - name: Enable KVM for the runner
+        run: |
+          sudo chgrp "$(id -gn)" /dev/kvm
+          sudo chmod g+rw /dev/kvm
+      - name: Test the native channel with the real storage plugin
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          working-directory: app
+          # Flutter sometimes cannot connect to the app on the emulator. Print the
+          # device log and try one more time. The action needs a one-line script.
+          script: >-
+            for attempt in 1 2; do
+            timeout --kill-after=30s 8m
+            flutter test integration_test/android/secure_storage_diagnostics_test.dart
+            -d emulator-5554 --dart-define=STUDYU_ENV=.env.dev && exit 0;
+            echo "::warning::Android diagnostics attempt $attempt failed";
+            adb -s emulator-5554 logcat -d -b main,system,crash -t 1000 '*:W' ActivityManager:I flutter:V;
+            done;
+            exit 1

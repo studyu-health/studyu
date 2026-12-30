@@ -18,6 +18,9 @@ jobs:
     name: Review PR
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      # Ignore project configuration and plugins from the PR checkout.
+      OPENCODE_CONFIG_PROJECT_DISABLE: 'true'
     concurrency:
       group: opencode-review-${{ github.event.pull_request.number || github.event.issue.number }}
       cancel-in-progress: true
@@ -215,6 +218,15 @@ jobs:
           git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null || git fetch --no-tags origin "${BASE_SHA}"
           git cat-file -e "${HEAD_SHA}^{commit}" 2>/dev/null || git fetch --no-tags origin "${HEAD_SHA}"
 
+          # Only install approved Markdown from the base revision.
+          for skill in asd-ste100 code-review; do
+            source="${BASE_SHA}:.agents/skills/${skill}/SKILL.md"
+            if git cat-file -e "${source}" 2>/dev/null; then
+              mkdir -p "${HOME}/.agents/skills/${skill}"
+              git show "${source}" > "${HOME}/.agents/skills/${skill}/SKILL.md"
+            fi
+          done
+
           git -c core.quotePath=false diff --stat "${BASE_SHA}...${HEAD_SHA}" > "${RUNNER_TEMP}/pr-full.stat"
           git -c core.quotePath=false diff --unified=3 --no-color "${BASE_SHA}...${HEAD_SHA}" > "${RUNNER_TEMP}/pr-full.diff"
 
@@ -376,6 +388,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          cd "${RUNNER_TEMP}"
           npm install --global @opencode/cli@2.6.7
           opencode --version
           sudo mkdir -p /etc/opencode
@@ -446,7 +459,7 @@ jobs:
           const headShort = headSha.slice(0, 7);
 
           const defaultInstructions = [
-            'Review this StudyU pull request following AGENTS.md and the `code-review` skill.',
+            'Review this StudyU pull request using the instructions below.',
             'Prioritize correctness, security, privacy, data integrity, compatibility, user-facing regressions, edge cases, and missing tests.',
             'Check alignment between the PR description (`Description`, `Database changes`, `Testing Steps`, `PR Checklist`) and the actual diff. Flag missing requirements, unmentioned side effects, undocumented schema migrations, or contradictions.',
             'Skip pure formatting, style preferences, and issues already enforced by linters or restated diffs.',
@@ -481,7 +494,7 @@ jobs:
 
           const prompt = [
             '## Setup',
-            'Before reviewing, load the `code-review` and `asd-ste100` skills using the `skill` tool and follow their instructions.',
+            'Load the available `code-review` and `asd-ste100` skills from the base revision. Skip any missing skill.',
             '',
             '## Review Instructions',
             customPrompt || defaultInstructions,
