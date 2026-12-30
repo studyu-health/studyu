@@ -111,6 +111,16 @@ class TemporaryStorageHandler(final String _studyId, final String _userId) {
     return FutureBlobFile(localFilePath, futureBlobId);
   }
 
+  static Future<void> deleteStagingFile(String stagingFilePath) async {
+    try {
+      final stagingFile = File(stagingFilePath);
+      if (!await stagingFile.exists()) return;
+      await stagingFile.delete();
+    } on FileSystemException catch (e) {
+      StudyULogger.error('Failed to delete staging file: ${e.message}');
+    }
+  }
+
   static Future<void> deleteAllStagingFiles() async {
     final temporaryMultimodalDirectory = await _getMultimodalTempDirectory();
 
