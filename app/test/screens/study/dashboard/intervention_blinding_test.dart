@@ -74,6 +74,22 @@ void main() {
     expect(dates().first, today);
   });
 
+  testWidgets('phase and result dates cross the autumn clock change', (
+    tester,
+  ) async {
+    // Run with TZ=Europe/Berlin to cross the UTC offset change on 25 October.
+    final today = DateTime(2026, 10, 23);
+    await show(tester, Timeline(subject: subject, now: () => today));
+    final tiles = tester.widgetList<InterventionTile>(
+      find.byType(InterventionTile),
+    );
+    expect(tiles.elementAt(1).date, DateTime(2026, 10, 31));
+    expect(
+      tiles.last.date,
+      DateTime(2026, 10, 24 + subject.study.schedule.length),
+    );
+  });
+
   testWidgets('dashboard row reveals a custom sequence by phase index', (
     tester,
   ) async {

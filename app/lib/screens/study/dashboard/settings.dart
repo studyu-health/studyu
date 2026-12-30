@@ -90,7 +90,8 @@ class _SettingsState() extends State<Settings> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final activeSubject = context.watch<AppState>().activeSubject;
+    final state = context.watch<AppState>();
+    final activeSubject = state.activeSubject;
     final dateTimePreferences = context.watch<DateTimePreferences?>();
     final now = DateTime.now();
     final dashboardHasTasks =
@@ -308,7 +309,7 @@ class _SettingsState() extends State<Settings> {
                 ),
               ),
             ),
-            if (context.watch<AppState>().showParticipantRecovery) ...[
+            if (state.showParticipantRecovery) ...[
               const SizedBox(height: 8),
               const RecoveryPhraseWidget(),
             ],
@@ -341,66 +342,72 @@ class _SettingsState() extends State<Settings> {
               ),
             ),
 
-            const SizedBox(height: 24),
+            if (state.trackParticipantProgress) ...[
+              const SizedBox(height: 24),
 
-            //wrap buttons to fill the width for mobile phones but for web fixed width
-            Text(
-              textAlign: TextAlign.start,
-              AppLocalizations.of(context)!.participation_options_section,
-              style: theme.textTheme.titleLarge,
-            ),
-            Align(
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxWidth: MediaQuery.of(context).size.width < 600
-                      ? double.infinity
-                      : 400,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const SizedBox(height: 12),
-                    OutlinedButton.icon(
-                      icon: const Icon(MdiIcons.exitToApp),
-                      label: Text(AppLocalizations.of(context)!.opt_out),
-                      style: destructiveButtonStyle,
-                      onPressed: () async {
-                        TransitionRoute<bool>? dialogRoute;
-                        final completed = await showDialog<bool>(
-                          context: context,
-                          builder: (dialogContext) {
-                            dialogRoute ??= ModalRoute.of<bool>(dialogContext);
-                            return OptOutAlertDialog(subject: subject);
-                          },
-                        );
-                        await dialogRoute?.completed;
-                        if (!context.mounted || completed != true) return;
-                        context.go('/${RouteNames.welcome}');
-                      },
-                    ),
-                    const SizedBox(height: 12),
-                    OutlinedButton.icon(
-                      icon: const Icon(Icons.delete),
-                      label: Text(AppLocalizations.of(context)!.delete_data),
-                      style: destructiveButtonStyle,
-                      onPressed: () async {
-                        TransitionRoute<bool>? dialogRoute;
-                        final completed = await showDialog<bool>(
-                          context: context,
-                          builder: (dialogContext) {
-                            dialogRoute ??= ModalRoute.of<bool>(dialogContext);
-                            return DeleteAlertDialog(subject: subject);
-                          },
-                        );
-                        await dialogRoute?.completed;
-                        if (!context.mounted || completed != true) return;
-                        context.go('/${RouteNames.welcome}');
-                      },
-                    ),
-                  ],
+              //wrap buttons to fill the width for mobile phones but for web fixed width
+              Text(
+                textAlign: TextAlign.start,
+                AppLocalizations.of(context)!.participation_options_section,
+                style: theme.textTheme.titleLarge,
+              ),
+              Align(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxWidth: MediaQuery.of(context).size.width < 600
+                        ? double.infinity
+                        : 400,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const SizedBox(height: 12),
+                      OutlinedButton.icon(
+                        icon: const Icon(MdiIcons.exitToApp),
+                        label: Text(AppLocalizations.of(context)!.opt_out),
+                        style: destructiveButtonStyle,
+                        onPressed: () async {
+                          TransitionRoute<bool>? dialogRoute;
+                          final completed = await showDialog<bool>(
+                            context: context,
+                            builder: (dialogContext) {
+                              dialogRoute ??= ModalRoute.of<bool>(
+                                dialogContext,
+                              );
+                              return OptOutAlertDialog(subject: subject);
+                            },
+                          );
+                          await dialogRoute?.completed;
+                          if (!context.mounted || completed != true) return;
+                          context.go('/${RouteNames.welcome}');
+                        },
+                      ),
+                      const SizedBox(height: 12),
+                      OutlinedButton.icon(
+                        icon: const Icon(Icons.delete),
+                        label: Text(AppLocalizations.of(context)!.delete_data),
+                        style: destructiveButtonStyle,
+                        onPressed: () async {
+                          TransitionRoute<bool>? dialogRoute;
+                          final completed = await showDialog<bool>(
+                            context: context,
+                            builder: (dialogContext) {
+                              dialogRoute ??= ModalRoute.of<bool>(
+                                dialogContext,
+                              );
+                              return DeleteAlertDialog(subject: subject);
+                            },
+                          );
+                          await dialogRoute?.completed;
+                          if (!context.mounted || completed != true) return;
+                          context.go('/${RouteNames.welcome}');
+                        },
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ),
+            ],
           ],
         ),
       ),

@@ -80,6 +80,8 @@ void main() {
   testWidgets('lists every key when an unrelated value is corrupt', (
     tester,
   ) async {
+    // Check the real plugin output before replacing an existing entry.
+    expect(await _data.containsKey('${_keyPrefix}onboarded'), isTrue);
     await _data.setString('${_keyPrefix}onboarded', 'bm90LWNpcGhlcnRleHQ=');
     final before = await _snapshot();
 
@@ -88,6 +90,8 @@ void main() {
     expect(report, contains('user_email: PRESENT'));
     expect(report, contains('selected_study_object_id: PRESENT'));
     expect(report, contains('onboarded'));
+    expect(report, isNot(contains('participant@example.org')));
+    expect(report, isNot(contains('subject-1')));
     expect(await _snapshot(), before);
   });
 
