@@ -1,6 +1,6 @@
 BEGIN;
 
-SELECT plan(15);
+SELECT plan(16);
 
 SELECT tests.create_supabase_user('enroll_owner', 'enroll_owner@studyu.health');
 SELECT tests.create_supabase_user('enroll_collaborator', 'enroll_collaborator@studyu.health');
@@ -9,7 +9,7 @@ SELECT tests.create_supabase_user('enroll_stranger');
 
 CREATE TEMP TABLE fixture (name text PRIMARY KEY, id uuid DEFAULT gen_random_uuid());
 INSERT INTO fixture (name) VALUES ('private'), ('public_results'), ('open'), ('draft');
-GRANT SELECT ON fixture TO authenticated;
+GRANT SELECT ON fixture TO authenticated, service_role;
 
 INSERT INTO public.study (
     id,
@@ -123,6 +123,16 @@ SELECT is(
     (SELECT count(*)::int FROM public.study_subject WHERE user_id = auth.uid()),
     1,
     'Enrolled participant without a code keeps access'
+);
+
+RESET ROLE;
+SET LOCAL ROLE service_role;
+SELECT throws_ok(
+    $$UPDATE public.study_subject SET study_id = (SELECT id FROM fixture WHERE name = 'private')
+      WHERE study_id = (SELECT id FROM fixture WHERE name = 'open')$$,
+    '42501',
+    'An enrollment cannot move to another study',
+    'service_role cannot move an enrollment to another study'
 );
 
 RESET ROLE;
