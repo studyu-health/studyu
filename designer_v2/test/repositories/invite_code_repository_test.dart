@@ -1,18 +1,24 @@
 @TestOn('browser')
 library;
 
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mockito/mockito.dart';
 import 'package:studyu_core/core.dart';
 import 'package:studyu_designer_v2/domain/study.dart';
 import 'package:studyu_designer_v2/domain/study_invite.dart';
+import 'package:studyu_designer_v2/localization/app_localizations_en.dart';
+import 'package:studyu_designer_v2/localization/app_translation.dart';
 import 'package:studyu_designer_v2/repositories/api_client.dart';
 import 'package:studyu_designer_v2/repositories/auth_repository.dart';
 import 'package:studyu_designer_v2/repositories/invite_code_repository.dart';
 import 'package:studyu_designer_v2/repositories/model_repository.dart';
 import 'package:studyu_designer_v2/repositories/model_repository_events.dart';
 import 'package:studyu_designer_v2/repositories/study_repository.dart';
+import 'package:studyu_designer_v2/utils/model_action.dart';
+import 'package:supabase_flutter/supabase_flutter.dart'
+    show SupabaseClient, User;
 
 final _refProvider = Provider<Ref>((ref) => ref);
 
@@ -74,6 +80,12 @@ void main() {
   late _FakeApiClient apiClient;
   late ProviderContainer container;
   late InviteCodeRepository repository;
+
+  setUpAll(() {
+    AppTranslation.setForTesting(AppLocalizationsEn());
+    const url = 'https://example.supabase.co';
+    setEnv(url, 'test', supabaseClient: SupabaseClient(url, 'test'));
+  });
 
   setUp(() {
     study = Study('study-id', 'owner-id');
@@ -138,6 +150,46 @@ void main() {
     await subscription.cancel();
     await repository.fetchPage(offset: 1, limit: 1);
     expect(repository.get(watchedInvite.code), isNull);
+  });
+
+  testWidgets('delete dialog explains who stays and what happens to answers', (
+    tester,
+  ) async {
+    when(repository.authRepository.currentUser).thenReturn(
+      User(
+        id: study.userId,
+        appMetadata: const {},
+        userMetadata: null,
+        aud: 'authenticated',
+        createdAt: '',
+      ),
+    );
+    final action = repository
+        .availableActions(StudyInvite('invite-a', study.id))
+        .singleWhere((action) => action.type == ModelActionType.delete);
+    // Allow both action labels to fit with the wide Ahem test font.
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(
+          textTheme: const TextTheme(labelLarge: TextStyle(fontSize: 10)),
+        ),
+        home: const Scaffold(),
+      ),
+    );
+    final result = action.execute(tester.element(find.byType(Scaffold)));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Delete invite code?'), findsOneWidget);
+    expect(
+      find.text(
+        'Nobody new can join with invite code INVITE-A. '
+        'Participants who already joined stay in the study, and their answers are kept.',
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    await result;
   });
 
   test('delete uses the API and emits IsDeleted', () async {

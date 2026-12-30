@@ -796,7 +796,7 @@
   "code_list_search_hint": "초대 코드 검색",
   "code_list_search_hint_compact": "코드 검색",
   "code_list_total_count": "{count, plural, =1{초대 1건} other{초대 {count}건}}",
-  "dialog_delete_invite_code_message": "초대 코드 {code}는 더 이상 누구도 사용할 수 없습니다.",
+  "dialog_delete_invite_code_message": "초대 코드 {code}(으)로는 더 이상 새로 참여할 수 없습니다. 이미 등록한 참여자는 연구에 그대로 남으며, 답변도 유지됩니다.",
   "dialog_delete_invite_code_title": "초대 코드를 삭제하시겠습니까?",
   "dialog_qr_code_description": "참여자가 연구에 접속할 수 있도록 링크나 QR 코드를 공유하세요. 참여자가 휴대전화에서 링크를 열거나 QR 코드를 스캔하면 StudyU 앱이 열리고 연구에 등록됩니다.",
   "form_field_response_choice_required": "하나 이상 선택 필수",

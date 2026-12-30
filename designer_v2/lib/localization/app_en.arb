@@ -236,7 +236,7 @@
   "dialog_subject_consent_item": "consent item",
   "dialog_subject_report_section": "report section",
   "dialog_delete_invite_code_title": "Delete invite code?",
-  "dialog_delete_invite_code_message": "Anyone with invite code {code} will no longer be able to use it.",
+  "dialog_delete_invite_code_message": "Nobody new can join with invite code {code}. Participants who already joined stay in the study, and their answers are kept.",
   "@dialog_delete_invite_code_message": {
     "placeholders": {
       "code": {}

@@ -591,7 +591,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String dialog_delete_invite_code_message(Object code) {
-    return '초대 코드 $code는 더 이상 누구도 사용할 수 없습니다.';
+    return '초대 코드 $code(으)로는 더 이상 새로 참여할 수 없습니다. 이미 등록한 참여자는 연구에 그대로 남으며, 답변도 유지됩니다.';
   }
 
   @override

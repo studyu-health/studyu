@@ -231,7 +231,7 @@
   "dialog_subject_consent_item": "Einwilligungspunkt",
   "dialog_subject_report_section": "Berichtsabschnitt",
   "dialog_delete_invite_code_title": "Teilnahmecode löschen?",
-  "dialog_delete_invite_code_message": "Jeder mit dem Teilnahmecode {code} kann ihn danach nicht mehr verwenden.",
+  "dialog_delete_invite_code_message": "Mit dem Teilnahmecode {code} kann niemand mehr neu teilnehmen. Bereits angemeldete Teilnehmer bleiben in der Studie, und ihre Antworten bleiben erhalten.",
   "@dialog_delete_invite_code_message": {
     "placeholders": {
       "code": {}
