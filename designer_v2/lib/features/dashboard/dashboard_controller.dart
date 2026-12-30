@@ -54,6 +54,7 @@ class DashboardController()
   late final DashboardMyStudiesDispatch _dispatchMyStudies;
 
   bool _isCreatingStudy = false;
+  bool _shouldOpenNewStudy = false;
   Study? _pendingStudy;
   Timer? _searchDebounce;
   Timer? _highlightTimer;
@@ -442,10 +443,12 @@ class DashboardController()
   }
 
   void onSelectStudy(Study study) {
+    _shouldOpenNewStudy = false;
     _dispatch(study.id);
   }
 
   Future<void> onClickNewStudy() async {
+    _shouldOpenNewStudy = true;
     if (_isCreatingStudy) return;
     _isCreatingStudy = true;
     try {
@@ -463,7 +466,7 @@ class DashboardController()
         }
       }
       if (!ref.mounted) return;
-      _dispatch(study.id);
+      if (_shouldOpenNewStudy) _dispatch(study.id);
       _pendingStudy = null;
     } catch (_) {
       if (!ref.mounted) return;
