@@ -346,6 +346,40 @@ void main() {
       expect(openedStudies, [study.id]);
     });
 
+    test('opens only the study selected while a new draft is saving', () async {
+      final saved = Completer<Study>();
+      final study = _PendingStudy(saved);
+      final openedStudies = <String>[];
+      final h = _Harness(newStudy: study, onDispatch: openedStudies.add);
+
+      final creation = h.controller.onClickNewStudy();
+      h.controller.onSelectStudy(_study('existing-study'));
+      saved.complete(study);
+      await creation;
+
+      expect(study.saveCount, 1);
+      expect(openedStudies, ['existing-study']);
+    });
+
+    test(
+      'opens the draft when creation is clicked after a selection',
+      () async {
+        final saved = Completer<Study>();
+        final study = _PendingStudy(saved);
+        final openedStudies = <String>[];
+        final h = _Harness(newStudy: study, onDispatch: openedStudies.add);
+
+        final creation = h.controller.onClickNewStudy();
+        h.controller.onSelectStudy(_study('existing-study'));
+        final repeated = h.controller.onClickNewStudy();
+        saved.complete(study);
+        await Future.wait([creation, repeated]);
+
+        expect(study.saveCount, 1);
+        expect(openedStudies, ['existing-study', study.id]);
+      },
+    );
+
     test('handles a failed save after disposal without notification', () async {
       final saved = Completer<Study>();
       final h = _Harness(newStudy: _PendingStudy(saved));

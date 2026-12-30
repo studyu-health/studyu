@@ -164,6 +164,82 @@ void main() {
     );
   });
 
+  test('a failed launch keeps the settings of the cached draft', () async {
+    final apiClient = MockStudyUApiClient();
+    final container = ProviderContainer(
+      overrides: [
+        apiClientProvider.overrideWithValue(apiClient),
+        authRepositoryProvider.overrideWithValue(MockAuthRepository()),
+      ],
+    );
+    addTearDown(container.dispose);
+    final subscription = container.listen(
+      studyRepositoryProvider,
+      (_, _) {},
+      fireImmediately: true,
+    );
+    addTearDown(subscription.close);
+    final repository = subscription.read();
+    final draft = Study('study', 'me')
+      ..registryPublished = true
+      ..resultSharing = ResultSharing.public;
+    repository.upsertLocally(draft).markAsFetched();
+    when(apiClient.saveStudy(any)).thenThrow(Exception('offline'));
+
+    final launched = draft.exactDuplicate()
+      ..registryPublished = false
+      ..resultSharing = ResultSharing.private;
+    try {
+      await repository.launch(launched);
+    } catch (_) {
+      // Only the cached draft matters here
+    }
+    await pumpEventQueue();
+
+    final cached = repository.get(draft.id)!.model;
+    expect(cached.status, StudyStatus.draft);
+    expect(cached.registryPublished, isTrue);
+    expect(cached.resultSharing, ResultSharing.public);
+  });
+
+  test('a slow participant cleanup keeps the launched study cached', () async {
+    final apiClient = MockStudyUApiClient();
+    final container = ProviderContainer(
+      overrides: [
+        apiClientProvider.overrideWithValue(apiClient),
+        authRepositoryProvider.overrideWithValue(MockAuthRepository()),
+      ],
+    );
+    addTearDown(container.dispose);
+    final subscription = container.listen(
+      studyRepositoryProvider,
+      (_, _) {},
+      fireImmediately: true,
+    );
+    addTearDown(subscription.close);
+    final repository = subscription.read();
+    final draft = Study('study', 'me');
+    repository.upsertLocally(draft).markAsFetched();
+    final cleanup = Completer<List<StudySubject>>();
+    when(apiClient.deleteParticipants(any, any))
+        .thenAnswer((_) => cleanup.future);
+    when(apiClient.saveStudy(any)).thenAnswer(
+      (invocation) async => invocation.positionalArguments.single as Study,
+    );
+
+    final launching = repository.launch(
+      draft.exactDuplicate()..registryPublished = true,
+    );
+    await pumpEventQueue();
+    cleanup.complete([]);
+    await launching;
+    await pumpEventQueue();
+
+    final cached = repository.get(draft.id)!.model;
+    expect(cached.status, StudyStatus.running);
+    expect(cached.registryPublished, isTrue);
+  });
+
   group('StudyRepository.close', () {
     late MockStudyUApiClient apiClient;
     late StudyRepository repository;

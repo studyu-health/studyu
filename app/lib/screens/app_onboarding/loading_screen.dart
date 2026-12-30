@@ -60,6 +60,19 @@ void finishMissingSubjectStartup({
 String activeStudyDeepLinkRoute(bool? openSettings) =>
     '/${openSettings == true ? RouteNames.appSettings : RouteNames.dashboard}';
 
+@visibleForTesting
+Future<StudySubject?> loadOfflineSubject(String selectedSubjectId) async {
+  try {
+    final cached = await Cache.loadSubject();
+    if (cached.id != selectedSubjectId) return null;
+    StudyULogger.info("Loaded subject from cache");
+    return cached;
+  } catch (_) {
+    StudyULogger.warning("No subject found in cache");
+    return null;
+  }
+}
+
 class const LoadingScreen({
   super.key,
   final String? sessionString,
@@ -542,13 +555,7 @@ class _LoadingScreenState() extends State<LoadingScreen> {
       );
       StudyULogger.fatal('Could not login and retrieve the study subject.');
       // Only fall back to cache for network errors (device offline)
-      try {
-        final cached = await Cache.loadSubject();
-        StudyULogger.info("Loaded subject from cache: $cached");
-        return cached;
-      } catch (e) {
-        StudyULogger.warning("No subject found in cache");
-      }
+      return await loadOfflineSubject(selectedStudyObjectId);
     }
     return null;
   }

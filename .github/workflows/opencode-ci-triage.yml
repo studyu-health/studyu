@@ -23,6 +23,9 @@ jobs:
     name: Analyze CI Failure
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      # Ignore project configuration and plugins from the PR checkout.
+      OPENCODE_CONFIG_PROJECT_DISABLE: 'true'
     permissions:
       contents: read
       actions: read
@@ -330,6 +333,15 @@ jobs:
           git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null || git fetch --no-tags origin "${BASE_SHA}"
           git cat-file -e "${HEAD_SHA}^{commit}" 2>/dev/null || git fetch --no-tags origin "${HEAD_SHA}"
 
+          # Only install approved Markdown from the base revision.
+          for skill in asd-ste100; do
+            source="${BASE_SHA}:.agents/skills/${skill}/SKILL.md"
+            if git cat-file -e "${source}" 2>/dev/null; then
+              mkdir -p "${HOME}/.agents/skills/${skill}"
+              git show "${source}" > "${HOME}/.agents/skills/${skill}/SKILL.md"
+            fi
+          done
+
           git -c core.quotePath=false diff --stat "${BASE_SHA}...${HEAD_SHA}" > "${RUNNER_TEMP}/pr.stat"
           git -c core.quotePath=false diff --unified=3 --no-color "${BASE_SHA}...${HEAD_SHA}" -- \
             . \
@@ -386,6 +398,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          cd "${RUNNER_TEMP}"
           npm install --global @opencode/cli@2.6.7
           opencode --version
           sudo mkdir -p /etc/opencode
@@ -444,7 +457,7 @@ jobs:
 
           const prompt = [
             '## Setup',
-            'Load the `asd-ste100` skill using the `skill` tool and follow its concise, unambiguous writing rules.',
+            'Load the `asd-ste100` skill from the base revision if available. Use concise, unambiguous language.',
             '',
             '## Task',
             'Analyze the failed GitHub Actions workflow run for this StudyU pull request.',

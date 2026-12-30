@@ -170,7 +170,7 @@ class _DashboardScreenState()
       return const StudyUnavailableScreen();
     }
 
-    final isPreviewMode = context.read<AppState>().isPreview;
+    final state = context.read<AppState>();
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
 
@@ -352,7 +352,7 @@ class _DashboardScreenState()
       body: Column(
         children: [
           // Preview mode banner
-          if (isPreviewMode)
+          if (state.isPreview)
             GestureDetector(
               onTap: () => _showPreviewModeInfo(context),
               child: Container(
@@ -408,7 +408,10 @@ class _DashboardScreenState()
                 icon: const Icon(Icons.fast_forward_rounded),
                 onPressed: () async {
                   try {
-                    await subject!.setStartDateBackBy(days: 1);
+                    await subject!.setStartDateBackBy(
+                      days: 1,
+                      persist: state.trackParticipantProgress,
+                    );
                     setState(() {
                       scheduleToday = subject!.scheduleFor(DateTime.now());
                     });
