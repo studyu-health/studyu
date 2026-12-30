@@ -193,7 +193,7 @@ void main() {
       await h.disposeQuestion(tester);
 
       recorder.gate.complete();
-      await _pumpUntil(tester, () => recorder.calls.contains('dispose'));
+      await _pumpUntil(tester, () => recorder.isDisposed);
       await _settleAsyncWork(tester);
       await tester.pump(const Duration(seconds: 2));
 
@@ -208,6 +208,64 @@ void main() {
       }
     });
   }
+
+  testWidgets('audio recording is deleted when disposed while recording', (
+    tester,
+  ) async {
+    final recorder = _MockRecorder(tester);
+    final answers = <Answer>[];
+    final h = _Harness(
+      AudioRecordingQuestionWidget(
+        question: AudioRecordingQuestion.withId(60),
+        onDone: answers.add,
+      ),
+    );
+    await h.pump(tester);
+    await tester.tap(find.byType(OutlinedButton));
+    await _pumpUntil(tester, () => recorder.calls.contains('start'));
+    await _settleAsyncWork(tester);
+    expect(File(recorder.path!).existsSync(), isTrue);
+    await h.disposeQuestion(tester);
+
+    await _pumpUntil(tester, () => recorder.isDisposed);
+    await _settleAsyncWork(tester);
+
+    expect(tester.takeException(), isNull);
+    expect(answers, isEmpty);
+    expect(File(recorder.path!).existsSync(), isFalse);
+  });
+
+  testWidgets('audio recording is deleted when stop returns no path', (
+    tester,
+  ) async {
+    final recorder = _MockRecorder(
+      tester,
+      pendingMethod: 'stop',
+      stopReturnsPath: false,
+    );
+    final answers = <Answer>[];
+    final h = _Harness(
+      AudioRecordingQuestionWidget(
+        question: AudioRecordingQuestion.withId(60),
+        onDone: answers.add,
+      ),
+    );
+    await h.pump(tester);
+    await tester.tap(find.byType(OutlinedButton));
+    await _pumpUntil(tester, () => recorder.calls.contains('start'));
+    await _settleAsyncWork(tester);
+    await tester.tap(find.byType(OutlinedButton));
+    await _pumpUntil(tester, () => recorder.calls.contains('stop'));
+    await h.disposeQuestion(tester);
+
+    recorder.gate.complete();
+    await _pumpUntil(tester, () => recorder.isDisposed);
+    await _settleAsyncWork(tester);
+
+    expect(tester.takeException(), isNull);
+    expect(answers, isEmpty);
+    expect(File(recorder.path!).existsSync(), isFalse);
+  });
 
   testWidgets('audio recording returns an answer without disposal', (
     tester,
@@ -233,7 +291,11 @@ void main() {
   });
 }
 
-class _MockRecorder(WidgetTester tester, {final String? pendingMethod}) {
+class _MockRecorder(
+  WidgetTester tester, {
+  final String? pendingMethod,
+  final bool stopReturnsPath = true,
+}) {
   this {
     final directory = Directory.systemTemp.createTempSync('studyu-audio-');
     addTearDown(() => directory.deleteSync(recursive: true));
@@ -263,9 +325,10 @@ class _MockRecorder(WidgetTester tester, {final String? pendingMethod}) {
         await Future<void>.delayed(const Duration(milliseconds: 20));
         File(path!).writeAsBytesSync([1, 2, 3]);
       }
+      if (call.method == 'dispose') isDisposed = true;
       return switch (call.method) {
         'hasPermission' => true,
-        'stop' => path,
+        'stop' => stopReturnsPath ? path : null,
         _ => null,
       };
     });
@@ -274,6 +337,7 @@ class _MockRecorder(WidgetTester tester, {final String? pendingMethod}) {
   final gate = Completer<void>();
   final calls = <String>[];
   String? path;
+  bool isDisposed = false;
   bool _isOpen = false;
 }
 

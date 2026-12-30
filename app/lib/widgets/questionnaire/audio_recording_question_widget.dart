@@ -39,8 +39,16 @@ class _AudioRecordingQuestionWidgetState()
 
   @override
   void dispose() {
+    final wasRecording = _timer?.isActive ?? false;
     _timer?.cancel();
     _recorderDisposal = _audioRecorder.dispose();
+    if (wasRecording) {
+      _recorderDisposal.whenComplete(
+        () => TemporaryStorageHandler.deleteStagingFile(
+          _recordedFile!.localFilePath,
+        ),
+      );
+    }
     super.dispose();
   }
 
@@ -201,8 +209,9 @@ class _AudioRecordingQuestionWidgetState()
       _timer?.cancel();
       final recordedFilePath = await _audioRecorder.stop();
       if (!mounted) {
-        if (recordedFilePath != null) {
-          await TemporaryStorageHandler.deleteStagingFile(recordedFilePath);
+        final discardedPath = recordedFilePath ?? _recordedFile?.localFilePath;
+        if (discardedPath != null) {
+          await TemporaryStorageHandler.deleteStagingFile(discardedPath);
         }
         return;
       }
