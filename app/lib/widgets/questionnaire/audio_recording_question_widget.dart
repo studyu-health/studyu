@@ -26,6 +26,7 @@ class _AudioRecordingQuestionWidgetState()
   bool _isRecording = false;
   bool _hasRecorded = false;
   late final AudioRecorder _audioRecorder;
+  late final Future<void> _recorderDisposal;
   Timer? _timer;
   int _recordDurationSeconds = 0;
   FutureBlobFile? _recordedFile;
@@ -38,8 +39,16 @@ class _AudioRecordingQuestionWidgetState()
 
   @override
   void dispose() {
+    final wasRecording = _timer?.isActive ?? false;
     _timer?.cancel();
-    _audioRecorder.dispose();
+    _recorderDisposal = _audioRecorder.dispose();
+    if (wasRecording) {
+      _recorderDisposal.whenComplete(
+        () => TemporaryStorageHandler.deleteStagingFile(
+          _recordedFile!.localFilePath,
+        ),
+      );
+    }
     super.dispose();
   }
 
@@ -157,6 +166,7 @@ class _AudioRecordingQuestionWidgetState()
     });
     try {
       final hasPermission = await _audioRecorder.hasPermission();
+      if (!mounted) return;
 
       if (!hasPermission) {
         debugPrint('No permission to record audio');
@@ -167,12 +177,21 @@ class _AudioRecordingQuestionWidgetState()
       final storage = TemporaryStorageHandler(studyId, userId);
       const config = RecordConfig(numChannels: 1);
       _recordedFile = await storage.getStagingAudio();
+      if (!mounted) return;
 
       if (_recordedFile == null) {
         throw ArgumentError('Staging audio file is null');
       }
 
       await _audioRecorder.start(config, path: _recordedFile!.localFilePath);
+      if (!mounted) {
+        // Disposal finalizes the open recording, so delete the file after it.
+        await _recorderDisposal;
+        await TemporaryStorageHandler.deleteStagingFile(
+          _recordedFile!.localFilePath,
+        );
+        return;
+      }
       _startTimer();
     } catch (e) {
       debugPrint('Error starting recording: $e');
@@ -189,6 +208,13 @@ class _AudioRecordingQuestionWidgetState()
     try {
       _timer?.cancel();
       final recordedFilePath = await _audioRecorder.stop();
+      if (!mounted) {
+        final discardedPath = recordedFilePath ?? _recordedFile?.localFilePath;
+        if (discardedPath != null) {
+          await TemporaryStorageHandler.deleteStagingFile(discardedPath);
+        }
+        return;
+      }
       final recordedFile = _recordedFile;
       if (recordedFile == null) {
         throw ArgumentError('Recorded file is null');
