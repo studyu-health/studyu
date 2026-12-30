@@ -27,6 +27,7 @@ abstract class IStudyRepository() implements ModelRepository<Study> {
   Future<void> launch(Study study);
   Future<void> deleteParticipants(Study study);
   Future<void> close(Study study);
+  Future<void> saveSettings(Study study);
   // Future<void> deleteProgress(Study study);
 
   Future<StudiesPage> fetchPage({
