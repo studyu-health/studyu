@@ -107,6 +107,7 @@ Future<void> scheduleNotifications(BuildContext context) async {
   // Notifications not supported on web
   if (kIsWeb) return;
   final appState = context.read<AppState>();
+  if (!appState.trackParticipantProgress) return;
   final subject = appState.activeSubject!;
   final body = AppLocalizations.of(context)!.study_notification_body;
   context.read<AppState>().studyNotifications ??=

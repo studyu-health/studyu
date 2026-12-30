@@ -814,6 +814,12 @@ abstract class AppLocalizations {
   /// **'Couldn\'t load studies. Try again.'**
   String get studies_load_failed;
 
+  /// No description provided for @study_creation_failed.
+  ///
+  /// In en, this message translates to:
+  /// **'The study could not be created. Please try again.'**
+  String get study_creation_failed;
+
   /// No description provided for @navlink_learn.
   ///
   /// In en, this message translates to:
@@ -5128,6 +5134,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No scale survey question defined'**
   String get form_field_report_data_source_empty;
+
+  /// No description provided for @blind_interventions.
+  ///
+  /// In en, this message translates to:
+  /// **'Blind interventions'**
+  String get blind_interventions;
+
+  /// No description provided for @blind_interventions_label.
+  ///
+  /// In en, this message translates to:
+  /// **'Show each intervention only when its phase starts.'**
+  String get blind_interventions_label;
+
+  /// No description provided for @blind_interventions_tooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'This hides future assignments in the app. The study data still contains the full schedule. Participants may guess a repeating sequence.'**
+  String get blind_interventions_tooltip;
 }
 
 class _AppLocalizationsDelegate

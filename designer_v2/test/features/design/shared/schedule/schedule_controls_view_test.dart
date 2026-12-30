@@ -419,4 +419,39 @@ void main() {
       expect(find.text('06:25'), findsOneWidget);
     });
   }
+
+  testWidgets('time restriction switch exposes its label and state', (
+    tester,
+  ) async {
+    AppTranslation.setForTesting(lookupAppLocalizations(const Locale('en')));
+    final controls = _ScheduleControls();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: ReactiveForm(
+              formGroup: FormGroup(controls.scheduleFormControls),
+              child: ScheduleControls(formViewModel: controls),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    void expectSwitch(bool toggled) => expect(
+      tester.getSemantics(find.byType(Switch)),
+      isSemantics(
+        label: tr.form_field_time_restriction,
+        hasTapAction: true,
+        hasToggledState: true,
+        isToggled: toggled,
+      ),
+    );
+
+    expectSwitch(false);
+    await tester.tap(find.byType(Switch));
+    await tester.pumpAndSettle();
+    expectSwitch(true);
+  });
 }

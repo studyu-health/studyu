@@ -4,6 +4,8 @@ import 'package:patrol_finders/patrol_finders.dart';
 import 'package:studyu_designer_v2/common_views/primary_button.dart';
 import 'package:studyu_designer_v2/localization/app_translation.dart';
 
+import 'field_finder.dart';
+
 class const StudyMeasurementsRobot(final PatrolTester $) {
   Future<void> tapAddSurveyButton() async {
     await $(tr.form_array_measurements_surveys_new).tap();
@@ -30,11 +32,7 @@ class const StudyMeasurementsRobot(final PatrolTester $) {
   Future<void> enterSurveyName(String surveyName) async {
     await $(TextField)
         .which<TextField>(
-          (widget) =>
-              widget.decoration is InputDecoration &&
-              widget.decoration!.hintText != null &&
-              widget.decoration!.hintText! ==
-                  tr.form_field_measurement_survey_title,
+          (widget) => hasHint(widget, tr.form_field_measurement_survey_title),
         )
         .scrollTo()
         .enterText(surveyName);
@@ -44,10 +42,7 @@ class const StudyMeasurementsRobot(final PatrolTester $) {
     await $(TextField)
         .which<TextField>(
           (widget) =>
-              widget.decoration is InputDecoration &&
-              widget.decoration!.hintText != null &&
-              widget.decoration!.hintText! ==
-                  tr.form_field_measurement_survey_intro_text_hint,
+              hasHint(widget, tr.form_field_measurement_survey_intro_text_hint),
         )
         .scrollTo()
         .enterText(introText);
@@ -57,10 +52,7 @@ class const StudyMeasurementsRobot(final PatrolTester $) {
     await $(TextField)
         .which<TextField>(
           (widget) =>
-              widget.decoration is InputDecoration &&
-              widget.decoration!.hintText != null &&
-              widget.decoration!.hintText! ==
-                  tr.form_field_measurement_survey_outro_text_hint,
+              hasHint(widget, tr.form_field_measurement_survey_outro_text_hint),
         )
         .scrollTo()
         .enterText(outroText);
@@ -68,12 +60,7 @@ class const StudyMeasurementsRobot(final PatrolTester $) {
 
   Future<void> enterSurveyQuestionText(String questionText) async {
     await $(TextField)
-        .which<TextField>(
-          (widget) =>
-              widget.decoration is InputDecoration &&
-              widget.decoration!.hintText != null &&
-              widget.decoration!.hintText! == tr.form_field_question,
-        )
+        .which<TextField>((widget) => hasHint(widget, tr.form_field_question))
         .scrollTo()
         .enterText(questionText);
   }
@@ -82,10 +69,7 @@ class const StudyMeasurementsRobot(final PatrolTester $) {
     await $(TextField)
         .which<TextField>(
           (widget) =>
-              widget.decoration is InputDecoration &&
-              widget.decoration!.hintText != null &&
-              widget.decoration!.hintText! ==
-                  tr.form_array_response_options_choice_hint,
+              hasHint(widget, tr.form_array_response_options_choice_hint),
         )
         .at(0)
         .scrollTo()
@@ -96,10 +80,7 @@ class const StudyMeasurementsRobot(final PatrolTester $) {
     await $(TextField)
         .which<TextField>(
           (widget) =>
-              widget.decoration is InputDecoration &&
-              widget.decoration!.hintText != null &&
-              widget.decoration!.hintText! ==
-                  tr.form_array_response_options_choice_hint,
+              hasHint(widget, tr.form_array_response_options_choice_hint),
         )
         .at(1)
         .scrollTo()

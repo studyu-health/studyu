@@ -19,6 +19,7 @@ import 'package:studyu_app/screens/app_onboarding/terms.dart';
 import 'package:studyu_app/screens/app_onboarding/welcome.dart';
 import 'package:studyu_app/screens/study/dashboard/dashboard.dart';
 import 'package:studyu_app/screens/study/onboarding/study_selection.dart';
+import 'package:studyu_app/services/invite_code_parser.dart';
 import 'package:studyu_core/core.dart';
 import 'package:studyu_flutter_common/studyu_flutter_common.dart';
 import 'package:supabase/supabase.dart';
@@ -330,6 +331,63 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  for (final source in ['manual', 'QR']) {
+    testWidgets('$source enrollment keeps the resolved code and order', (
+      tester,
+    ) async {
+      final state = AppState();
+      final study = Study('study-1', 'owner-1')
+        ..participation = Participation.invite;
+      await tester.pumpWidget(
+        setup(
+          Builder(
+            builder: (context) => Scaffold(
+              body: TextButton(
+                onPressed: () => showDialog<void>(
+                  context: context,
+                  builder: (_) => InviteCodeDialog(
+                    lookupInvite: (code) async {
+                      expect(code, 'DeMo-ab12Cd');
+                      return (
+                        StudyInvite(
+                          'DEMO-AB12CD',
+                          study.id,
+                          preselectedInterventionIds: ['b', 'a'],
+                        ),
+                        study,
+                      );
+                    },
+                  ),
+                ),
+                child: const Text('Join'),
+              ),
+            ),
+          ),
+          appState: state,
+        ),
+      );
+      await tester.tap(find.text('Join'));
+      await tester.pumpAndSettle();
+      if (source == 'manual') {
+        await tester.enterText(find.byType(TextFormField), '  DeMo-ab12Cd  ');
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+      } else {
+        final context = tester.element(find.byType(InviteCodeDialog));
+        await tester.tap(find.byIcon(Icons.qr_code_scanner));
+        // Return a decoded scan before the camera widget starts.
+        Navigator.of(context).pop(
+          inviteCodeFromScan(
+            'https://app.studyu.health/invite/%20DeMo-ab12Cd%20',
+          ),
+        );
+      }
+      await tester.pumpAndSettle();
+      expect(state.selectedStudy, same(study));
+      expect(state.inviteCode, 'DEMO-AB12CD');
+      expect(state.preselectedInterventionIds, ['b', 'a']);
+    });
+  }
+
   testWidgets('invite action opens invite code dialog over welcome', (
     tester,
   ) async {
@@ -357,6 +415,28 @@ void main() {
     final router = createAppRouter(queryParameters: const {});
 
     expect(router.namedLocation(RouteNames.restoreAccount), '/restoreAccount');
+  });
+
+  test('standalone startup navigates without sending a preview status', () {
+    final events = <String>[];
+    finishMissingSubjectStartup(
+      isPreview: false,
+      route: '/${RouteNames.onboarding}',
+      postPreviewStatus: ({required status}) => events.add(status),
+      go: events.add,
+    );
+    expect(events, ['/${RouteNames.onboarding}']);
+  });
+
+  test('preview startup sends loaded before navigating to study terms', () {
+    final events = <String>[];
+    finishMissingSubjectStartup(
+      isPreview: true,
+      route: '/${RouteNames.terms}',
+      postPreviewStatus: ({required status}) => events.add(status),
+      go: events.add,
+    );
+    expect(events, ['loaded', '/${RouteNames.terms}']);
   });
 
   test('opens welcome screen when tour is completed without preview', () {

@@ -52,6 +52,10 @@ class const IconOption(final String name, [final IconData? icon])
   @override
   List<Object?> get props => [name];
 
+  // Forms compare values by this text; Equatable omits [props] in release.
+  @override
+  String toString() => toJson();
+
   String toJson() => name;
   IconOption fromJson(String json) => IconOption(json);
 }
@@ -305,17 +309,21 @@ class const IconPickerGallery({
           });
 
     for (final iconOption in filteredIconOptions) {
-      final iconWidget = MouseEventsRegion(
-        builder: (context, state) {
-          final isHovered = state.contains(WidgetState.hovered);
-          return Container(
-            color: isHovered
-                ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.2)
-                : null,
-            child: Icon(iconOption.icon, size: iconSize),
-          );
-        },
-        onTap: () => Navigator.pop(context, iconOption),
+      final iconWidget = Semantics(
+        button: true,
+        label: iconOption.name,
+        child: MouseEventsRegion(
+          builder: (context, state) {
+            final isHovered = state.contains(WidgetState.hovered);
+            return Container(
+              color: isHovered
+                  ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.2)
+                  : null,
+              child: Icon(iconOption.icon, size: iconSize),
+            );
+          },
+          onTap: () => Navigator.pop(context, iconOption),
+        ),
       );
       iconWidgets.add(iconWidget);
     }

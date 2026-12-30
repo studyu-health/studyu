@@ -149,6 +149,7 @@
   "studies_empty_shared_description": "No studies have been shared with you yet.",
   "studies_end_of_list": "All studies loaded.",
   "studies_load_failed": "Couldn't load studies. Try again.",
+  "study_creation_failed": "The study could not be created. Please try again.",
   "@__________________STUDYPAGE__________________": {},
   "navlink_learn": "Learn",
   "navlink_study_design": "Design",
@@ -1139,5 +1140,8 @@
   "invitation_message_alternative": "Alternatively, open the StudyU Health app and enter this invitation code:",
   "form_field_report_improvementDirection_hint": "Select an improvement direction",
   "form_field_report_data_source_hint": "Select a data source",
-  "form_field_report_data_source_empty": "No scale survey question defined"
+  "form_field_report_data_source_empty": "No scale survey question defined",
+  "blind_interventions": "Blind interventions",
+  "blind_interventions_label": "Show each intervention only when its phase starts.",
+  "blind_interventions_tooltip": "This hides future assignments in the app. The study data still contains the full schedule. Participants may guess a repeating sequence."
 }
