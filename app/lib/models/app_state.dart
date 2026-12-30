@@ -24,7 +24,16 @@ enum StudyOnboardingPhase() {
 class AppState() with ChangeNotifier {
   Study? selectedStudy;
   List<Intervention>? selectedInterventions;
-  StudySubject? activeSubject;
+  StudySubject? _activeSubject;
+  StudySubject? _subjectBeforePreview;
+
+  StudySubject? get activeSubject => _activeSubject;
+
+  set activeSubject(StudySubject? subject) {
+    if (!identical(subject, _activeSubject)) _subjectBeforePreview = null;
+    _activeSubject = subject;
+  }
+
   String? inviteCode;
   List<String>? preselectedInterventionIds;
   StudyNotifications? studyNotifications;
@@ -112,16 +121,14 @@ class AppState() with ChangeNotifier {
     notifyListeners();
   }
 
-  /// Flag indicating whether the participant's progress should be tracked
-  ///
-  /// We always track the participant's progress except when the study is
-  /// being viewed in test/preview mode while already launched (to avoid
-  /// mixing results from test users with actual participants)
-  bool get trackParticipantProgress => !(isPreview && selectedStudy!.isRunning);
+  /// Track real participation and draft previews only. Test results must not
+  /// enter running or closed studies.
+  bool get trackParticipantProgress =>
+      !isPreview || (selectedStudy ?? activeSubject?.study)?.isDraft == true;
 
   void init(BuildContext context) {
     scheduleNotifications(context);
-    initCache();
+    if (trackParticipantProgress) initCache();
   }
 
   void initCache() {
@@ -145,6 +152,20 @@ class AppState() with ChangeNotifier {
   /// Sets [isPreview] to the given value and updates [selectedStudy]
   /// to the active subject's study. Notifies listeners of the change.
   void updatePreviewMode(bool preview) {
+    final subject = activeSubject;
+    if (preview && !isPreview && subject != null && !subject.study.isDraft) {
+      // Keep the live subject and its cache listener separate from preview edits.
+      final copy = StudySubject.fromJson(subject.toFullJson());
+      copy.study.fitbitCredentials = subject.study.fitbitCredentials;
+      // Progress start times are read from the server but not serialized.
+      for (var i = 0; i < copy.progress.length; i++) {
+        copy.progress[i].startedAt = subject.progress[i].startedAt;
+      }
+      activeSubject = copy;
+      _subjectBeforePreview = subject;
+    } else if (!preview && _subjectBeforePreview != null) {
+      activeSubject = _subjectBeforePreview;
+    }
     isPreview = preview;
     selectedStudy = activeSubject?.study;
     notifyListeners();

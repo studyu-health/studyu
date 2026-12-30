@@ -91,6 +91,38 @@ void main() {
     );
   });
 
+  for (final status in StudyStatus.values) {
+    testWidgets('participation options in preview for $status', (tester) async {
+      final study = Study('study', 'owner')..status = status;
+      final subject = StudySubject.fromStudy(study, 'user', [], null)
+        ..startedAt = DateTime.now();
+      final state = AppState()
+        ..activeSubject = subject
+        ..isPreview = true;
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider.value(value: state),
+            ChangeNotifierProvider<AppLanguage>(
+              create: (_) => _TestAppLanguage(),
+            ),
+          ],
+          child: const MaterialApp(
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            locale: Locale('en'),
+            home: Settings(),
+          ),
+        ),
+      );
+      expect(find.text('Study information'), findsOneWidget);
+      final expected = study.isDraft ? findsOneWidget : findsNothing;
+      expect(find.text('Manage participation'), expected);
+      expect(find.text('Leave study'), expected);
+      expect(find.text('Leave study and delete my data'), expected);
+    });
+  }
+
   testWidgets('opens study information from settings', (tester) async {
     PackageInfo.setMockInitialValues(
       appName: 'StudyU',
@@ -101,6 +133,7 @@ void main() {
     );
     final study = Study('study-1', 'researcher-1')
       ..title = 'Sleep study'
+      ..status = StudyStatus.running
       ..interventions = [
         Intervention('first', 'First'),
         Intervention('second', 'Second'),
@@ -201,6 +234,7 @@ void main() {
       scrollable: find.byType(Scrollable).first,
     );
     expect(find.text('Manage participation'), findsOneWidget);
+    expect(find.text('Leave study'), findsOneWidget);
     expect(find.text('Leave study and delete my data'), findsOneWidget);
 
     await tester.scrollUntilVisible(

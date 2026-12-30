@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import 'package:studyu_app/app_router.dart';
 import 'package:studyu_app/l10n/app_localizations.dart';
 import 'package:studyu_app/models/app_state.dart';
+import 'package:studyu_app/util/temporary_storage_handler.dart';
 import 'package:studyu_app/widgets/questionnaire/questions/question_widget.dart';
 import 'package:studyu_core/core.dart';
 
@@ -87,6 +88,14 @@ class _ImageCapturingQuestionWidgetState()
         'userId': appState.activeSubject!.userId,
       },
     );
+    if (!mounted) {
+      if (imageFile != null) {
+        await TemporaryStorageHandler.deleteStagingFile(
+          imageFile.localFilePath,
+        );
+      }
+      return;
+    }
     if (imageFile != null) {
       setState(() {
         _hasCaptured = true;

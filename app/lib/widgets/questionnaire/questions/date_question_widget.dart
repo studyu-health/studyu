@@ -84,6 +84,7 @@ class _DateQuestionWidgetState() extends State<DateQuestionWidget> {
       lastDate: lastDate,
       helpText: widget.question.prompt,
     );
+    if (!mounted) return;
 
     setState(() {
       _hasInteracted = true;
@@ -117,16 +118,15 @@ class _DateQuestionWidgetState() extends State<DateQuestionWidget> {
         );
       },
     );
+    if (!mounted) return;
 
     if (pickedTime != null) {
       // Validate time constraints
       if (!_isTimeValid(pickedTime)) {
-        if (mounted) {
-          final localizations = AppLocalizations.of(context)!;
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(localizations.time_picker_validation_range)),
-          );
-        }
+        final localizations = AppLocalizations.of(context)!;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(localizations.time_picker_validation_range)),
+        );
         return;
       }
 
