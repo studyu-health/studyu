@@ -152,6 +152,8 @@ void main() {
     late Map<String, dynamic> cached;
     late Directory documents;
     var failUpload = false;
+    var failWrite = false;
+    var cacheWrites = 0;
 
     SubjectProgress answer(int day) => SubjectProgress(
       subjectId: remote.id,
@@ -197,6 +199,8 @@ void main() {
     setUp(() async {
       writes.clear();
       failUpload = false;
+      failWrite = false;
+      cacheWrites = 0;
       if (!kIsWeb) {
         documents = await Directory.systemTemp.createTemp();
         addTearDown(() => documents.delete(recursive: true));
@@ -208,6 +212,8 @@ void main() {
       cached = remote.toFullJson();
       messenger.setMockMethodCallHandler(storageChannel, (call) async {
         if (call.method == 'write') {
+          cacheWrites++;
+          if (failWrite) throw PlatformException(code: 'private-write-error');
           cached = jsonDecode(
             (call.arguments as Map)['value'] as String,
           ) as Map<String, dynamic>;
@@ -254,6 +260,7 @@ void main() {
     for (final field in ['id', 'study_id', 'user_id']) {
       test('ignores a valid subject with a different $field', () async {
         cached[field] = 'other';
+        cached['invite_code'] = 'old';
         cached['subject_progress'] = [
           (answer(1)..subjectId = cached['id'] as String).toJson(),
         ];
@@ -261,6 +268,7 @@ void main() {
         expect(local.progress, hasLength(1));
         expect(await Cache.synchronize(remote), same(remote));
         expect(remote.progress, isEmpty);
+        expect(cacheWrites, 0);
         expect(writes, isEmpty);
         if (!kIsWeb) {
           expect(
@@ -345,6 +353,7 @@ void main() {
           expect(remote.progress, [answer(2)]);
         } else {
           expect(remote.progress, isEmpty);
+          expect(cacheWrites, 0);
           expect(writes, isEmpty);
         }
       },
@@ -361,6 +370,89 @@ void main() {
         expect(jsonDecode(writes.first.body), answer(1).toJson());
       });
     }
+
+    for (final code in [null, 'INVITE-CODE', 'invite-code']) {
+      test('syncs cached invite-code to $code without uploading', () async {
+        remote.inviteCode = code;
+        remote.progress = [answer(1)];
+        cached = remote.toFullJson()..['invite_code'] = 'invite-code';
+        if (!kIsWeb) {
+          await File('${documents.path}/multimodal-upload/photo.jpg')
+              .create(recursive: true);
+        }
+        final logs = <String>[];
+        final synced = await runZoned(
+          () => Cache.synchronize(remote),
+          zoneSpecification: ZoneSpecification(
+            print: (_, _, _, line) => logs.add(line),
+          ),
+        );
+        expect(synced, same(remote));
+        expect(synced.inviteCode, code);
+        expect(synced.progress, [answer(1)]);
+        expect(await Cache.loadSubject(), synced);
+        expect(cacheWrites, code == 'invite-code' ? 0 : 1);
+        expect(writes, isEmpty);
+        expect(logs.join(), isNot(contains('cannot be merged')));
+        expect(logs.join().toLowerCase(), isNot(contains('invite-code')));
+      });
+    }
+
+    for (final failed in [false, true]) {
+      test('keeps merged answers when cache write fails: $failed', () async {
+        remote.progress = [answer(3)];
+        cached['invite_code'] = 'old';
+        cached['subject_progress'] = [answer(1).toJson(), answer(2).toJson()];
+        failWrite = failed;
+        final logs = <String>[];
+        final synced = await runZoned(
+          () => Cache.synchronize(remote),
+          zoneSpecification: ZoneSpecification(
+            print: (_, _, _, line) => logs.add(line),
+          ),
+        );
+        expect(Cache.isSynchronizing, isFalse);
+        expect(cacheWrites, 1);
+        expect(synced.inviteCode, isNull);
+        expect(synced.progress, [answer(3), answer(1), answer(2)]);
+        expect(writes.map((request) => request.method), [
+          'POST',
+          'POST',
+          'PATCH',
+        ]);
+        final local = await Cache.loadSubject();
+        if (failed) {
+          expect(local.progress, [answer(1), answer(2)]);
+          expect(logs.join(), isNot(contains('private-write-error')));
+        } else {
+          expect(local, synced);
+        }
+      });
+    }
+
+    test('caches merged answers when the invite code did not change', () async {
+      remote.progress = [answer(2)];
+      cached['subject_progress'] = [answer(1).toJson()];
+
+      final synced = await Cache.synchronize(remote);
+
+      expect(cacheWrites, 1);
+      expect(synced.progress, [answer(2), answer(1)]);
+      expect(await Cache.loadSubject(), synced);
+    });
+
+    test('clears a deleted code when the server has more answers', () async {
+      remote.progress = [answer(1), answer(2)];
+      cached['invite_code'] = 'old';
+      cached['subject_progress'] = [answer(1).toJson()];
+
+      final synced = await Cache.synchronize(remote);
+
+      expect(cacheWrites, 1);
+      expect(synced.inviteCode, isNull);
+      expect(await Cache.loadSubject(), synced);
+      expect(writes, isEmpty);
+    });
 
     test('uploads only missing keys when counts differ', () async {
       remote.progress = [answer(1)];
@@ -402,6 +494,7 @@ void main() {
             await File('${documents.path}/multimodal-upload/photo.jpg')
                 .create(recursive: true);
           }
+          cached['invite_code'] = 'old';
           failUpload = true;
           final merged = await Cache.synchronize(remote);
           expect(Cache.isSynchronizing, isFalse);
@@ -410,6 +503,8 @@ void main() {
             endsWith(blob ? '/photo.jpg' : '/subject_progress'),
           );
           expect(merged.progress, [answer(1)]);
+          expect(cacheWrites, 0);
+          expect((await Cache.loadSubject()).progress, [answer(1)]);
           await Cache.storeSubject(merged);
           expect(cached['subject_progress'], [answer(1).toJson()]);
 

@@ -1153,7 +1153,7 @@ abstract class AppLocalizations {
   /// No description provided for @dialog_delete_invite_code_message.
   ///
   /// In en, this message translates to:
-  /// **'Anyone with invite code {code} will no longer be able to use it.'**
+  /// **'Nobody new can join with invite code {code}. Participants who already joined stay in the study, and their answers are kept.'**
   String dialog_delete_invite_code_message(Object code);
 
   /// No description provided for @dialog_subject_fitbit_credentials.

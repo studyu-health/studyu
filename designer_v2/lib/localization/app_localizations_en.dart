@@ -601,7 +601,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String dialog_delete_invite_code_message(Object code) {
-    return 'Anyone with invite code $code will no longer be able to use it.';
+    return 'Nobody new can join with invite code $code. Participants who already joined stay in the study, and their answers are kept.';
   }
 
   @override

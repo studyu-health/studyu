@@ -14,7 +14,10 @@ class Cache() {
   static Future<void> storeSubject(StudySubject? subject) async {
     // debugPrint("Store subject in cache");
     if (subject == null) return;
-    SecureStorage.write(cacheSubjectKey, jsonEncode(subject.toFullJson()));
+    await SecureStorage.write(
+      cacheSubjectKey,
+      jsonEncode(subject.toFullJson()),
+    );
     assert(subject == (await loadSubject()));
   }
 
@@ -142,7 +145,12 @@ class Cache() {
         return remoteSubject;
       }
       final localSubject = await loadSubject(backupSubject: remoteSubject);
-      if (localSubject == remoteSubject) return remoteSubject;
+      final inviteChanged = localSubject.inviteCode != remoteSubject.inviteCode;
+      localSubject.inviteCode = remoteSubject.inviteCode;
+      if (localSubject == remoteSubject) {
+        if (inviteChanged) await storeSubject(remoteSubject);
+        return remoteSubject;
+      }
       if (!isDebugMode &&
           remoteSubject.startedAt != null &&
           localSubject.startedAt != null &&
@@ -175,6 +183,9 @@ class Cache() {
         StudyULogger.fatal(
           "Cache synchronization found local changes that cannot be merged",
         );
+      }
+      if (pending.isNotEmpty || inviteChanged) {
+        await storeSubject(remoteSubject);
       }
     } catch (_) {
       StudyULogger.warning("Failed to synchronize cached subject");

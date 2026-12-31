@@ -1,18 +1,24 @@
 @TestOn('browser')
 library;
 
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mockito/mockito.dart';
 import 'package:studyu_core/core.dart';
 import 'package:studyu_designer_v2/domain/study.dart';
 import 'package:studyu_designer_v2/domain/study_invite.dart';
+import 'package:studyu_designer_v2/localization/app_localizations_en.dart';
+import 'package:studyu_designer_v2/localization/app_translation.dart';
 import 'package:studyu_designer_v2/repositories/api_client.dart';
 import 'package:studyu_designer_v2/repositories/auth_repository.dart';
 import 'package:studyu_designer_v2/repositories/invite_code_repository.dart';
 import 'package:studyu_designer_v2/repositories/model_repository.dart';
 import 'package:studyu_designer_v2/repositories/model_repository_events.dart';
 import 'package:studyu_designer_v2/repositories/study_repository.dart';
+import 'package:studyu_designer_v2/utils/model_action.dart';
+import 'package:supabase_flutter/supabase_flutter.dart'
+    show SupabaseClient, User;
 
 final _refProvider = Provider<Ref>((ref) => ref);
 
@@ -20,9 +26,26 @@ class _MockAuthRepository() extends Mock implements IAuthRepository;
 
 class _FakeStudyRepository(Study study) implements IStudyRepository {
   final WrappedModel<Study> _study = WrappedModel(study);
+  final List<Study> upsertedStudies = [];
+  int emitUpdateCount = 0;
 
   @override
   WrappedModel<Study>? get(ModelID modelId, {bool strict = false}) => _study;
+
+  @override
+  WrappedModel<Study> upsertLocally(Study model, {bool emitUpdate = false}) {
+    upsertedStudies.add(model);
+    _study.model = model;
+    if (emitUpdate) {
+      this.emitUpdate();
+    }
+    return _study;
+  }
+
+  @override
+  void emitUpdate() {
+    emitUpdateCount += 1;
+  }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -53,19 +76,27 @@ class _FakeApiClient() implements StudyUApi {
 
 void main() {
   late Study study;
+  late _FakeStudyRepository studyRepository;
   late _FakeApiClient apiClient;
   late ProviderContainer container;
   late InviteCodeRepository repository;
 
+  setUpAll(() {
+    AppTranslation.setForTesting(AppLocalizationsEn());
+    const url = 'https://example.supabase.co';
+    setEnv(url, 'test', supabaseClient: SupabaseClient(url, 'test'));
+  });
+
   setUp(() {
     study = Study('study-id', 'owner-id');
+    studyRepository = _FakeStudyRepository(study);
     apiClient = _FakeApiClient();
     container = ProviderContainer();
     repository = InviteCodeRepository(
       studyId: study.id,
       apiClient: apiClient,
       authRepository: _MockAuthRepository(),
-      studyRepository: _FakeStudyRepository(study),
+      studyRepository: studyRepository,
       ref: container.read(_refProvider),
     );
   });
@@ -121,6 +152,46 @@ void main() {
     expect(repository.get(watchedInvite.code), isNull);
   });
 
+  testWidgets('delete dialog explains who stays and what happens to answers', (
+    tester,
+  ) async {
+    when(repository.authRepository.currentUser).thenReturn(
+      User(
+        id: study.userId,
+        appMetadata: const {},
+        userMetadata: null,
+        aud: 'authenticated',
+        createdAt: '',
+      ),
+    );
+    final action = repository
+        .availableActions(StudyInvite('invite-a', study.id))
+        .singleWhere((action) => action.type == ModelActionType.delete);
+    // Allow both action labels to fit with the wide Ahem test font.
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(
+          textTheme: const TextTheme(labelLarge: TextStyle(fontSize: 10)),
+        ),
+        home: const Scaffold(),
+      ),
+    );
+    final result = action.execute(tester.element(find.byType(Scaffold)));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Delete invite code?'), findsOneWidget);
+    expect(
+      find.text(
+        'Nobody new can join with invite code INVITE-A. '
+        'Participants who already joined stay in the study, and their answers are kept.',
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    await result;
+  });
+
   test('delete uses the API and emits IsDeleted', () async {
     final invite = StudyInvite('invite-a', study.id);
     apiClient.pages.add([invite]);
@@ -136,6 +207,39 @@ void main() {
     expect(repository.get(invite.code), isNull);
     expect(study.invites, isNull);
   });
+
+  test(
+    'delete detaches matching cached participants without removing them',
+    () async {
+      final invite = StudyInvite('invite-a', study.id);
+      final matchedNormalized = StudySubject(
+        'subject-1',
+        study.id,
+        'user-1',
+        const [],
+      )..inviteCode = 'INVITE-A';
+      final matchedLegacy = StudySubject(
+        'subject-2',
+        study.id,
+        'user-2',
+        const [],
+      )..inviteCode = ' invite-a ';
+      final unaffected = StudySubject('subject-3', study.id, 'user-3', const [])
+        ..inviteCode = 'INVITE-B';
+      study.participants = [matchedNormalized, matchedLegacy, unaffected];
+      apiClient.pages.add([invite]);
+      await repository.fetchPage(offset: 0, limit: 1);
+
+      await repository.delete(invite.code, runOptimistically: false);
+
+      expect(study.participants, hasLength(3));
+      expect(matchedNormalized.inviteCode, isNull);
+      expect(matchedLegacy.inviteCode, isNull);
+      expect(unaffected.inviteCode, 'INVITE-B');
+      expect(studyRepository.upsertedStudies, [study]);
+      expect(studyRepository.emitUpdateCount, 1);
+    },
+  );
 
   test('dispose closes all model change streams', () async {
     final allChangesSubscription = repository.watchAllChanges().listen((_) {});
