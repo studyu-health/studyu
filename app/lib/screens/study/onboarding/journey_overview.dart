@@ -30,6 +30,8 @@ class _JourneyOverviewScreen() extends State<JourneyOverviewScreen> {
   // screen. Runs in-place on this screen (with a loading state) so no
   // transient route flickers between the consent screen and the next step.
   Future<void> _startStudy(BuildContext context) async {
+    // A second tap can arrive before the loading overlay is painted.
+    if (_isStartingStudy) return;
     setState(() => _isStartingStudy = true);
     final started = await StudyStartService.startStudy(context, subject!);
     if (started || !mounted) return;
