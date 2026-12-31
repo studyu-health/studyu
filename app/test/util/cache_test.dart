@@ -350,6 +350,34 @@ void main() {
       },
     );
 
+    for (final startedAt in [null, 'invalid']) {
+      test(
+        'rejects answers from before the remote start when the cached start is '
+        '$startedAt',
+        () async {
+          remote.startedAt = DateTime.utc(2026, 1, 3);
+          cached['started_at'] = startedAt;
+          cached['subject_progress'] = [answer(2).toJson(), answer(4).toJson()];
+
+          await Cache.synchronize(remote);
+
+          expect(remote.progress, [answer(4)]);
+          expect(writes.map((request) => request.method), ['POST', 'PATCH']);
+          expect(jsonDecode(writes.first.body), answer(4).toJson());
+        },
+      );
+    }
+
+    test('keeps the backup when every answer predates its start', () async {
+      remote.startedAt = DateTime.utc(2026, 1, 3);
+      cached.remove('started_at');
+      cached['subject_progress'] = [answer(2).toJson()];
+
+      expect(await Cache.loadSubject(backupSubject: remote), same(remote));
+      expect(await Cache.synchronize(remote), same(remote));
+      expect(writes, isEmpty);
+    });
+
     if (kIsWeb) {
       test('posts recovered progress without a native file provider', () async {
         cached['subject_progress'] = [answer(1).toJson(), null];
