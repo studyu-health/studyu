@@ -189,13 +189,16 @@ void main() {
     final launched = draft.exactDuplicate()
       ..registryPublished = false
       ..resultSharing = ResultSharing.private;
-    try {
-      await repository.launch(launched);
-    } catch (_) {
-      // Only the cached draft matters here
-    }
+    final errors = <Object>[];
+    final changes = repository
+        .watch(draft.id, fetchOnSubscribe: false)
+        .listen((_) {}, onError: errors.add);
+    addTearDown(changes.cancel);
+    await repository.launch(launched);
     await pumpEventQueue();
 
+    verify(apiClient.saveStudy(any)).called(1);
+    expect(errors, isNotEmpty);
     final cached = repository.get(draft.id)!.model;
     expect(cached.status, StudyStatus.draft);
     expect(cached.registryPublished, isTrue);

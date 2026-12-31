@@ -84,14 +84,12 @@ jobs:
           --dart-define=STUDYU_DEBUG_MODE=false
           test/util/cache_test.dart
 
-      - name: Check Designer form semantics in Chrome
+      # The coverage run uses the Dart VM and skips these tests.
+      - name: Run browser-only Designer tests in Chrome
         working-directory: designer_v2
-        run: >-
-          flutter test --no-pub --platform chrome
-          test/features/design/enrollment/enrollment_type_semantics_test.dart
-          test/features/design/info/study_info_fields_semantics_test.dart
-          test/features/design/measurements/survey/survey_form_view_semantics_test.dart
-          test/features/design/questionnaire/question_form_view_semantics_test.dart
+        run: |
+          mapfile -t tests < <(grep -rl "@TestOn('browser')" test)
+          flutter test --no-pub --platform chrome "${tests[@]}"
 
       - name: Upload Sonar coverage artifact
         uses: actions/upload-artifact@v7
