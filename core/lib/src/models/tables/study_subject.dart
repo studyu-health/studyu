@@ -296,7 +296,7 @@ class StudySubject extends SupabaseObjectFunctions<StudySubject> {
       }
     }
     startedAt = startedAt!.subtract(Duration(days: days));
-    if (persist) save(onlyUpdate: true);
+    if (persist) await save(onlyUpdate: true);
   }
 
   @override

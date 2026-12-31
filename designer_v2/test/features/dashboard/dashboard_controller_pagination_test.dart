@@ -317,7 +317,8 @@ void main() {
       when(
         h.studyRepo.delegate,
       ).thenReturn(_NewStudyDelegate(study, fetchError: StateError('offline')));
-      final notification = notifications.watchNotifications().first;
+      // The stream replays the notification of the first failure.
+      final notification = notifications.watchNotifications().skip(1).first;
       await h.controller.onClickNewStudy();
       expect(
         (await notification).message,

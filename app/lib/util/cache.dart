@@ -75,14 +75,20 @@ class Cache() {
               (entries is List && entries.length == progress.length))) {
         return subject..progress = progress;
       }
+      // Preserve the cached start for the stale check even if the study is damaged.
+      final cachedStart = cachedSubject['started_at'];
+      final startedAt = cachedStart is String
+          ? DateTime.tryParse(cachedStart)
+          : null;
+      final backupStart = backupSubject.startedAt;
+      if (startedAt == null && backupStart != null) {
+        // The stale check needs a cached start, so drop older answers here.
+        progress.removeWhere((p) => p.completedAt!.isBefore(backupStart));
+      }
       if (progress.isEmpty) return backupSubject;
       final seen = <DateTime>{};
-      // Preserve the cached start for the stale check even if the study is damaged.
-      final startedAt = cachedSubject['started_at'];
       return StudySubject.fromJson(backupSubject.toJson())
-        ..startedAt =
-            (startedAt is String ? DateTime.tryParse(startedAt) : null) ??
-            backupSubject.startedAt
+        ..startedAt = startedAt ?? backupStart
         ..study = backupSubject.study
         ..progress = progress
             .where((p) => seen.add(p.completedAt!.toUtc()))
