@@ -276,6 +276,9 @@ abstract class FormViewModel<T>({
     bool emitEvent = true,
     bool updateParent = true,
   }) {
+    // Controls can be added to the form after initialization. Record their
+    // state first, otherwise they are enabled here even if they were disabled.
+    _rememberDefaultControlStates();
     for (final entry in form.controls.entries) {
       final controlName = entry.key;
       final control = entry.value;

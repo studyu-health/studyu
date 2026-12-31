@@ -3,6 +3,7 @@ import 'package:studyu_core/core.dart';
 import 'package:studyu_designer_v2/features/design/enrollment/screener_question_logic_form_view.dart';
 import 'package:studyu_designer_v2/features/design/shared/questionnaire/question/question_form_controller.dart';
 import 'package:studyu_designer_v2/features/design/shared/questionnaire/question/question_form_data.dart';
+import 'package:studyu_designer_v2/features/design/shared/questionnaire/question/types/question_type.dart';
 import 'package:studyu_designer_v2/features/design/study_form_validation.dart';
 import 'package:studyu_designer_v2/features/forms/form_view_model.dart';
 import 'package:studyu_designer_v2/localization/app_translation.dart';
@@ -60,12 +61,17 @@ class ScreenerQuestionFormViewModel({
 
   List<AbstractControl> prevResponseOptionControls = [];
   late List<dynamic> prevResponseOptionValues = [];
+  SurveyQuestionType? _prevQuestionType;
 
   @override
   void onResponseOptionsChanged(List<AbstractControl> responseOptionControls) {
     if (formMode == FormMode.readonly) {
       return;
     }
+
+    // Only options of the same question type can keep their qualification
+    if (_prevQuestionType != questionType) prevResponseOptionControls = [];
+    _prevQuestionType = questionType;
 
     // Build new form arrays consolidated with previous values (if any)
     final newLogicControls = responseOptionControls.map((newControl) {
@@ -155,6 +161,10 @@ class ScreenerQuestionFormViewModel({
           value: value.text,
           disabled: control.disabled,
         );
+      }
+      // Fitbit options are also booleans, but they are not Yes/No answers
+      if (value is bool && questionType == SurveyQuestionType.bool) {
+        return FormControl<bool>(value: value, disabled: control.disabled);
       }
       return FormControl<String>(
         value: value?.toString() ?? '',
