@@ -43,6 +43,10 @@ class ScreenerQuestionFormViewModel({
           )
           .toList();
 
+  /// A copy would be a new question, so it cannot have an excluded type
+  bool get canDuplicate =>
+      !_excludedQuestionTypes.contains(formData?.questionType);
+
   late final FormArray responseOptionsDisabledArray = FormArray(
     _copyFormControls(answerOptionsArray.controls),
     disabled: true,

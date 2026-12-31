@@ -142,7 +142,7 @@ class EnrollmentFormViewModel({
       confirmationSubject: tr.dialog_subject_screener_question,
       isReadOnly: isReadonly,
     );
-    return withIcons(actions, modelActionIcons);
+    return withIcons(_supportedActions(model, actions), modelActionIcons);
   }
 
   List<ModelAction> availablePopupActions(ScreenerQuestionFormViewModel model) {
@@ -151,8 +151,18 @@ class EnrollmentFormViewModel({
       confirmationSubject: tr.dialog_subject_screener_question,
       isReadOnly: isReadonly,
     );
-    return withIcons(actions, modelActionIcons);
+    return withIcons(_supportedActions(model, actions), modelActionIcons);
   }
+
+  List<ModelAction> _supportedActions(
+    ScreenerQuestionFormViewModel model,
+    List<ModelAction> actions,
+  ) => actions
+      .where(
+        (action) =>
+            action.type != ModelActionType.duplicate || model.canDuplicate,
+      )
+      .toList();
 
   List<ModelAction> availableInlineActions(
     ScreenerQuestionFormViewModel model,

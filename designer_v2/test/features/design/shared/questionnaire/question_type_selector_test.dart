@@ -7,9 +7,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:reactive_forms/reactive_forms.dart';
 import 'package:studyu_core/core.dart';
+import 'package:studyu_designer_v2/features/design/enrollment/enrollment_form_controller.dart';
 import 'package:studyu_designer_v2/features/design/enrollment/screener_question_form_controller.dart';
+import 'package:studyu_designer_v2/features/design/measurements/survey/survey_form_controller.dart';
 import 'package:studyu_designer_v2/features/design/shared/questionnaire/question/question_form_controller.dart';
 import 'package:studyu_designer_v2/features/design/shared/questionnaire/question/question_form_data.dart';
 import 'package:studyu_designer_v2/features/design/shared/questionnaire/question/question_form_view.dart';
@@ -18,6 +21,7 @@ import 'package:studyu_designer_v2/features/design/shared/questionnaire/question
 import 'package:studyu_designer_v2/features/design/shared/questionnaire/question/types/scale_question_form_view.dart';
 import 'package:studyu_designer_v2/localization/app_localizations_en.dart';
 import 'package:studyu_designer_v2/localization/app_translation.dart';
+import 'package:studyu_designer_v2/utils/model_action.dart';
 
 import '../../../../utils/designer_test_theme.dart';
 
@@ -67,6 +71,13 @@ Future<void> _selectType(WidgetTester tester, String label) async {
   await tester.pumpAndSettle();
   await tester.tap(find.text(label).last);
   await tester.pumpAndSettle();
+}
+
+QuestionFormData _formDataOf(SurveyQuestionType type) {
+  final viewModel = QuestionFormViewModel();
+  viewModel.questionTypeControl.value = type;
+  viewModel.questionTextControl.value = type.name;
+  return viewModel.buildFormData();
 }
 
 void main() {
@@ -215,5 +226,56 @@ void main() {
         );
       });
     }
+
+    // The Fitbit form needs the credentials of a study, so this has no widget
+    test('keeps the type of an existing fitbit question', () {
+      final question = FitbitQuestion(types: [FitbitQuestionType.steps])
+        ..id = 'existing'
+        ..prompt = 'Existing question';
+      final viewModel = ScreenerQuestionFormViewModel(
+        formData: QuestionFormData.fromDomainModel(question, []),
+      );
+      Iterable<SurveyQuestionType> options() =>
+          viewModel.questionTypeControlOptions.map((option) => option.value);
+
+      expect(options(), contains(SurveyQuestionType.fitbit));
+      expect(viewModel.buildFormData().questionType, SurveyQuestionType.fitbit);
+
+      viewModel.questionTypeControl.value = SurveyQuestionType.choice;
+      expect(options(), isNot(contains(SurveyQuestionType.fitbit)));
+    });
+
+    test('cannot be duplicated if its type is excluded', () {
+      final enrollment = EnrollmentFormViewModel(
+        study: Study.withId('study-1'),
+        router: GoRouter(routes: []),
+      );
+      final survey = MeasurementSurveyFormViewModel(
+        study: Study.withId('study-1'),
+      );
+
+      for (final type in SurveyQuestionType.values) {
+        final formData = _formDataOf(type);
+
+        expect(
+          enrollment
+              .availablePopupActions(
+                ScreenerQuestionFormViewModel(formData: formData),
+              )
+              .map((action) => action.type),
+          excludedTypes.contains(type)
+              ? [ModelActionType.delete]
+              : [ModelActionType.duplicate, ModelActionType.delete],
+          reason: type.name,
+        );
+        expect(
+          survey
+              .availablePopupActions(QuestionFormViewModel(formData: formData))
+              .map((action) => action.type),
+          [ModelActionType.duplicate, ModelActionType.delete],
+          reason: type.name,
+        );
+      }
+    });
   });
 }
