@@ -3,6 +3,7 @@ import 'package:studyu_core/core.dart';
 import 'package:studyu_designer_v2/features/design/enrollment/screener_question_logic_form_view.dart';
 import 'package:studyu_designer_v2/features/design/shared/questionnaire/question/question_form_controller.dart';
 import 'package:studyu_designer_v2/features/design/shared/questionnaire/question/question_form_data.dart';
+import 'package:studyu_designer_v2/features/design/shared/questionnaire/question/types/question_type.dart';
 import 'package:studyu_designer_v2/features/design/study_form_validation.dart';
 import 'package:studyu_designer_v2/features/forms/form_view_model.dart';
 import 'package:studyu_designer_v2/localization/app_translation.dart';
@@ -21,6 +22,30 @@ class ScreenerQuestionFormViewModel({
   }
 
   static const defaultResponseOptionValidity = true;
+
+  /// Question types that collect media or health data, which is not wanted
+  /// before participants give their consent
+  static const _excludedQuestionTypes = {
+    SurveyQuestionType.image,
+    SurveyQuestionType.audio,
+    SurveyQuestionType.fitbit,
+    SurveyQuestionType.pain,
+  };
+
+  /// Keeps the current type, so that existing questions still show it
+  @override
+  List<FormControlOption<SurveyQuestionType>> get questionTypeControlOptions =>
+      super.questionTypeControlOptions
+          .where(
+            (option) =>
+                option.value == questionType ||
+                !_excludedQuestionTypes.contains(option.value),
+          )
+          .toList();
+
+  /// A copy would be a new question, so it cannot have an excluded type
+  bool get canDuplicate =>
+      !_excludedQuestionTypes.contains(formData?.questionType);
 
   late final FormArray responseOptionsDisabledArray = FormArray(
     _copyFormControls(answerOptionsArray.controls),
