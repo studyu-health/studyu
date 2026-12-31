@@ -91,6 +91,7 @@ Future<void> main() async {
   // This application uses Provider rather than Riverpod, so it does not need a ProviderScope.
   // ignore: riverpod_lint/missing_provider_scope
   runApp(MyApp(queryParameters, appConfig, initialRoute: initialRoute));
+  ensureSemanticsIfRequested();
 
   AppLifecycleListener(
     onResume: () async {

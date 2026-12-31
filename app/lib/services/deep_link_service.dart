@@ -126,13 +126,13 @@ class DeepLinkService() {
       return DeepLinkError(DeepLinkErrorType.studyNotFound, studyId);
     }
 
-    if (!isAuthenticated) {
-      return DeepLinkNeedsAuth(study: study);
-    }
-
     // Check if study requires an invite
     if (study.participation == Participation.invite) {
       return DeepLinkError(DeepLinkErrorType.inviteOnly);
+    }
+
+    if (!isAuthenticated) {
+      return DeepLinkNeedsAuth(study: study);
     }
 
     // Check if user is already enrolled in this study
@@ -159,14 +159,14 @@ class DeepLinkService() {
       if (!isAuthenticated) {
         return DeepLinkNeedsAuth(
           study: study,
-          inviteCode: inviteCode,
+          inviteCode: invite.code,
           preselectedInterventionIds: invite.preselectedInterventionIds,
         );
       }
 
       return DeepLinkSuccess(
         study: study,
-        inviteCode: inviteCode,
+        inviteCode: invite.code,
         preselectedInterventionIds: invite.preselectedInterventionIds,
         alreadyEnrolled: activeStudyId == study.id,
       );

@@ -1,3 +1,13 @@
+## 4.11.0
+
+ - **REFACTOR**(questionnaire): remove time format preset.
+ - **REFACTOR**(core): remove date format preset.
+ - **FIX**: make study invite codes case-insensitive.
+ - **FIX**(app): stop disposed preference updates.
+ - **FIX**(designer): remove date format preset.
+ - **FEAT**: let researchers hide future intervention assignments.
+ - **FEAT**: persist date and time preferences.
+
 ## 4.10.0
 
  - **REFACTOR**: Optimize widget instantiation and clean up imports in recovery flow tests.

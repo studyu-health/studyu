@@ -70,17 +70,11 @@ class StudySettingsFormViewModel({
   @override
   Future save() {
     final study = buildFormData();
-    return studyRepository.save(study);
+    return studyRepository.saveSettings(study);
   }
 
   @override
   Map<FormMode, String> get titles => throw UnimplementedError(); // unused
-
-  void setLaunchDefaults() {
-    isPublishedToRegistryControl.value = defaultPublishedToRegistry;
-    isPublishedToRegistryResultsControl.value =
-        defaultPublishedToRegistryResults;
-  }
 }
 
 /// Provides the [FormViewModel] responsible for managing the study settings.

@@ -1,5 +1,7 @@
 import 'package:studyu_core/core.dart';
 
+const mockStudyIconName = 'abTesting';
+
 class MockupStudies() {
   static late Study study;
 
@@ -63,7 +65,7 @@ class MockupStudies() {
       ..contact = mockContact
       //..iconName
       ..status = StudyStatus.running
-      ..registryPublished = true
+      ..registryPublished = false
       //..questionnaire = mockQuestionnaireA
       //..eligibilityCriteria
       //..consent

@@ -161,7 +161,7 @@ abstract class ModelRepository<T>(
     final existingWrappedModel = get(modelId);
     existingWrappedModel?.markAsLoading();
 
-    late final WrappedModel<T>? wrappedModel;
+    WrappedModel<T>? wrappedModel = existingWrappedModel;
     try {
       final model = await delegate.fetch(modelId);
       wrappedModel = upsertLocally(model);
@@ -183,7 +183,11 @@ abstract class ModelRepository<T>(
   }
 
   @override
-  Future<WrappedModel<T>?> save(T model, {bool runOptimistically = true}) {
+  Future<WrappedModel<T>?> save(
+    T model, {
+    bool runOptimistically = true,
+    Future<T> Function(T model)? persist,
+  }) {
     final modelId = getKey(model);
     final prevModel = get(modelId)?.model;
 
@@ -194,7 +198,7 @@ abstract class ModelRepository<T>(
       },
       apply: () async {
         emitModelEvent(IsSaving(modelId, model));
-        final savedModel = await delegate.save(model);
+        final savedModel = await (persist ?? delegate.save)(model);
         final wrappedModel = upsertLocally(savedModel);
         wrappedModel.markAsSaved();
         emitModelEvent(IsSaved(modelId, model));
@@ -339,12 +343,16 @@ abstract class ModelRepository<T>(
     if (fetchOnSubscribe) {
       if (!(wrappedModel != null && wrappedModel.isLocalOnly) ||
           wrappedModel.isMarkedForRefresh) {
-        fetch(modelId).catchError((Object e) {
-          if (!modelController.isClosed) {
-            modelController.addError(e);
-          }
-          return e as WrappedModel<T>;
-        });
+        unawaited(
+          fetch(modelId).then<void>(
+            (_) {},
+            onError: (Object error, StackTrace stackTrace) {
+              if (!modelController.isClosed) {
+                modelController.addError(error, stackTrace);
+              }
+            },
+          ),
+        );
       }
     }
     if (wrappedModel?.isMarkedForRefresh ?? false) {

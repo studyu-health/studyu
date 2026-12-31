@@ -1,3 +1,41 @@
+## 2.16.0
+
+ - **REFACTOR**(questionnaire): remove time format preset.
+ - **FIX**(app): remove unused review messages.
+ - **FIX**(app): show keyboard focus on unanswered scale sliders.
+ - **FIX**(app): show an answer hint on unanswered scale sliders.
+ - **FIX**(app): keep unanswered questionnaire sliders neutral.
+ - **FIX**(app): remove scale answer preselection.
+ - **FIX**: make study invite codes case-insensitive.
+ - **FIX**(app): guard startup preview notification.
+ - **FIX**(app): drop unused Korean-only review keys.
+ - **FIX**(app): improve review accessibility.
+ - **FIX**(app): defer questionnaire outro.
+ - **FIX**(app): date the journey from the real study start.
+ - **FIX**(app): add Korean review translations.
+ - **FIX**(app): scope review to shown questions.
+ - **FIX**(app): preserve questionnaire review flags.
+ - **FIX**(app): localize questionnaire review strings.
+ - **FIX**: serialize preference synchronization.
+ - **FIX**: use informal German.
+ - **FIX**(app): stop disposed preference updates.
+ - **FIX**(app): handle unavailable preferences.
+ - **FIX**: align regional preference behavior.
+ - **FIX**(designer): remove date format preset.
+ - **FIX**: stabilize date and time preferences.
+ - **FIX**(app): use one scroll for study list.
+ - **FIX**(app): use full height for study list.
+ - **FIX**(app): raise Android compile SDK floor.
+ - **FIX**: harden date time preferences.
+ - **FIX**(app): hide the reminder log for blinded studies.
+ - **FIX**(app): use locale-aware time formatting.
+ - **FIX**(app): use locale-aware date formatting.
+ - **FEAT**(app): add date and time preferences.
+ - **FEAT**: persist date and time preferences.
+ - **FEAT**(designer): open study preview in new tab.
+ - **FEAT**: let researchers hide future intervention assignments.
+ - **FEAT**(app): aggregate questionnaire review gate.
+
 ## 2.15.0
 
  - **REFACTOR**: Rename wordlist constants and export recovery utilities from the core package.

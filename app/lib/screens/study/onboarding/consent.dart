@@ -44,6 +44,8 @@ class _ConsentScreenState() extends State<ConsentScreen> {
   // the next screen. It deliberately does not pop back to the journey
   // screen first, so no pop-then-push route animation plays.
   Future<void> _acceptConsent() async {
+    // A second tap can arrive before the loading overlay is painted.
+    if (_isStarting) return;
     setState(() => _isStarting = true);
     final started = await StudyStartService.startStudy(context, subject!);
     if (started || !mounted) return;

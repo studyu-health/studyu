@@ -30,6 +30,8 @@ class _JourneyOverviewScreen() extends State<JourneyOverviewScreen> {
   // screen. Runs in-place on this screen (with a loading state) so no
   // transient route flickers between the consent screen and the next step.
   Future<void> _startStudy(BuildContext context) async {
+    // A second tap can arrive before the loading overlay is painted.
+    if (_isStartingStudy) return;
     setState(() => _isStartingStudy = true);
     final started = await StudyStartService.startStudy(context, subject!);
     if (started || !mounted) return;
@@ -116,18 +118,28 @@ class _JourneyOverviewScreen() extends State<JourneyOverviewScreen> {
       ),
     );
 
+    final schedule = subject!.study.schedule;
+    final l10n = AppLocalizations.of(context)!;
     final scaffold = Scaffold(
       appBar: AppBar(
         automaticallyImplyLeading: false,
         centerTitle: true,
-        title: Text(AppLocalizations.of(context)!.your_journey),
+        title: Text(l10n.your_journey),
       ),
       body: TitleDescriptionLayout(
         descriptionWidget: StudyOnboardingDescription(
-          text: AppLocalizations.of(context)!.journey_overview_description,
+          text: schedule.blindInterventions
+              ? l10n.journey_blind_summary(
+                  schedule.phaseDuration,
+                  schedule.numberOfPhases,
+                )
+              : l10n.journey_overview_description,
         ),
         descriptionBottomSpacing: 0,
-        child: Timeline(subject: subject),
+        child: Timeline(
+          subject: subject,
+          isPreview: context.read<AppState>().isPreview,
+        ),
       ),
       bottomNavigationBar: navNotifier != null ? null : nav,
     );
@@ -146,37 +158,49 @@ class _JourneyOverviewScreen() extends State<JourneyOverviewScreen> {
   }
 }
 
-class const Timeline({required final StudySubject? subject, super.key})
-    extends StatelessWidget {
+class const Timeline({
+  required final StudySubject? subject,
+  final bool isPreview = false,
+  final DateTime Function() now = DateTime.now,
+  super.key,
+}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final interventionsInOrder = subject!.getInterventionsInOrder();
-    final now = DateTime.now();
+    final schedule = subject!.study.schedule;
+    final interventions = schedule.blindInterventions
+        ? null
+        : subject!.getInterventionsInOrder();
+    final today = now();
+    // A real study starts at the next local midnight, see StudyStartService.
+    // A preview study starts now.
+    final start = isPreview
+        ? today
+        : DateTime(today.year, today.month, today.day + 1);
+    // Calendar days can span 23 or 25 hours.
+    DateTime dateAt(int days) =>
+        days == 0 ? start : DateTime(start.year, start.month, start.day + days);
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
-        ...interventionsInOrder.asMap().entries.map((entry) {
-          final index = entry.key;
-          final intervention = entry.value;
-          return InterventionTile(
-            title: intervention.name,
-            iconName: intervention.icon,
-            color: intervention.isBaseline()
+        for (var index = 0; index < schedule.numberOfPhases; index++)
+          InterventionTile(
+            title: interventions == null
+                ? AppLocalizations.of(context)!.journey_phase_number(index + 1)
+                : interventions[index].name,
+            iconName: interventions?[index].icon ?? 'help',
+            color: interventions == null || interventions[index].isBaseline()
                 ? Colors.grey
                 : theme.colorScheme.secondary,
-            date: now.add(
-              Duration(days: index * subject!.study.schedule.phaseDuration),
-            ),
+            date: dateAt(index * schedule.phaseDuration),
             isFirst: index == 0,
-          );
-        }),
+          ),
         InterventionTile(
           title: AppLocalizations.of(context)!.journey_results_available,
           iconName: 'flagCheckered',
           color: Colors.green,
           isLast: true,
-          date: subject!.endDate(now),
+          date: dateAt(schedule.length),
         ),
       ],
     );

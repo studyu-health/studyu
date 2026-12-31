@@ -26,6 +26,7 @@ class _AudioRecordingQuestionWidgetState()
   bool _isRecording = false;
   bool _hasRecorded = false;
   late final AudioRecorder _audioRecorder;
+  late final Future<void> _recorderDisposal;
   Timer? _timer;
   int _recordDurationSeconds = 0;
   FutureBlobFile? _recordedFile;
@@ -38,9 +39,30 @@ class _AudioRecordingQuestionWidgetState()
 
   @override
   void dispose() {
+    final wasRecording = _timer?.isActive ?? false;
     _timer?.cancel();
-    _audioRecorder.dispose();
+    _recorderDisposal = _audioRecorder.dispose().catchError((Object error) {
+      StudyULogger.error('Failed to dispose audio recorder: $error');
+    });
+    if (wasRecording) {
+      unawaited(_recorderDisposal.then((_) => _discardRecording()));
+    }
     super.dispose();
+  }
+
+  Future<void> _discardRecording() async {
+    final path = _recordedFile?.localFilePath;
+    if (path == null) return;
+    if (mounted) {
+      try {
+        await _audioRecorder.cancel();
+      } catch (e) {
+        StudyULogger.error('Failed to cancel audio recording: $e');
+      }
+    }
+    // Disposal finalizes the open recording, so delete the file after it.
+    if (!mounted) await _recorderDisposal;
+    await TemporaryStorageHandler.deleteStagingFile(path);
   }
 
   @override
@@ -157,6 +179,7 @@ class _AudioRecordingQuestionWidgetState()
     });
     try {
       final hasPermission = await _audioRecorder.hasPermission();
+      if (!mounted) return;
 
       if (!hasPermission) {
         debugPrint('No permission to record audio');
@@ -167,15 +190,21 @@ class _AudioRecordingQuestionWidgetState()
       final storage = TemporaryStorageHandler(studyId, userId);
       const config = RecordConfig(numChannels: 1);
       _recordedFile = await storage.getStagingAudio();
+      if (!mounted) return;
 
       if (_recordedFile == null) {
         throw ArgumentError('Staging audio file is null');
       }
 
       await _audioRecorder.start(config, path: _recordedFile!.localFilePath);
+      if (!mounted) {
+        await _discardRecording();
+        return;
+      }
       _startTimer();
     } catch (e) {
       debugPrint('Error starting recording: $e');
+      await _discardRecording();
       _handleRecordingError();
     }
   }
@@ -186,21 +215,25 @@ class _AudioRecordingQuestionWidgetState()
       _hasRecorded = true;
       _isRecording = false;
     });
+    final FutureBlobFile recordedFile;
     try {
       _timer?.cancel();
       final recordedFilePath = await _audioRecorder.stop();
-      final recordedFile = _recordedFile;
-      if (recordedFile == null) {
-        throw ArgumentError('Recorded file is null');
+      if (!mounted) {
+        await _discardRecording();
+        return;
       }
+      recordedFile = _recordedFile!;
       if (recordedFilePath != recordedFile.localFilePath) {
         throw ArgumentError('No file path returned from stop');
       }
-      widget.onDone!(widget.question.constructAnswer(recordedFile));
     } catch (e) {
       debugPrint('Error stopping recording: $e');
+      await _discardRecording();
       _handleRecordingError();
+      return;
     }
+    widget.onDone!(widget.question.constructAnswer(recordedFile));
   }
 
   void _startTimer() {
@@ -229,6 +262,7 @@ class _AudioRecordingQuestionWidgetState()
     if (!mounted) return;
     setState(() {
       _isRecording = false;
+      _hasRecorded = false;
     });
     final errorMessage = isPermissionRelated
         ? AppLocalizations.of(context)!.microphone_access_denied

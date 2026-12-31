@@ -24,9 +24,13 @@ import 'package:studyu_designer_v2/features/dashboard/studies_filter/filter_to_p
 import 'package:studyu_designer_v2/features/dashboard/studies_filter/filter_types.dart';
 import 'package:studyu_designer_v2/localization/app_localizations_en.dart';
 import 'package:studyu_designer_v2/localization/app_translation.dart';
+import 'package:studyu_designer_v2/repositories/api_client.dart'
+    show StudyNotFoundException;
 import 'package:studyu_designer_v2/repositories/auth_repository.dart';
+import 'package:studyu_designer_v2/repositories/model_repository.dart';
 import 'package:studyu_designer_v2/repositories/study_repository.dart';
 import 'package:studyu_designer_v2/repositories/user_repository.dart';
+import 'package:studyu_designer_v2/services/notification_service.dart';
 import 'package:studyu_designer_v2/utils/model_action.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' as sb;
 
@@ -51,7 +55,37 @@ Study _study(String id, {String? title}) {
     ..endedCount = 0;
 }
 
+class _PendingStudy(var Completer<Study> saved) extends Study {
+  this : super.withId('new-study');
+
+  int saveCount = 0;
+
+  @override
+  Future<Study> save({bool onlyUpdate = false}) {
+    saveCount++;
+    return saved.future;
+  }
+}
+
+class _NewStudyDelegate(
+  final Study study, {
+  final Study? persisted,
+  final Object? fetchError,
+}) extends Fake implements IModelRepositoryDelegate<Study> {
+  @override
+  Study createNewInstance() => study;
+
+  @override
+  Future<Study> fetch(String id) async {
+    if (fetchError != null) throw fetchError!;
+    if (persisted?.id == id) return persisted!;
+    throw StudyNotFoundException();
+  }
+}
+
 class _Harness({
+  Study? newStudy,
+  DashboardDispatch? onDispatch,
   Set<String> pinnedIds = const {},
   StudiesPage? initialPage,
   List<Study> initialPinned = const [],
@@ -64,6 +98,9 @@ class _Harness({
 }) {
   this {
     studyRepo = MockStudyRepository();
+    if (newStudy != null) {
+      when(studyRepo.delegate).thenReturn(_NewStudyDelegate(newStudy));
+    }
     authRepo = MockAuthRepository();
     userRepo = MockUserRepository();
     user = MockUser();
@@ -110,10 +147,14 @@ class _Harness({
         studyRepositoryProvider.overrideWithValue(studyRepo),
         authRepositoryProvider.overrideWithValue(authRepo),
         userRepositoryProvider.overrideWithValue(userRepo),
-        dashboardDispatchProvider.overrideWithValue((_) {}),
+        dashboardDispatchProvider.overrideWithValue(onDispatch ?? (_) {}),
+        dashboardMyStudiesDispatchProvider.overrideWithValue(() {
+          myStudiesDispatchCount++;
+          unawaited(controller.setStudiesFilter(null));
+        }),
       ],
     );
-    addTearDown(container.dispose);
+    addTearDown(dispose);
 
     container.listen(
       dashboardControllerProvider,
@@ -136,6 +177,14 @@ class _Harness({
   late final MockUser user;
   late final StudyUUser studyUUser;
   late final ProviderContainer container;
+  int myStudiesDispatchCount = 0;
+  bool _disposed = false;
+
+  void dispose() {
+    if (_disposed) return;
+    _disposed = true;
+    container.dispose();
+  }
 
   DashboardController get controller =>
       container.read(dashboardControllerProvider.notifier);
@@ -160,6 +209,21 @@ class _Harness({
     return completer;
   }
 
+  Future<void> copyDraft(
+    Study source,
+    Study draft, {
+    StudyActionType type = StudyActionType.duplicateDraft,
+  }) async {
+    when(studyRepo.duplicateAndSave(source)).thenAnswer((_) async => draft);
+    when(studyRepo.availableActions(source))
+        .thenReturn([ModelAction(type: type, label: 'copy', onExecute: () {})]);
+    await controller
+        .availableActions(source)
+        .firstWhere((action) => action.type == type)
+        .onExecute();
+    await settle();
+  }
+
   Future<void> settle() async {
     for (var i = 0; i < 5; i++) {
       await Future<void>.delayed(Duration.zero);
@@ -169,6 +233,184 @@ class _Harness({
 
 void main() {
   setUpAll(() => AppTranslation.setForTesting(AppLocalizationsEn()));
+
+  group('DashboardController study creation', () {
+    test('opens the editor only after the study is saved', () async {
+      final saved = Completer<Study>();
+      final study = _PendingStudy(saved);
+      final openedStudies = <String>[];
+      final h = _Harness(newStudy: study, onDispatch: openedStudies.add);
+      addTearDown(() {
+        if (!saved.isCompleted) saved.complete(study);
+      });
+
+      final creation = Future<void>.sync(h.controller.onClickNewStudy);
+      expect(openedStudies, isEmpty);
+
+      saved.complete(study);
+      await creation;
+      expect(openedStudies, [study.id]);
+    });
+
+    test('reports a failed save and allows a later creation attempt', () async {
+      final saved = Completer<Study>();
+      final study = _PendingStudy(saved);
+      final openedStudies = <String>[];
+      final h = _Harness(newStudy: study, onDispatch: openedStudies.add);
+      final error = StateError('save failed');
+
+      final notifications = h.container.read(notificationServiceProvider);
+      addTearDown(notifications.dispose);
+      final notification = notifications.watchNotifications().first;
+      final creation = Future<void>.sync(h.controller.onClickNewStudy);
+      saved.completeError(error);
+      await creation;
+      expect(openedStudies, isEmpty);
+      expect(
+        (await notification).message,
+        'The study could not be created. Please try again.',
+      );
+
+      study.saved = Completer<Study>();
+      final retry = h.controller.onClickNewStudy();
+      study.saved.complete(study);
+      await retry;
+      expect(study.saveCount, 2);
+      expect(openedStudies, [study.id]);
+    });
+
+    test(
+      'retry opens the saved draft after a lost response without writing again',
+      () async {
+        final saved = Completer<Study>();
+        final study = _PendingStudy(saved);
+        final openedStudies = <String>[];
+        final h = _Harness(newStudy: study, onDispatch: openedStudies.add);
+        addTearDown(h.container.read(notificationServiceProvider).dispose);
+        final creation = h.controller.onClickNewStudy();
+        saved.completeError(StateError('response lost'));
+        await creation;
+        expect(openedStudies, isEmpty);
+
+        final other = _PendingStudy(Completer<Study>())..id = 'another-id';
+        other.saved.complete(other);
+        when(h.studyRepo.delegate)
+            .thenReturn(_NewStudyDelegate(other, persisted: study));
+        await h.controller.onClickNewStudy();
+        expect(openedStudies, [study.id]);
+        expect(study.saveCount, 1);
+        expect(other.saveCount, 0);
+      },
+    );
+
+    test('retry does not write again when the draft lookup fails', () async {
+      final saved = Completer<Study>();
+      final study = _PendingStudy(saved);
+      final openedStudies = <String>[];
+      final h = _Harness(newStudy: study, onDispatch: openedStudies.add);
+      final notifications = h.container.read(notificationServiceProvider);
+      addTearDown(notifications.dispose);
+      final creation = h.controller.onClickNewStudy();
+      saved.completeError(StateError('response lost'));
+      await creation;
+
+      when(
+        h.studyRepo.delegate,
+      ).thenReturn(_NewStudyDelegate(study, fetchError: StateError('offline')));
+      // The stream replays the notification of the first failure.
+      final notification = notifications.watchNotifications().skip(1).first;
+      await h.controller.onClickNewStudy();
+      expect(
+        (await notification).message,
+        'The study could not be created. Please try again.',
+      );
+      expect(study.saveCount, 1);
+      expect(openedStudies, isEmpty);
+
+      when(h.studyRepo.delegate)
+          .thenReturn(_NewStudyDelegate(study, persisted: study));
+      await h.controller.onClickNewStudy();
+      expect(study.saveCount, 1);
+      expect(openedStudies, [study.id]);
+    });
+
+    test('ignores repeated creation clicks while saving', () async {
+      final saved = Completer<Study>();
+      final study = _PendingStudy(saved);
+      final openedStudies = <String>[];
+      final h = _Harness(newStudy: study, onDispatch: openedStudies.add);
+      final first = h.controller.onClickNewStudy();
+      final second = h.controller.onClickNewStudy();
+      expect(study.saveCount, 1);
+      saved.complete(study);
+      await Future.wait([first, second]);
+      expect(openedStudies, [study.id]);
+    });
+
+    test('opens only the study selected while a new draft is saving', () async {
+      final saved = Completer<Study>();
+      final study = _PendingStudy(saved);
+      final openedStudies = <String>[];
+      final h = _Harness(newStudy: study, onDispatch: openedStudies.add);
+
+      final creation = h.controller.onClickNewStudy();
+      h.controller.onSelectStudy(_study('existing-study'));
+      saved.complete(study);
+      await creation;
+
+      expect(study.saveCount, 1);
+      expect(openedStudies, ['existing-study']);
+    });
+
+    test(
+      'opens the draft when creation is clicked after a selection',
+      () async {
+        final saved = Completer<Study>();
+        final study = _PendingStudy(saved);
+        final openedStudies = <String>[];
+        final h = _Harness(newStudy: study, onDispatch: openedStudies.add);
+
+        final creation = h.controller.onClickNewStudy();
+        h.controller.onSelectStudy(_study('existing-study'));
+        final repeated = h.controller.onClickNewStudy();
+        saved.complete(study);
+        await Future.wait([creation, repeated]);
+
+        expect(study.saveCount, 1);
+        expect(openedStudies, ['existing-study', study.id]);
+      },
+    );
+
+    test('handles a failed save after disposal without notification', () async {
+      final saved = Completer<Study>();
+      final h = _Harness(newStudy: _PendingStudy(saved));
+      final notifications = h.container.read(notificationServiceProvider);
+      addTearDown(notifications.dispose);
+      final messages = <Object>[];
+      final subscription = notifications.watchNotifications().listen(
+        messages.add,
+      );
+      addTearDown(subscription.cancel);
+      final creation = h.controller.onClickNewStudy();
+      h.dispose();
+      saved.completeError(StateError('save failed'));
+      await creation;
+      expect(messages, isEmpty);
+    });
+
+    test('does not navigate after the dashboard is disposed', () async {
+      final saved = Completer<Study>();
+      final study = _PendingStudy(saved);
+      final openedStudies = <String>[];
+      final h = _Harness(newStudy: study, onDispatch: openedStudies.add);
+
+      final creation = Future<void>.sync(h.controller.onClickNewStudy);
+      h.dispose();
+      saved.complete(study);
+      await creation;
+      expect(openedStudies, isEmpty);
+    });
+  });
 
   group('DashboardController pagination', () {
     test('initial fetch requests page 0 with default params', () async {
@@ -381,16 +623,17 @@ void main() {
           initialPage: StudiesPage(studies: [study], totalCount: 1),
         );
         await h.settle();
-        final save = Completer<void>();
+        final save = Completer<Study>();
         var executions = 0;
+        when(h.studyRepo.duplicateAndSave(study)).thenAnswer((_) {
+          executions++;
+          return save.future;
+        });
         when(h.studyRepo.availableActions(study)).thenReturn([
           ModelAction(
             type: StudyActionType.duplicate,
             label: 'duplicate',
-            onExecute: () {
-              executions++;
-              return save.future;
-            },
+            onExecute: () {},
           ),
         ]);
         final page = h.holdPage();
@@ -402,21 +645,355 @@ void main() {
         expect(executions, 1);
         expect(h.state.pendingStudyIds, {'a'});
 
-        save.complete();
+        save.complete(_study('copy'));
         await h.settle();
         await action.onExecute();
         expect(executions, 1);
         expect(h.state.pendingStudyIds, {'a'});
-        expect(h.state.displayedStudies.requireValue, [study]);
+        expect(h.state.displayedStudies.requireValue.map((study) => study.id), [
+          'copy',
+          'a',
+        ]);
 
-        page.complete(
-          StudiesPage(studies: [study, _study('copy')], totalCount: 2),
-        );
+        page.complete(StudiesPage(studies: [study], totalCount: 1));
         await execution;
         expect(h.state.pendingStudyIds, isEmpty);
         expect(h.state.displayedStudies.requireValue, hasLength(2));
       },
     );
+
+    test(
+      'copied draft stays separate and pagination does not skip rows',
+      () async {
+        final source = _study('public')..status = StudyStatus.running;
+        final copy = _study('copy');
+        final h = _Harness(initialFilter: StudiesFilter.public);
+        await h.settle();
+        final serverRows = [...List.generate(40, (i) => _study('s$i')), copy];
+        final offsets = <int>[];
+        when(
+          h.studyRepo.fetchPage(
+            offset: anyNamed('offset'),
+            limit: anyNamed('limit'),
+            sortBy: anyNamed('sortBy'),
+            ascending: anyNamed('ascending'),
+            preset: anyNamed('preset'),
+            currentUser: anyNamed('currentUser'),
+            searchQuery: anyNamed('searchQuery'),
+            advancedFilter: anyNamed('advancedFilter'),
+            excludeIds: anyNamed('excludeIds'),
+          ),
+        ).thenAnswer((call) async {
+          final excluded = call.namedArguments[#excludeIds] as List<String>;
+          final rows = serverRows
+              .where((study) => !excluded.contains(study.id))
+              .toList();
+          final offset = call.namedArguments[#offset] as int;
+          final limit = call.namedArguments[#limit] as int;
+          if (limit > 1) offsets.add(offset);
+          return StudiesPage(
+            studies: rows.skip(offset).take(limit).toList(),
+            totalCount: rows.length,
+          );
+        });
+        await h.copyDraft(source, copy);
+        expect(h.myStudiesDispatchCount, 1);
+        expect(h.state.studiesFilter, StudiesFilter.owned);
+        expect(
+          h.state.loadedStudies.map((study) => study.id),
+          List.generate(20, (i) => 's$i'),
+        );
+        expect(h.state.displayedStudies.requireValue.first, same(copy));
+        await h.controller.loadMore();
+        expect(offsets, [0, 20]);
+        expect(h.state.displayedStudies.requireValue.map((study) => study.id), [
+          'copy',
+          ...List.generate(40, (i) => 's$i'),
+        ]);
+        expect(h.state.hasMore, isFalse);
+        expect(h.state.displayTotalStudyCount, 41);
+      },
+    );
+
+    for (final type in [
+      StudyActionType.duplicate,
+      StudyActionType.duplicateDraft,
+    ]) {
+      test(
+        '$type on my studies shows and highlights copy without navigating',
+        () async {
+          final h = _Harness();
+          await h.settle();
+          final copy = _study('copy');
+          await h.copyDraft(_study('source'), copy, type: type);
+          expect(h.myStudiesDispatchCount, 0);
+          expect(h.state.displayedStudies.requireValue, [copy]);
+          expect(h.state.copiedStudy, same(copy));
+          expect(h.state.highlightedStudyId, copy.id);
+        },
+      );
+    }
+
+    test(
+      'copied draft remains visible outside saved filters and search',
+      () async {
+        final h = _Harness(initialFilter: StudiesFilter.public);
+        await h.settle();
+        final active = FilterGroup(
+          children: [
+            FilterCondition(
+              property: StudyProperty.status,
+              operator: FilterOperator.equals,
+              value: StudyStatus.running.name,
+            ),
+          ],
+        );
+        when(h.userRepo.getActiveFilter('my_studies'))
+            .thenReturn((presetId: 'running', filterGroup: active));
+        await h.controller.filterStudies('different title');
+        await h.copyDraft(_study('source'), _study('copy'));
+        expect(h.state.activeFilter, active);
+        expect(h.state.query, 'different title');
+        expect(h.state.displayedStudies.requireValue.map((study) => study.id), [
+          'copy',
+        ]);
+        await h.controller.updateFilter(FilterGroup());
+        expect(h.state.copiedStudy, isNull);
+        expect(h.state.displayedStudies.requireValue, isEmpty);
+      },
+    );
+
+    test(
+      'copy as draft failure stays on public studies without highlight',
+      () async {
+        final publicStudy = _study('public')..status = StudyStatus.running;
+        final error = StateError('copy failed');
+        final h = _Harness(
+          initialFilter: StudiesFilter.public,
+          initialPage: StudiesPage(studies: [publicStudy], totalCount: 1),
+        );
+        await h.settle();
+        when(h.studyRepo.duplicateAndSave(publicStudy))
+            .thenAnswer((_) => Future<Study>.error(error));
+        when(h.studyRepo.availableActions(publicStudy)).thenReturn([
+          ModelAction(
+            type: StudyActionType.duplicateDraft,
+            label: 'copy as draft',
+            onExecute: () {
+              fail('controller should use duplicateAndSave return value');
+            },
+          ),
+        ]);
+
+        final action = h.controller
+            .availableActions(publicStudy)
+            .firstWhere(
+              (action) => action.type == StudyActionType.duplicateDraft,
+            );
+
+        await action.onExecute();
+        await h.settle();
+
+        expect(h.myStudiesDispatchCount, 0);
+        expect(h.state.studiesFilter, StudiesFilter.public);
+        expect(h.state.loadError, same(error));
+        expect(h.state.highlightedStudyId, isNull);
+      },
+    );
+
+    test('highlight expires without removing the copied draft', () {
+      fakeAsync((async) {
+        final h = _Harness();
+        async.flushMicrotasks();
+        final source = _study('source');
+        final copy = _study('copy');
+        when(h.studyRepo.duplicateAndSave(source))
+            .thenAnswer((_) async => copy);
+        when(h.studyRepo.availableActions(source)).thenReturn([
+          ModelAction(
+            type: StudyActionType.duplicateDraft,
+            label: 'copy',
+            onExecute: () {},
+          ),
+        ]);
+        h.controller
+            .availableActions(source)
+            .firstWhere(
+              (action) => action.type == StudyActionType.duplicateDraft,
+            )
+            .onExecute();
+        async.flushMicrotasks();
+        expect(h.state.highlightedStudyId, copy.id);
+        async.elapse(const Duration(milliseconds: 1499));
+        expect(h.state.highlightedStudyId, copy.id);
+        async.elapse(const Duration(milliseconds: 1));
+        expect(h.state.highlightedStudyId, isNull);
+        expect(h.state.displayedStudies.requireValue, [copy]);
+      });
+    });
+
+    for (final change in ['page', 'sort', 'search', 'delete']) {
+      test('$change clears the separate copied row', () async {
+        final h = _Harness();
+        await h.settle();
+        final copy = _study('copy');
+        await h.copyDraft(_study('source'), copy);
+        switch (change) {
+          case 'page':
+            await h.controller.setStudiesFilter(StudiesFilter.public);
+          case 'sort':
+            h.controller.setSorting(StudiesTableColumn.title, true);
+          case 'search':
+            await h.controller.filterStudies('other');
+          case 'delete':
+            when(h.studyRepo.availableActions(copy)).thenReturn([
+              ModelAction(
+                type: StudyActionType.delete,
+                label: 'delete',
+                onExecute: () {},
+              ),
+            ]);
+            await h.controller
+                .availableActions(copy)
+                .firstWhere((action) => action.type == StudyActionType.delete)
+                .onExecute();
+        }
+        expect(h.state.copiedStudy, isNull);
+        expect(
+          h.state.displayedStudies.asData?.value.map((study) => study.id),
+          isNot(contains(copy.id)),
+        );
+      });
+    }
+
+    test('saved copy remains visible when dashboard reload fails', () async {
+      final h = _Harness(initialFilter: StudiesFilter.public);
+      await h.settle();
+      final error = StateError('reload failed');
+      when(
+        h.studyRepo.fetchPage(
+          offset: anyNamed('offset'),
+          limit: anyNamed('limit'),
+          sortBy: anyNamed('sortBy'),
+          ascending: anyNamed('ascending'),
+          preset: anyNamed('preset'),
+          currentUser: anyNamed('currentUser'),
+          searchQuery: anyNamed('searchQuery'),
+          advancedFilter: anyNamed('advancedFilter'),
+          excludeIds: anyNamed('excludeIds'),
+        ),
+      ).thenThrow(error);
+      await h.copyDraft(_study('source'), _study('copy'));
+      expect(h.state.loadError, same(error));
+      expect(h.state.displayedStudies.requireValue.map((study) => study.id), [
+        'copy',
+      ]);
+    });
+
+    test('copy retains earlier drafts until retry replaces the rows', () async {
+      final h = _Harness();
+      await h.settle();
+      final first = _study('copy-1');
+      final second = _study('copy-2');
+      await h.copyDraft(_study('source'), first);
+
+      final page = h.holdPage();
+      final copying = h.copyDraft(_study('source'), second);
+      await h.settle();
+      expect(h.state.displayedStudies.requireValue, [second, first]);
+      expect(h.state.fetchedStudyCount, 0);
+      page.completeError(StateError('reload failed'));
+      await copying;
+      expect(h.state.displayedStudies.requireValue, [second, first]);
+
+      final replacement = h.holdPage();
+      final retry = h.controller.retry();
+      expect(h.state.displayedStudies.requireValue, [second, first]);
+      replacement.complete(StudiesPage(studies: [first], totalCount: 1));
+      await retry;
+      expect(h.state.retainedStudies, isNull);
+      expect(h.state.loadError, isNull);
+      expect(h.state.displayedStudies.requireValue, [second, first]);
+      expect(h.state.fetchedStudyCount, 1);
+      expect(h.state.displayTotalStudyCount, 2);
+    });
+
+    test('new copy highlight expires after a failed reload', () {
+      fakeAsync((async) {
+        final publicStudy = _study('public')..status = StudyStatus.running;
+        final firstDraft = _study('copy-1');
+        final secondDraft = _study('copy-2');
+        final error = StateError('reload failed');
+        final h = _Harness(
+          initialFilter: StudiesFilter.public,
+          initialPage: StudiesPage(studies: [publicStudy], totalCount: 1),
+        );
+        async.flushMicrotasks();
+        clearInteractions(h.studyRepo);
+
+        var duplicateCount = 0;
+        when(h.studyRepo.duplicateAndSave(publicStudy)).thenAnswer((_) async {
+          duplicateCount++;
+          return duplicateCount == 1 ? firstDraft : secondDraft;
+        });
+        var reloadCount = 0;
+        when(
+          h.studyRepo.fetchPage(
+            offset: anyNamed('offset'),
+            limit: anyNamed('limit'),
+            sortBy: anyNamed('sortBy'),
+            ascending: anyNamed('ascending'),
+            preset: anyNamed('preset'),
+            currentUser: anyNamed('currentUser'),
+            searchQuery: anyNamed('searchQuery'),
+            advancedFilter: anyNamed('advancedFilter'),
+            excludeIds: anyNamed('excludeIds'),
+          ),
+        ).thenAnswer((_) {
+          reloadCount++;
+          if (reloadCount <= 2) {
+            return Future.value(const StudiesPage(studies: [], totalCount: 0));
+          }
+          return Future<StudiesPage>.error(error);
+        });
+        when(h.studyRepo.availableActions(publicStudy)).thenReturn([
+          ModelAction(
+            type: StudyActionType.duplicateDraft,
+            label: 'copy as draft',
+            onExecute: () {
+              fail('controller should use duplicateAndSave return value');
+            },
+          ),
+        ]);
+
+        final action = h.controller
+            .availableActions(publicStudy)
+            .firstWhere(
+              (action) => action.type == StudyActionType.duplicateDraft,
+            );
+
+        Future<void>.sync(action.onExecute);
+        async.flushMicrotasks();
+        expect(h.state.highlightedStudyId, firstDraft.id);
+        async.elapse(const Duration(milliseconds: 1000));
+
+        Future<void>.sync(action.onExecute);
+        async.flushMicrotasks();
+        expect(h.state.loadError, same(error));
+        expect(h.state.highlightedStudyId, secondDraft.id);
+        expect(h.state.displayedStudies.requireValue, [
+          secondDraft,
+          firstDraft,
+        ]);
+
+        async.elapse(const Duration(milliseconds: 500));
+        expect(h.state.highlightedStudyId, secondDraft.id);
+        async.elapse(const Duration(milliseconds: 1000));
+        async.flushMicrotasks();
+
+        expect(h.state.highlightedStudyId, isNull);
+      });
+    });
 
     test('hasMore is false when total <= loaded', () async {
       final h = _Harness(
@@ -779,6 +1356,7 @@ void main() {
           authRepositoryProvider.overrideWithValue(authRepo),
           userRepositoryProvider.overrideWithValue(userRepo),
           dashboardDispatchProvider.overrideWithValue((_) {}),
+          dashboardMyStudiesDispatchProvider.overrideWithValue(() {}),
         ],
       );
       final subscription = container.listen(
@@ -1388,6 +1966,8 @@ void main() {
         initialPage: StudiesPage(studies: [study], totalCount: 1),
       );
       await h.settle();
+      when(h.studyRepo.duplicateAndSave(study))
+          .thenAnswer((_) => Future<Study>.error(error));
       when(h.studyRepo.availableActions(study)).thenReturn([
         ModelAction(
           type: StudyActionType.duplicate,
@@ -1413,6 +1993,8 @@ void main() {
         );
         await h.settle();
         clearInteractions(h.studyRepo);
+        when(h.studyRepo.duplicateAndSave(studies.first))
+            .thenAnswer((_) async => _study('copy'));
 
         when(h.studyRepo.availableActions(studies.first)).thenReturn([
           ModelAction(

@@ -1,3 +1,10 @@
+## 1.12.0
+
+ - **FIX**(app): stop disposed preference updates.
+ - **FIX**: stabilize date and time preferences.
+ - **FIX**: harden date time preferences.
+ - **FEAT**: persist date and time preferences.
+
 ## 1.11.0
 
  - **FIX**: remove obsolete analyzer plugins.

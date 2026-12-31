@@ -109,8 +109,12 @@ class const ScheduleControls({
                 control: formViewModel.isTimeRestrictedControl,
                 label: tr.form_field_time_restriction,
                 labelHelpText: tr.form_field_time_restriction_tooltip,
-                input: ReactiveSwitch(
-                  formControl: formViewModel.isTimeRestrictedControl,
+                input: Semantics(
+                  container: true,
+                  label: tr.form_field_time_restriction,
+                  child: ReactiveSwitch(
+                    formControl: formViewModel.isTimeRestrictedControl,
+                  ),
                 ),
               ),
               ..._conditionalTimeRestrictions(context),

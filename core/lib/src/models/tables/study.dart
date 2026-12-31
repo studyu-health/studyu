@@ -298,7 +298,8 @@ class Study extends SupabaseObjectFunctions<Study>
     String code, {
     bool previewOnly = false,
   }) async {
-    final cleanCode = code.trim().toLowerCase();
+    final cleanCode = StudyInvite.normalizeCode(code);
+    if (cleanCode.isEmpty) return (null, null);
     try {
       final studyResult = await env.client
           .rpc(
