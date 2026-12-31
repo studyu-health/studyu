@@ -275,6 +275,44 @@ void main() {
     });
   }
 
+  for (final failingMethod in ['start', 'stop']) {
+    testWidgets('audio recording can be repeated after $failingMethod fails', (
+      tester,
+    ) async {
+      final recorder = _MockRecorder(tester, failingMethod: failingMethod);
+      final answers = <Answer>[];
+      final h = _Harness(
+        AudioRecordingQuestionWidget(
+          question: AudioRecordingQuestion.withId(60),
+          onDone: answers.add,
+        ),
+      );
+      await h.pump(tester);
+      await tester.tap(find.byType(OutlinedButton));
+      await _settleAsyncWork(tester);
+      if (failingMethod == 'stop') {
+        await tester.tap(find.byType(OutlinedButton));
+        await _settleAsyncWork(tester);
+      }
+
+      expect(find.text('Start recording'), findsOneWidget);
+      expect(answers, isEmpty);
+      final failedPath = recorder.path!;
+      expect(File(failedPath).existsSync(), isFalse);
+
+      recorder.failingMethod = null;
+      await tester.tap(find.byType(OutlinedButton));
+      await _settleAsyncWork(tester);
+      await tester.tap(find.byType(OutlinedButton));
+      await _settleAsyncWork(tester);
+
+      expect(tester.takeException(), isNull);
+      expect(answers, hasLength(1));
+      expect(recorder.path, isNot(failedPath));
+      expect(File(recorder.path!).existsSync(), isTrue);
+    });
+  }
+
   testWidgets('audio recording is deleted when stop returns no path', (
     tester,
   ) async {
@@ -334,7 +372,7 @@ void main() {
 class _MockRecorder(
   WidgetTester tester, {
   final String? pendingMethod,
-  final String? failingMethod,
+  var String? failingMethod,
   final bool stopReturnsPath = true,
 }) {
   this {
