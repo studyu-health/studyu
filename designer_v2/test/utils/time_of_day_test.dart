@@ -126,6 +126,32 @@ void main() {
         expect(format(TextEditingValue.empty, edit(text)).text, text);
       });
     }
+    for (final (before, composed, after) in [
+      ('', 'ab', ''),
+      ('12:30', '12a:30', '12:30'),
+    ]) {
+      test('removes the letters of $composed when the input method ends', () {
+        final composing = edit(composed)
+            .copyWith(composing: TextRange(start: 0, end: composed.length));
+        expect(format(edit(before), composing), composing);
+        expect(format(composing, edit(composed)).text, after);
+      });
+    }
+    for (final steps in [
+      ['24:00', '24:0', '24:', '24', '2', ''],
+      ['24:00', '2400', '240', '24', '2', ''],
+    ]) {
+      test('a stored time out of range can be deleted: $steps', () {
+        for (var i = 1; i < steps.length; i++) {
+          expect(format(edit(steps[i - 1]), edit(steps[i])).text, steps[i]);
+        }
+      });
+    }
+    test('a stored time out of range does not accept other invalid text', () {
+      expect(format(edit('24:00'), edit('abc')).text, isEmpty);
+      expect(format(edit('24:00'), edit('24:001')).text, '24:00');
+      expect(format(edit('24:00'), edit('14:00')).text, '14:00');
+    });
     test('a selected time can be replaced and cleared', () {
       final selected = edit('06:12').copyWith(
         selection: const TextSelection(baseOffset: 0, extentOffset: 5),

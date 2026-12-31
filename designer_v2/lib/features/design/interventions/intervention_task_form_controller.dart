@@ -43,21 +43,25 @@ class InterventionTaskFormViewModel({
 
   @override
   FormValidationConfigSet get sharedValidationConfig => {
-    StudyFormValidationSet.draft: [titleRequired],
-    StudyFormValidationSet.publish: [titleRequired],
-    StudyFormValidationSet.test: [titleRequired],
+    StudyFormValidationSet.draft: [titleRequired, scheduleTimesValid],
+    StudyFormValidationSet.publish: [titleRequired, scheduleTimesValid],
+    StudyFormValidationSet.test: [titleRequired, scheduleTimesValid],
   };
 
   @override
-  late final FormGroup form = FormGroup(
-    {
-      'taskId': taskIdControl, // hidden
-      'taskTitle': taskTitleControl,
-      'taskDescription': taskDescriptionControl,
-      'markAsCompleted': markAsCompletedControl,
-      ...scheduleFormControls,
-    },
+  late final FormGroup form = FormGroup({
+    'taskId': taskIdControl, // hidden
+    'taskTitle': taskTitleControl,
+    'taskDescription': taskDescriptionControl,
+    'markAsCompleted': markAsCompletedControl,
+    ...scheduleFormControls,
+  });
+
+  // The form drops its own validators when a validation set is applied
+  FormControlValidation get scheduleTimesValid => FormControlValidation(
+    control: form,
     validators: [scheduleValidator],
+    validationMessages: {},
   );
 
   FormControlValidation get titleRequired => FormControlValidation(

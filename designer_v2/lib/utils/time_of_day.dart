@@ -58,30 +58,20 @@ class const _TimeInputFormatter() extends TextInputFormatter {
   ) {
     if (!newValue.composing.isCollapsed) return newValue;
     final text = newValue.text;
-    if (!_allowedCharacters.hasMatch(text)) return oldValue;
-    if (text.contains(_separator)) {
-      final parts = text.split(_separator);
-      if (parts.length != 2 ||
-          parts.first.length > _hourDigits ||
-          parts.last.length > _minuteDigits ||
-          !_withinRange(text)) {
-        return oldValue;
-      }
-      return newValue;
-    }
-    if (text.length > _hourDigits + _minuteDigits) return oldValue;
+    if (!_isAllowed(text)) return _reject(oldValue, newValue);
+    if (text.contains(_separator)) return newValue;
     final previousSeparator = oldValue.text.indexOf(_separator);
     final removedSeparator =
         previousSeparator >= 0 &&
         oldValue.text.replaceFirst(_separator, '') == text;
     final hourDigits = removedSeparator ? previousSeparator : _hourDigits;
     if (text.length <= hourDigits) {
-      return _withinRange(text) ? newValue : oldValue;
+      return _withinRange(text) ? newValue : _reject(oldValue, newValue);
     }
     final formatted =
         '${text.substring(0, hourDigits)}'
         '$_separator${text.substring(hourDigits)}';
-    if (!_withinRange(formatted)) return oldValue;
+    if (!_withinRange(formatted)) return _reject(oldValue, newValue);
     int selectionOffset(int offset) {
       if (offset < 0) return formatted.length;
       return offset > hourDigits ? offset + _separator.length : offset;
@@ -97,6 +87,48 @@ class const _TimeInputFormatter() extends TextInputFormatter {
       ),
       composing: TextRange.empty,
     );
+  }
+
+  /// Keeps the previous text. If that text is not valid either, for example
+  /// letters from an input method or a stored 24:00, it can only get shorter.
+  TextEditingValue _reject(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    if (_isAllowed(oldValue.text) && _withinRange(_separated(oldValue.text))) {
+      return oldValue;
+    }
+    final text = _withoutLetters(newValue.text);
+    if (text.length >= oldValue.text.length) return oldValue;
+    if (text == newValue.text) return newValue;
+    final cursor = newValue.selection.extentOffset;
+    return TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(
+        offset: cursor < 0
+            ? text.length
+            : _withoutLetters(newValue.text.substring(0, cursor)).length,
+      ),
+    );
+  }
+
+  String _withoutLetters(String text) =>
+      text.replaceAll(RegExp('[^0-9$_separator]'), '');
+
+  String _separated(String text) =>
+      text.contains(_separator) || text.length <= _hourDigits
+      ? text
+      : '${text.substring(0, _hourDigits)}$_separator'
+            '${text.substring(_hourDigits)}';
+
+  bool _isAllowed(String text) {
+    if (!_allowedCharacters.hasMatch(text)) return false;
+    final parts = text.split(_separator);
+    if (parts.length == 1) return text.length <= _hourDigits + _minuteDigits;
+    return parts.length == 2 &&
+        parts.first.length <= _hourDigits &&
+        parts.last.length <= _minuteDigits &&
+        _withinRange(text);
   }
 
   bool _withinRange(String text) {
