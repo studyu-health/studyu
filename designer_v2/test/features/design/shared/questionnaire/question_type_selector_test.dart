@@ -8,7 +8,10 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reactive_forms/reactive_forms.dart';
+import 'package:studyu_core/core.dart';
+import 'package:studyu_designer_v2/features/design/enrollment/screener_question_form_controller.dart';
 import 'package:studyu_designer_v2/features/design/shared/questionnaire/question/question_form_controller.dart';
+import 'package:studyu_designer_v2/features/design/shared/questionnaire/question/question_form_data.dart';
 import 'package:studyu_designer_v2/features/design/shared/questionnaire/question/question_form_view.dart';
 import 'package:studyu_designer_v2/features/design/shared/questionnaire/question/types/choice_question_form_view.dart';
 import 'package:studyu_designer_v2/features/design/shared/questionnaire/question/types/question_type.dart';
@@ -153,5 +156,64 @@ void main() {
     expect(viewModel.questionTypeControl.value, SurveyQuestionType.scale);
     expect(find.byType(ScaleQuestionFormView), findsOneWidget);
     semantics.dispose();
+  });
+
+  group('screener question', () {
+    const excludedTypes = {
+      SurveyQuestionType.image,
+      SurveyQuestionType.audio,
+      SurveyQuestionType.fitbit,
+      SurveyQuestionType.pain,
+    };
+
+    testWidgets('type menu excludes media and health data', (tester) async {
+      await _pumpQuestionForm(tester, ScreenerQuestionFormViewModel());
+
+      await tester.tap(_typeSelector());
+      await tester.pumpAndSettle();
+
+      for (final type in SurveyQuestionType.values) {
+        expect(
+          find.text(type.string),
+          excludedTypes.contains(type) ? findsNothing : findsWidgets,
+          reason: type.name,
+        );
+      }
+    });
+
+    for (final question in <Question>[
+      ImageCapturingQuestion(),
+      AudioRecordingQuestion(maxRecordingDurationSeconds: 60),
+      PainQuestion(),
+    ]) {
+      final type = SurveyQuestionType.of(question);
+
+      testWidgets('keeps the type of an existing ${type.name} question', (
+        tester,
+      ) async {
+        question
+          ..id = 'existing'
+          ..prompt = 'Existing question';
+        final viewModel = ScreenerQuestionFormViewModel(
+          formData: QuestionFormData.fromDomainModel(question, []),
+        );
+        await _pumpQuestionForm(tester, viewModel);
+
+        expect(
+          find.descendant(
+            of: _typeSelector(),
+            matching: find.text(type.string),
+          ),
+          findsOneWidget,
+        );
+        expect(viewModel.buildFormData().questionType, type);
+
+        await _selectType(tester, SurveyQuestionType.choice.string);
+        expect(
+          viewModel.questionTypeControlOptions.map((option) => option.value),
+          isNot(contains(type)),
+        );
+      });
+    }
   });
 }
