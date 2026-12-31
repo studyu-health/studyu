@@ -1,5 +1,5 @@
-import 'dart:io';
-
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:studyu_core/core.dart';
 import 'package:supabase/supabase.dart';
 import 'package:test/test.dart';
@@ -32,20 +32,22 @@ void main() {
   });
 
   test('setStartDateBackBy reports a failed start date update', () async {
-    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
-    addTearDown(() => server.close(force: true));
+    const url = 'https://example.supabase.co';
     final methods = <String>[];
-    server.listen((request) async {
-      methods.add(request.method);
-      final isUpdate = request.method == 'PATCH';
-      request.response
-        ..statusCode = isUpdate ? 400 : 200
-        ..headers.contentType = ContentType.json
-        ..write(isUpdate ? '{"message":"failed"}' : '[]');
-      await request.response.close();
-    });
-    final url = 'http://${server.address.host}:${server.port}';
-    setEnv(url, 'test', supabaseClient: SupabaseClient(url, 'test'));
+    setEnv(
+      url,
+      'test',
+      supabaseClient: SupabaseClient(
+        url,
+        'test',
+        httpClient: MockClient((request) async {
+          methods.add(request.method);
+          return request.method == 'PATCH'
+              ? http.Response('{"message":"failed"}', 400, request: request)
+              : http.Response('[]', 200, request: request);
+        }),
+      ),
+    );
     final subject = StudySubject.fromStudy(
       Study.withId('owner'),
       'user',
