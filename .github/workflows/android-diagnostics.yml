@@ -30,7 +30,7 @@ jobs:
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '25'
       - uses: ./.github/workflows/init-workspace
       # Build before the emulator starts. The build and the emulator together
       # can overload the runner.
