@@ -41,15 +41,18 @@ class _AudioRecordingQuestionWidgetState()
   void dispose() {
     final wasRecording = _timer?.isActive ?? false;
     _timer?.cancel();
-    _recorderDisposal = _audioRecorder.dispose();
-    if (wasRecording) {
-      _recorderDisposal.whenComplete(
-        () => TemporaryStorageHandler.deleteStagingFile(
-          _recordedFile!.localFilePath,
-        ),
-      );
-    }
+    _recorderDisposal = _audioRecorder.dispose().catchError((Object error) {
+      StudyULogger.error('Failed to dispose audio recorder: $error');
+    });
+    if (wasRecording) unawaited(_discardRecording());
     super.dispose();
+  }
+
+  Future<void> _discardRecording() async {
+    // Disposal finalizes the open recording, so delete the file after it.
+    await _recorderDisposal;
+    final path = _recordedFile?.localFilePath;
+    if (path != null) await TemporaryStorageHandler.deleteStagingFile(path);
   }
 
   @override
@@ -185,16 +188,13 @@ class _AudioRecordingQuestionWidgetState()
 
       await _audioRecorder.start(config, path: _recordedFile!.localFilePath);
       if (!mounted) {
-        // Disposal finalizes the open recording, so delete the file after it.
-        await _recorderDisposal;
-        await TemporaryStorageHandler.deleteStagingFile(
-          _recordedFile!.localFilePath,
-        );
+        await _discardRecording();
         return;
       }
       _startTimer();
     } catch (e) {
       debugPrint('Error starting recording: $e');
+      if (!mounted) await _discardRecording();
       _handleRecordingError();
     }
   }
@@ -209,10 +209,7 @@ class _AudioRecordingQuestionWidgetState()
       _timer?.cancel();
       final recordedFilePath = await _audioRecorder.stop();
       if (!mounted) {
-        final discardedPath = recordedFilePath ?? _recordedFile?.localFilePath;
-        if (discardedPath != null) {
-          await TemporaryStorageHandler.deleteStagingFile(discardedPath);
-        }
+        await _discardRecording();
         return;
       }
       final recordedFile = _recordedFile;
@@ -225,6 +222,7 @@ class _AudioRecordingQuestionWidgetState()
       widget.onDone!(widget.question.constructAnswer(recordedFile));
     } catch (e) {
       debugPrint('Error stopping recording: $e');
+      if (!mounted) await _discardRecording();
       _handleRecordingError();
     }
   }

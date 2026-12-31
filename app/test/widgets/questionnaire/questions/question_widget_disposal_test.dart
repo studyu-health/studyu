@@ -235,6 +235,46 @@ void main() {
     expect(File(recorder.path!).existsSync(), isFalse);
   });
 
+  for (final (pendingMethod, failingMethod) in [
+    (null, 'dispose'),
+    ('start', 'dispose'),
+    ('start', 'start'),
+    ('stop', 'stop'),
+  ]) {
+    testWidgets('audio recording is deleted when $failingMethod fails after '
+        'disposal during ${pendingMethod ?? 'recording'}', (tester) async {
+      final recorder = _MockRecorder(
+        tester,
+        pendingMethod: pendingMethod,
+        failingMethod: failingMethod,
+      );
+      final answers = <Answer>[];
+      final h = _Harness(
+        AudioRecordingQuestionWidget(
+          question: AudioRecordingQuestion.withId(60),
+          onDone: answers.add,
+        ),
+      );
+      await h.pump(tester);
+      await tester.tap(find.byType(OutlinedButton));
+      await _pumpUntil(tester, () => recorder.calls.contains('start'));
+      if (pendingMethod != 'start') await _settleAsyncWork(tester);
+      if (pendingMethod == 'stop') {
+        await tester.tap(find.byType(OutlinedButton));
+        await _pumpUntil(tester, () => recorder.calls.contains('stop'));
+      }
+      await h.disposeQuestion(tester);
+
+      recorder.gate.complete();
+      await _pumpUntil(tester, () => recorder.isDisposed);
+      await _settleAsyncWork(tester);
+
+      expect(tester.takeException(), isNull);
+      expect(answers, isEmpty);
+      expect(File(recorder.path!).existsSync(), isFalse);
+    });
+  }
+
   testWidgets('audio recording is deleted when stop returns no path', (
     tester,
   ) async {
@@ -294,6 +334,7 @@ void main() {
 class _MockRecorder(
   WidgetTester tester, {
   final String? pendingMethod,
+  final String? failingMethod,
   final bool stopReturnsPath = true,
 }) {
   this {
@@ -326,6 +367,7 @@ class _MockRecorder(
         File(path!).writeAsBytesSync([1, 2, 3]);
       }
       if (call.method == 'dispose') isDisposed = true;
+      if (call.method == failingMethod) throw PlatformException(code: 'failed');
       return switch (call.method) {
         'hasPermission' => true,
         'stop' => stopReturnsPath ? path : null,
