@@ -15,6 +15,7 @@ import 'package:studyu_app/models/app_state.dart';
 import 'package:studyu_app/screens/study/onboarding/consent.dart';
 import 'package:studyu_app/screens/study/onboarding/journey_overview.dart';
 import 'package:studyu_app/util/dashboard_showcase.dart';
+import 'package:studyu_app/widgets/loading_overlay.dart';
 import 'package:studyu_core/core.dart';
 import 'package:studyu_flutter_common/studyu_flutter_common.dart';
 import 'package:supabase/supabase.dart';
@@ -51,6 +52,7 @@ class _AppStateWithoutNotifications() extends AppState {
 void main() {
   late Completer<void> saveResponse;
   var saves = 0;
+  var saveStatus = 201;
 
   setUpAll(() async {
     const url = 'https://example.supabase.co';
@@ -63,7 +65,11 @@ void main() {
             request.url.path.endsWith('/study_subject')) {
           saves++;
           await saveResponse.future;
-          return http.Response('[${request.body}]', 201, request: request);
+          return http.Response(
+            saveStatus == 201 ? '[${request.body}]' : '{"message":"failed"}',
+            saveStatus,
+            request: request,
+          );
         }
         return http.Response('{}', 404, request: request);
       }),
@@ -72,95 +78,111 @@ void main() {
     setEnv(url, 'test', supabaseClient: supabase);
   });
 
+  Future<({GoRouter router, StudySubject subject, List<String> pending})>
+  pumpScreen(WidgetTester tester, {required bool hasConsent}) async {
+    const storageChannel = MethodChannel(
+      'plugins.it_nomads.com/flutter_secure_storage',
+    );
+    final stored = <String, String>{};
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(storageChannel, (call) async {
+      final arguments = call.arguments as Map;
+      final key = arguments['key'] as String?;
+      switch (call.method) {
+        case 'write':
+          stored[key!] = arguments['value'] as String;
+        case 'read':
+          return stored[key];
+        case 'containsKey':
+          return stored.containsKey(key);
+        case 'delete':
+          stored.remove(key);
+      }
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(storageChannel, null));
+    SharedPreferences.setMockInitialValues({});
+    saveResponse = Completer<void>();
+    saves = 0;
+    saveStatus = 201;
+    final pending = <String>[];
+    RecoveryPhraseStorage.debugConfigureForTesting(
+      markPending: (id) async => pending.add(id),
+    );
+    addTearDown(RecoveryPhraseStorage.debugResetForTesting);
+
+    final study = Study('study', 'user')
+      ..interventions = [
+        Intervention('a', 'Intervention A'),
+        Intervention('b', 'Intervention B'),
+      ]
+      ..consent = [if (hasConsent) ConsentItem('item')..title = 'Item'];
+    final subject = StudySubject.fromStudy(study, 'user', ['a', 'b'], null);
+    final state = _AppStateWithoutNotifications()
+      ..activeSubject = subject
+      ..onboardingPhase = hasConsent
+          ? StudyOnboardingPhase.consent
+          : StudyOnboardingPhase.journey;
+    final router = GoRouter(
+      initialLocation: '/start',
+      routes: [
+        GoRoute(
+          path: '/start',
+          builder: (_, _) => hasConsent
+              ? const ConsentScreen()
+              : const JourneyOverviewScreen(),
+        ),
+        for (final name in [RouteNames.dashboard, RouteNames.recoveryPhrase])
+          GoRoute(
+            path: '/$name',
+            name: name,
+            builder: (_, _) => Scaffold(body: Text(name)),
+          ),
+      ],
+    );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+      ChangeNotifierProvider<AppState>.value(
+        value: state,
+        child: MaterialApp.router(
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          locale: const Locale('en'),
+          routerConfig: router,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    if (hasConsent) {
+      await tester.tap(find.text('Item'));
+      await tester.pumpAndSettle();
+      await tester.tapAt(const Offset(5, 5));
+      await tester.pumpAndSettle();
+    }
+    return (router: router, subject: subject, pending: pending);
+  }
+
+  Future<void> settleRequests(WidgetTester tester) async {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
+    await tester.pumpAndSettle();
+  }
+
   for (final hasConsent in [true, false]) {
     final screen = hasConsent ? 'consent' : 'journey';
+    final next = find.text(hasConsent ? 'Accept' : 'Next');
+
     testWidgets('double tap on $screen starts once and opens the phrase', (
       tester,
     ) async {
-      const storageChannel = MethodChannel(
-        'plugins.it_nomads.com/flutter_secure_storage',
+      final (:router, :subject, :pending) = await pumpScreen(
+        tester,
+        hasConsent: hasConsent,
       );
-      final stored = <String, String>{};
-      final messenger =
-          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-      messenger.setMockMethodCallHandler(storageChannel, (call) async {
-        final arguments = call.arguments as Map;
-        final key = arguments['key'] as String?;
-        switch (call.method) {
-          case 'write':
-            stored[key!] = arguments['value'] as String;
-          case 'read':
-            return stored[key];
-          case 'containsKey':
-            return stored.containsKey(key);
-          case 'delete':
-            stored.remove(key);
-        }
-        return null;
-      });
-      addTearDown(
-        () => messenger.setMockMethodCallHandler(storageChannel, null),
-      );
-      SharedPreferences.setMockInitialValues({});
-      saveResponse = Completer<void>();
-      saves = 0;
-      final pending = <String>[];
-      RecoveryPhraseStorage.debugConfigureForTesting(
-        markPending: (id) async => pending.add(id),
-      );
-      addTearDown(RecoveryPhraseStorage.debugResetForTesting);
-
-      final study = Study('study', 'user')
-        ..interventions = [
-          Intervention('a', 'Intervention A'),
-          Intervention('b', 'Intervention B'),
-        ]
-        ..consent = [if (hasConsent) ConsentItem('item')..title = 'Item'];
-      final subject = StudySubject.fromStudy(study, 'user', ['a', 'b'], null);
-      final state = _AppStateWithoutNotifications()
-        ..activeSubject = subject
-        ..onboardingPhase = hasConsent
-            ? StudyOnboardingPhase.consent
-            : StudyOnboardingPhase.journey;
-      final router = GoRouter(
-        initialLocation: '/start',
-        routes: [
-          GoRoute(
-            path: '/start',
-            builder: (_, _) => hasConsent
-                ? const ConsentScreen()
-                : const JourneyOverviewScreen(),
-          ),
-          for (final name in [RouteNames.dashboard, RouteNames.recoveryPhrase])
-            GoRoute(
-              path: '/$name',
-              name: name,
-              builder: (_, _) => Scaffold(body: Text(name)),
-            ),
-        ],
-      );
-      addTearDown(router.dispose);
-      await tester.pumpWidget(
-        ChangeNotifierProvider<AppState>.value(
-          value: state,
-          child: MaterialApp.router(
-            supportedLocales: AppLocalizations.supportedLocales,
-            localizationsDelegates: AppLocalizations.localizationsDelegates,
-            locale: const Locale('en'),
-            routerConfig: router,
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-      if (hasConsent) {
-        await tester.tap(find.text('Item'));
-        await tester.pumpAndSettle();
-        await tester.tapAt(const Offset(5, 5));
-        await tester.pumpAndSettle();
-      }
 
       // Both taps land before the loading overlay is painted.
-      final next = find.text(hasConsent ? 'Accept' : 'Next');
       await tester.tap(next);
       await tester.tap(next);
       await tester.runAsync(
@@ -171,14 +193,35 @@ void main() {
       expect(router.routerDelegate.currentConfiguration.uri.path, '/start');
 
       saveResponse.complete();
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 50)),
-      );
-      await tester.pumpAndSettle();
+      await settleRequests(tester);
       expect(saves, 1);
       expect(find.text(RouteNames.recoveryPhrase), findsOneWidget);
       expect(pending, [subject.id]);
       expect(await tester.runAsync(getActiveSubjectId), subject.id);
+    });
+
+    testWidgets('$screen can start again after a failed save', (tester) async {
+      final (:router, :subject, :pending) = await pumpScreen(
+        tester,
+        hasConsent: hasConsent,
+      );
+      saveResponse.complete();
+
+      saveStatus = 500;
+      await tester.tap(next);
+      await settleRequests(tester);
+      expect(find.text('An error occurred!'), findsOneWidget);
+      expect(find.byType(LoadingOverlay), findsNothing);
+      expect(router.routerDelegate.currentConfiguration.uri.path, '/start');
+      expect(pending, isEmpty);
+
+      saveStatus = 201;
+      final failedSaves = saves;
+      await tester.tap(next);
+      await settleRequests(tester);
+      expect(saves, failedSaves + 1);
+      expect(find.text(RouteNames.recoveryPhrase), findsOneWidget);
+      expect(pending, [subject.id]);
     });
   }
 }
