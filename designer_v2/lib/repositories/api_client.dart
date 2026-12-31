@@ -16,6 +16,10 @@ part 'api_client.g.dart';
 abstract class StudyUApi() {
   Future<Study> saveStudy(Study study);
 
+  /// Writes only the given [columns] of [study].
+  /// The database rejects changes to most columns of a launched study.
+  Future<Study> updateStudyColumns(Study study, List<String> columns);
+
   Future<Study> fetchStudy(
     StudyID studyId, {
     bool withParticipantActivity = true,
@@ -383,6 +387,20 @@ class StudyUApiClient({
     await _testDelay();
     // Chain a fetch request to make sure we return a complete and updated study
     final request = study.save().then((study) => fetchStudy(study.id));
+    return await _awaitGuarded<Study>(request);
+  }
+
+  @override
+  Future<Study> updateStudyColumns(Study study, List<String> columns) async {
+    await _testDelay();
+    final json = study.toJson();
+    final request = supabaseClient
+        .from(Study.tableName)
+        .update({for (final column in columns) column: json[column]})
+        .eq('id', study.id)
+        .select('id')
+        .single() // fails when no row was updated
+        .then((_) => fetchStudy(study.id));
     return await _awaitGuarded<Study>(request);
   }
 
