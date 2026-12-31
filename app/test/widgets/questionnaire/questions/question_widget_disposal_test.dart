@@ -299,6 +299,7 @@ void main() {
       expect(answers, isEmpty);
       final failedPath = recorder.path!;
       expect(File(failedPath).existsSync(), isFalse);
+      expect(recorder.calls, contains('cancel'));
 
       recorder.failingMethod = null;
       await tester.tap(find.byType(OutlinedButton));
