@@ -49,6 +49,8 @@ class _AppStateWithoutNotifications() extends AppState {
   void init(BuildContext context) {}
 }
 
+const startPath = '/previous/start';
+
 void main() {
   late Completer<void> saveResponse;
   var saves = 0;
@@ -124,16 +126,22 @@ void main() {
       ..onboardingPhase = hasConsent
           ? StudyOnboardingPhase.consent
           : StudyOnboardingPhase.journey;
+    final screen = hasConsent
+        ? const ConsentScreen()
+        : const JourneyOverviewScreen();
     final router = GoRouter(
-      initialLocation: '/start',
+      initialLocation: '/previous/start',
       routes: [
         GoRoute(
-          path: '/start',
-          builder: (_, _) => hasConsent
-              ? const ConsentScreen()
-              : const JourneyOverviewScreen(),
+          path: '/previous',
+          builder: (_, _) => const Scaffold(body: Text('previous')),
+          routes: [GoRoute(path: 'start', builder: (_, _) => screen)],
         ),
-        for (final name in [RouteNames.dashboard, RouteNames.recoveryPhrase])
+        for (final name in [
+          RouteNames.dashboard,
+          RouteNames.recoveryPhrase,
+          RouteNames.welcome,
+        ])
           GoRoute(
             path: '/$name',
             name: name,
@@ -190,7 +198,7 @@ void main() {
       );
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
-      expect(router.routerDelegate.currentConfiguration.uri.path, '/start');
+      expect(router.routerDelegate.currentConfiguration.uri.path, startPath);
 
       saveResponse.complete();
       await settleRequests(tester);
@@ -199,6 +207,42 @@ void main() {
       expect(pending, [subject.id]);
       expect(await tester.runAsync(getActiveSubjectId), subject.id);
     });
+
+    for (final leave in ['button', 'system back']) {
+      testWidgets('$leave cannot leave $screen while the study starts', (
+        tester,
+      ) async {
+        final (:router, :subject, :pending) = await pumpScreen(
+          tester,
+          hasConsent: hasConsent,
+        );
+        final back = tester.getCenter(
+          find.text(hasConsent ? 'Decline' : 'Back'),
+        );
+
+        await tester.tap(next);
+        if (leave == 'button') {
+          // The tap lands before the loading overlay is painted.
+          await tester.tapAt(back);
+        } else {
+          await tester.pump();
+          await tester.binding.handlePopRoute();
+        }
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        expect(router.routerDelegate.currentConfiguration.uri.path, startPath);
+
+        saveResponse.complete();
+        await settleRequests(tester);
+        expect(saves, 1);
+        expect(find.text(RouteNames.recoveryPhrase), findsOneWidget);
+        expect(pending, [subject.id]);
+        expect(await tester.runAsync(getActiveSubjectId), subject.id);
+      });
+    }
 
     testWidgets('$screen can start again after a failed save', (tester) async {
       final (:router, :subject, :pending) = await pumpScreen(
@@ -212,7 +256,7 @@ void main() {
       await settleRequests(tester);
       expect(find.text('An error occurred!'), findsOneWidget);
       expect(find.byType(LoadingOverlay), findsNothing);
-      expect(router.routerDelegate.currentConfiguration.uri.path, '/start');
+      expect(router.routerDelegate.currentConfiguration.uri.path, startPath);
       expect(pending, isEmpty);
 
       saveStatus = 201;
