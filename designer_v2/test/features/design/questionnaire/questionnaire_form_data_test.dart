@@ -53,5 +53,28 @@ void main() {
       expect(expression.toJson(), containsPair('target', 'choice'));
       expect(expression.toJson(), containsPair('choices', ['included-choice']));
     });
+
+    test('keeps the visibility condition of a Fitbit question', () {
+      final formData = FitbitQuestionFormData(
+        questionId: 'fitbit',
+        questionText: 'Fitbit',
+        questionType: SurveyQuestionType.fitbit,
+        types: [FitbitQuestionType.steps],
+        conditional: QuestionConditional<dynamic>.withCondition(
+          CompositeExpression(
+            logicType: LogicType.and,
+            expressions: [BooleanExpression()..target = 'painkillers'],
+          ),
+        ),
+      );
+
+      final question = Question.fromJson(formData.toQuestion().toJson());
+
+      expect(question, isA<FitbitQuestion>());
+      expect(
+        question.conditional?.condition.toJson(),
+        formData.conditional?.condition.toJson(),
+      );
+    });
   });
 }

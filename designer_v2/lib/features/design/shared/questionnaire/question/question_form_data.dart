@@ -687,7 +687,7 @@ class FitbitQuestionFormData({
         ? null
         : QuestionConditional<FitbitQuestion>.withCondition(
             conditional!.condition,
-            defaultValue: conditional?.defaultValue as FitbitQuestion,
+            defaultValue: conditional?.defaultValue as FitbitQuestion?,
           );
     return question;
   }
