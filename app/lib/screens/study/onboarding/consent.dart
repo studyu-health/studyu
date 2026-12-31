@@ -57,6 +57,7 @@ class _ConsentScreenState() extends State<ConsentScreen> {
   }
 
   Future<void> _declineConsent() async {
+    if (_isStarting) return;
     final appState = context.read<AppState>();
     appState.activeSubject = null;
     appState.onboardingPhase = null;
@@ -125,81 +126,86 @@ class _ConsentScreenState() extends State<ConsentScreen> {
       ),
     );
 
-    final scaffold = Scaffold(
-      appBar: AppBar(
-        automaticallyImplyLeading: false,
-        centerTitle: true,
-        title: Text(AppLocalizations.of(context)!.consent),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.save),
-            onPressed: () async {
-              if (kIsWeb) {
-                showDialog(
-                  context: context,
-                  builder: (context) => AlertDialog(
-                    elevation: 24,
-                    title: Text(
-                      AppLocalizations.of(context)!.save_not_supported,
+    // Leaving during the save would enroll the participant on the server only.
+    final scaffold = PopScope(
+      canPop: !_isStarting,
+      child: Scaffold(
+        appBar: AppBar(
+          automaticallyImplyLeading: false,
+          centerTitle: true,
+          title: Text(AppLocalizations.of(context)!.consent),
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.save),
+              onPressed: () async {
+                if (kIsWeb) {
+                  showDialog(
+                    context: context,
+                    builder: (context) => AlertDialog(
+                      elevation: 24,
+                      title: Text(
+                        AppLocalizations.of(context)!.save_not_supported,
+                      ),
+                      content: Text(
+                        AppLocalizations.of(context)!
+                            .save_not_supported_description,
+                      ),
                     ),
-                    content: Text(
-                      AppLocalizations.of(context)!
-                          .save_not_supported_description,
-                    ),
-                  ),
-                );
-              }
-              final pdfContent = await generatePdfContent();
-              if (!context.mounted) return;
-              final savedFilePath = await savePDF(
-                context,
-                '${subject!.study.title}_consent',
-                pdfContent,
-              );
-              if (savedFilePath != null) {
+                  );
+                }
+                final pdfContent = await generatePdfContent();
                 if (!context.mounted) return;
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      '${AppLocalizations.of(context)!.was_saved_to}$savedFilePath.',
-                    ),
-                  ),
+                final savedFilePath = await savePDF(
+                  context,
+                  '${subject!.study.title}_consent',
+                  pdfContent,
                 );
-              }
-            },
+                if (savedFilePath != null) {
+                  if (!context.mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        '${AppLocalizations.of(context)!.was_saved_to}$savedFilePath.',
+                      ),
+                    ),
+                  );
+                }
+              },
+            ),
+          ],
+        ),
+        body: TitleDescriptionLayout(
+          descriptionWidget: StudyOnboardingDescription(
+            text: AppLocalizations.of(context)!.please_give_consent,
+            actionLabel: AppLocalizations.of(context)!.please_give_consent_why,
+            onAction: () => showDialog(
+              context: context,
+              builder: (context) => WhyDialog(
+                content: AppLocalizations.of(context)!
+                    .please_give_consent_reason,
+              ),
+            ),
           ),
-        ],
-      ),
-      body: TitleDescriptionLayout(
-        descriptionWidget: StudyOnboardingDescription(
-          text: AppLocalizations.of(context)!.please_give_consent,
-          actionLabel: AppLocalizations.of(context)!.please_give_consent_why,
-          onAction: () => showDialog(
-            context: context,
-            builder: (context) => WhyDialog(
-              content: AppLocalizations.of(context)!.please_give_consent_reason,
+          descriptionBottomSpacing: 0,
+          child: GridView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 2,
+              crossAxisSpacing: 10,
+              mainAxisSpacing: 10,
+            ),
+            itemCount: consentList.length,
+            itemBuilder: (context, index) => ConsentCard(
+              consent: consentList[index],
+              isChecked: boxLogic[index],
+              index: index,
+              onTapped: onBoxTapped,
             ),
           ),
         ),
-        descriptionBottomSpacing: 0,
-        child: GridView.builder(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 2,
-            crossAxisSpacing: 10,
-            mainAxisSpacing: 10,
-          ),
-          itemCount: consentList.length,
-          itemBuilder: (context, index) => ConsentCard(
-            consent: consentList[index],
-            isChecked: boxLogic[index],
-            index: index,
-            onTapped: onBoxTapped,
-          ),
-        ),
+        bottomNavigationBar: navNotifier != null ? null : nav,
       ),
-      bottomNavigationBar: navNotifier != null ? null : nav,
     );
 
     // In shell mode the loading overlay is rendered by OnboardingShell so it

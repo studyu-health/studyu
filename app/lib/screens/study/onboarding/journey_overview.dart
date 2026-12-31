@@ -43,6 +43,7 @@ class _JourneyOverviewScreen() extends State<JourneyOverviewScreen> {
   }
 
   void _goBack() {
+    if (_isStartingStudy) return;
     final appState = context.read<AppState>();
     if (!appState.isPreview) {
       final study = subject!.study;
@@ -120,28 +121,32 @@ class _JourneyOverviewScreen() extends State<JourneyOverviewScreen> {
 
     final schedule = subject!.study.schedule;
     final l10n = AppLocalizations.of(context)!;
-    final scaffold = Scaffold(
-      appBar: AppBar(
-        automaticallyImplyLeading: false,
-        centerTitle: true,
-        title: Text(l10n.your_journey),
-      ),
-      body: TitleDescriptionLayout(
-        descriptionWidget: StudyOnboardingDescription(
-          text: schedule.blindInterventions
-              ? l10n.journey_blind_summary(
-                  schedule.phaseDuration,
-                  schedule.numberOfPhases,
-                )
-              : l10n.journey_overview_description,
+    // Leaving during the save would enroll the participant on the server only.
+    final scaffold = PopScope(
+      canPop: !_isStartingStudy,
+      child: Scaffold(
+        appBar: AppBar(
+          automaticallyImplyLeading: false,
+          centerTitle: true,
+          title: Text(l10n.your_journey),
         ),
-        descriptionBottomSpacing: 0,
-        child: Timeline(
-          subject: subject,
-          isPreview: context.read<AppState>().isPreview,
+        body: TitleDescriptionLayout(
+          descriptionWidget: StudyOnboardingDescription(
+            text: schedule.blindInterventions
+                ? l10n.journey_blind_summary(
+                    schedule.phaseDuration,
+                    schedule.numberOfPhases,
+                  )
+                : l10n.journey_overview_description,
+          ),
+          descriptionBottomSpacing: 0,
+          child: Timeline(
+            subject: subject,
+            isPreview: context.read<AppState>().isPreview,
+          ),
         ),
+        bottomNavigationBar: navNotifier != null ? null : nav,
       ),
-      bottomNavigationBar: navNotifier != null ? null : nav,
     );
 
     // In shell mode the loading overlay is rendered by OnboardingShell so it
