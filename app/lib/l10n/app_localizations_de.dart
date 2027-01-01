@@ -722,6 +722,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get value => 'Wert';
 
   @override
+  String get scale_labels => 'Infos zu dieser Skala';
+
+  @override
   String get show_colorless_gauges => 'Barrierefreie Diagramme anzeigen';
 
   @override

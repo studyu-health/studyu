@@ -115,21 +115,25 @@ class const QuestionContainer({
   @override
   Widget build(BuildContext context) {
     final questionBody = _buildQuestionBody(context);
+    final isScale = question is AnnotatedScaleQuestion;
 
     return Card(
       key: containerKey,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+        padding: EdgeInsets.fromLTRB(16, 16, 16, isScale ? 16 : 8),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             QuestionHeader(
               prompt: question.prompt,
+              promptStyle: isScale
+                  ? Theme.of(context).textTheme.bodyMedium
+                  : null,
               subtitle: questionBody.subtitle,
               rationale: question.rationale,
             ),
-            const SizedBox(height: 24),
+            SizedBox(height: isScale ? 16 : 24),
             questionBody,
           ],
         ),
