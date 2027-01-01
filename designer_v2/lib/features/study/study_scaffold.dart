@@ -10,6 +10,7 @@ import 'package:studyu_designer_v2/common_views/sync_indicator.dart';
 import 'package:studyu_designer_v2/common_views/utils.dart';
 import 'package:studyu_designer_v2/constants.dart';
 import 'package:studyu_designer_v2/features/app_drawer.dart';
+import 'package:studyu_designer_v2/features/design/study_design_page_view.dart';
 import 'package:studyu_designer_v2/features/design/study_form_providers.dart';
 import 'package:studyu_designer_v2/features/dialogs/study_dialogs.dart';
 import 'package:studyu_designer_v2/features/forms/form_validation.dart';
@@ -124,13 +125,7 @@ class _StudyScaffoldState() extends ConsumerState<StudyScaffold> {
                     else
                       const SizedBox.shrink(),
                     if (state.isSyncIndicatorVisible)
-                      IntrinsicWidth(
-                        child: SyncIndicator(
-                          state: state.syncState,
-                          isDirty: state.isDirty,
-                          lastSynced: state.lastSynced,
-                        ),
-                      )
+                      IntrinsicWidth(child: _syncIndicator(state))
                     else
                       const SizedBox.shrink(),
                   ],
@@ -197,6 +192,34 @@ class _StudyScaffoldState() extends ConsumerState<StudyScaffold> {
         ),
       ),
       drawer: widget.drawer,
+    );
+  }
+
+  Widget _syncIndicator(StudyControllerState state) {
+    Widget indicator({required bool isDirty}) => SyncIndicator(
+      state: state.syncState,
+      isDirty: isDirty,
+      lastSynced: state.lastSynced,
+    );
+
+    // Only the design pages keep the form with the unsaved changes
+    if (widget.body is! StudyDesignPageWidget) {
+      return indicator(isDirty: state.isDirty);
+    }
+    final formViewModel = ref.watch(
+      studyInfoFormViewModelProvider(widget.studyId),
+    );
+    return ReactiveForm(
+      formGroup: formViewModel.form,
+      child: ReactiveFormConsumer(
+        // A change stays unsaved until the autosave starts. The autosave skips
+        // a form that is not valid, for example without a title.
+        builder: (context, form, child) => indicator(
+          isDirty:
+              state.isDirty ||
+              (!formViewModel.isReadonly && formViewModel.isDirty),
+        ),
+      ),
     );
   }
 
