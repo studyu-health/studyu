@@ -175,6 +175,30 @@ class StudyRepository({
     return page;
   }
 
+  /// Study lists contain only the columns that the dashboard shows. Keep the
+  /// cached study, because it can be the full study that is open for editing.
+  ///
+  /// A newer status replaces the cached study, because it is no longer valid,
+  /// for example when the study was launched in another tab.
+  @override
+  List<WrappedModel<Study>> upsertAllLocally(
+    List<Study> newModels, {
+    bool emitUpdate = false,
+  }) {
+    final wrappedStudies = [
+      for (final study in newModels)
+        switch (get(study.id)) {
+          final cached? when study.status.index <= cached.model.status.index =>
+            cached,
+          _ => upsertLocally(study),
+        },
+    ];
+    if (emitUpdate) {
+      this.emitUpdate();
+    }
+    return wrappedStudies;
+  }
+
   @override
   Future<List<Study>> fetchPinned(Set<String> pinnedIds) async {
     final studies = await apiClient.getPinnedUserStudies(pinnedIds: pinnedIds);
