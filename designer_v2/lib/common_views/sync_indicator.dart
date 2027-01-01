@@ -87,7 +87,7 @@ class _SyncIndicatorState()
         child: Icon(
           Icons.check_circle_rounded,
           size: widget.iconSize,
-          color: iconColor,
+          color: Colors.green,
         ),
       );
     } else if (!widget.isDirty && widget.lastSynced == null) {
@@ -96,7 +96,7 @@ class _SyncIndicatorState()
         child: Icon(
           Icons.check_circle_rounded,
           size: widget.iconSize,
-          color: iconColor,
+          color: Colors.green,
         ),
       );
     } else {
