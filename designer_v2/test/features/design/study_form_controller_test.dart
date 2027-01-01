@@ -33,10 +33,17 @@ void main() {
   late Study stored;
   late List<Study> writes;
   late List<Completer<void>> pending;
+  // Holds only the answers, or the writes themselves
   late bool holdWrites;
+  late bool holdBeforeWrite;
 
   Future<Study> write(Study study, Iterable<String> columns) async {
     final json = study.toJson();
+    if (holdBeforeWrite) {
+      final reached = Completer<void>();
+      pending.add(reached);
+      await reached.future;
+    }
     stored = Study.fromJson({
       ...stored.toJson(),
       for (final column in columns) column: json[column],
@@ -66,6 +73,7 @@ void main() {
     writes = [];
     pending = [];
     holdWrites = false;
+    holdBeforeWrite = false;
     apiClient = MockStudyUApiClient();
     when(apiClient.saveStudy(any)).thenAnswer((invocation) {
       final study = invocation.positionalArguments.single as Study;
@@ -228,6 +236,25 @@ void main() {
     expect(stored.description, 'Second');
     expectUnpublished(stored);
   });
+
+  for (final order in [
+    [0, 1],
+    [1, 0],
+  ]) {
+    test('a settings save and an edit that reach the database in the order '
+        '$order keep both', () async {
+      holdBeforeWrite = true;
+      await unpublishInSettings();
+      await describe('Second');
+      for (final index in order) {
+        pending[index].complete();
+        await pumpEventQueue();
+      }
+
+      expect(stored.description, 'Second');
+      expectUnpublished(stored);
+    });
+  }
 
   test('late answers of settings saves keep the newest settings', () async {
     holdWrites = true;

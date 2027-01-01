@@ -161,9 +161,9 @@ void main() {
 
       expect(h.repository.get('open')!.model, same(open));
 
-      // The settings dialog writes the complete draft
-      when(h.apiClient.saveStudy(any)).thenAnswer(
-        (invocation) async => invocation.positionalArguments.single as Study,
+      // The settings dialog uses the complete draft
+      when(h.apiClient.updateStudyColumns(any, any)).thenAnswer(
+        (invocation) async => invocation.positionalArguments.first as Study,
       );
       final settings = StudySettingsFormViewModel(
         studyRepository: h.repository,
@@ -172,7 +172,10 @@ void main() {
       await settings.save();
       await pumpEventQueue();
       final written =
-          verify(h.apiClient.saveStudy(captureAny)).captured.single as Study;
+          verify(h.apiClient.updateStudyColumns(captureAny, any))
+                  .captured
+                  .single
+              as Study;
       expect(written.interventions, hasLength(1));
       expect(written.registryPublished, isFalse);
     });
