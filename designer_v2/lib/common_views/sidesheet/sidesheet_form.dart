@@ -33,6 +33,7 @@ class _FormSidesheetPopEntryState<T extends FormViewModel>()
     implements PopEntry {
   ModalRoute<dynamic>? _route;
   final ValueNotifier<bool> _canPopNotifier = ValueNotifier(false);
+  bool _isDismissing = false;
 
   @override
   void didChangeDependencies() {
@@ -74,46 +75,35 @@ class _FormSidesheetPopEntryState<T extends FormViewModel>()
     debugPrint(
       '[PopEntry] _handleDismiss isDirty=${widget.formViewModel.isDirty}',
     );
-    _canPopNotifier.value = false;
+    // Ignore repeated attempts, e.g. a double-click on the cancel button
+    if (_isDismissing) return;
+    _isDismissing = true;
 
-    if (!widget.formViewModel.isDirty) {
-      await widget.formViewModel.cancel();
-      if (mounted) {
-        _schedulePop();
+    try {
+      if (widget.formViewModel.isDirty) {
+        final shouldDiscard = await showDialog<bool>(
+          context: context,
+          barrierColor: ThemeConfig.modalBarrierColor(Theme.of(context)),
+          builder: (context) => const UnsavedChangesDialog(),
+        );
+        if (shouldDiscard != true || !mounted) return;
       }
-      return;
-    }
 
-    // Dirty state logic
-    final shouldDiscard = await showDialog<bool>(
-      context: context,
-      barrierColor: ThemeConfig.modalBarrierColor(Theme.of(context)),
-      builder: (context) => const UnsavedChangesDialog(),
-    );
-
-    if (shouldDiscard == true && mounted) {
       await widget.formViewModel.cancel();
-      if (mounted) {
-        _schedulePop();
-      }
+      // Keep the side sheet on top until the next frame. Otherwise, the second
+      // click of a double-click would dismiss the page below.
+      await WidgetsBinding.instance.endOfFrame;
+      _popSidesheet();
+    } finally {
+      _isDismissing = false;
     }
   }
 
-  void _schedulePop() {
-    _canPopNotifier.value = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
-        _popCurrentRoute();
-      }
-    });
-  }
-
-  void _popCurrentRoute() {
-    final navigator = _route?.navigator;
-    if (navigator == null || !navigator.canPop()) {
-      return;
+  void _popSidesheet() {
+    final route = _route;
+    if (route != null && route.isCurrent) {
+      route.navigator?.pop();
     }
-    navigator.pop();
   }
 
   @override
