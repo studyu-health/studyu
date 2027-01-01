@@ -496,6 +496,7 @@
   "form_field_contact_email_required": "Die Studie muss eine Email-Addresse zur Kontaktaufnahme haben",
   "form_field_contact_email_email": "Bitte gib eine korrekte Email zur Kontaktaufnahme ein",
   "form_field_contact_phone": "Telefon",
+  "form_field_contact_phone_pattern": "Bitte gib eine korrekte Telefonnummer zur Kontaktaufnahme ein",
   "form_field_contact_phone_required": "Die Studie muss eine Telefonnummer zur Kontaktaufnahme haben",
   "form_field_contact_additional_info": "Zusätzliche Informationen",
   "@__________________STUDYPAGE_DESIGN_ENROLLMENT__________________": {},

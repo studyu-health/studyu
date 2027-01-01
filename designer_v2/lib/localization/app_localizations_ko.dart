@@ -1250,6 +1250,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get form_field_contact_phone => '전화번호';
 
   @override
+  String get form_field_contact_phone_pattern => '올바른 형식의 문의용 전화번호를 입력하세요.';
+
+  @override
   String get form_field_contact_phone_required => '참여자가 문의할 수 있는 전화번호를 입력하세요.';
 
   @override

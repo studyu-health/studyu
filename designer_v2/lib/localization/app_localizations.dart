@@ -2327,6 +2327,12 @@ abstract class AppLocalizations {
   /// **'Phone'**
   String get form_field_contact_phone;
 
+  /// No description provided for @form_field_contact_phone_pattern.
+  ///
+  /// In en, this message translates to:
+  /// **'Please enter a valid contact phone number'**
+  String get form_field_contact_phone_pattern;
+
   /// No description provided for @form_field_contact_phone_required.
   ///
   /// In en, this message translates to:

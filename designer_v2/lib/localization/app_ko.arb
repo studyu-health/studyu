@@ -323,6 +323,7 @@
   "form_field_contact_email_email": "올바른 형식의 문의용 이메일 주소를 입력하세요.",
   "form_field_contact_email_required": "문의용 이메일 주소를 입력하세요.",
   "form_field_contact_phone": "전화번호",
+  "form_field_contact_phone_pattern": "올바른 형식의 문의용 전화번호를 입력하세요.",
   "form_field_contact_phone_required": "참여자가 문의할 수 있는 전화번호를 입력하세요.",
   "form_field_crossover_schedule_include_baseline": "기초 관찰 기간",
   "form_field_crossover_schedule_include_baseline_label": "일정에 포함",

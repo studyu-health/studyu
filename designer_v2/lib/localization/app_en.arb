@@ -501,6 +501,7 @@
   "form_field_contact_email_required": "You must specify a contact email",
   "form_field_contact_email_email": "Please enter a valid contact email address",
   "form_field_contact_phone": "Phone",
+  "form_field_contact_phone_pattern": "Please enter a valid contact phone number",
   "form_field_contact_phone_required": "You must specify a phone number for participants to contact",
   "form_field_contact_additional_info": "Additional information",
   "@__________________STUDYPAGE_DESIGN_ENROLLMENT__________________": {},
