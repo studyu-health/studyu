@@ -15,6 +15,7 @@ import 'package:studyu_designer_v2/localization/app_localizations_en.dart';
 import 'package:studyu_designer_v2/localization/app_translation.dart';
 import 'package:studyu_designer_v2/repositories/api_client.dart';
 import 'package:studyu_designer_v2/repositories/auth_repository.dart';
+import 'package:studyu_designer_v2/repositories/model_repository_events.dart';
 import 'package:studyu_designer_v2/repositories/study_repository.dart';
 import 'package:studyu_designer_v2/routing/router.dart';
 import 'package:studyu_designer_v2/routing/router_intent.dart';
@@ -184,6 +185,7 @@ void main() {
       ..registryPublished = true
       ..resultSharing = ResultSharing.public;
     repository.upsertLocally(draft).markAsFetched();
+    when(apiClient.fetchStudy('study')).thenAnswer((_) async => draft);
     when(apiClient.saveStudy(any)).thenThrow(Exception('offline'));
 
     final launched = draft.exactDuplicate()
@@ -223,6 +225,7 @@ void main() {
     final repository = subscription.read();
     final draft = Study('study', 'me');
     repository.upsertLocally(draft).markAsFetched();
+    when(apiClient.fetchStudy('study')).thenAnswer((_) async => draft);
     final cleanup = Completer<List<StudySubject>>();
     when(apiClient.deleteParticipants(any, any))
         .thenAnswer((_) => cleanup.future);
@@ -241,6 +244,95 @@ void main() {
     final cached = repository.get(draft.id)!.model;
     expect(cached.status, StudyStatus.running);
     expect(cached.registryPublished, isTrue);
+  });
+
+  group('StudyRepository.launch', () {
+    late MockStudyUApiClient apiClient;
+    late StudyRepository repository;
+    late Study draft;
+
+    setUp(() {
+      apiClient = MockStudyUApiClient();
+      final container = ProviderContainer(
+        overrides: [
+          apiClientProvider.overrideWithValue(apiClient),
+          authRepositoryProvider.overrideWithValue(MockAuthRepository()),
+        ],
+      );
+      addTearDown(container.dispose);
+      final subscription = container.listen(
+        studyRepositoryProvider,
+        (_, _) {},
+        fireImmediately: true,
+      );
+      addTearDown(subscription.close);
+      repository = subscription.read();
+      draft = Study('study', 'me')..participation = Participation.open;
+      draft.participants = [StudySubject.fromStudy(draft, 'tester', [], null)];
+      repository.upsertLocally(draft).markAsFetched();
+      when(apiClient.deleteParticipants(any, any)).thenAnswer((_) async => []);
+      when(apiClient.saveStudy(any)).thenAnswer(
+        (invocation) async => invocation.positionalArguments.single as Study,
+      );
+    });
+
+    test('deletes the test data of a draft and launches it', () async {
+      when(apiClient.fetchStudy('study')).thenAnswer((_) async => draft);
+
+      await repository.launch(draft.exactDuplicate());
+      await pumpEventQueue();
+
+      verify(apiClient.deleteStudyInvites('study')).called(1);
+      verify(apiClient.deleteParticipants(any, argThat(hasLength(1))))
+          .called(1);
+      expect(repository.get('study')!.model.status, StudyStatus.running);
+    });
+
+    for (final status in [StudyStatus.running, StudyStatus.closed]) {
+      test('changes nothing if the study is already ${status.name}', () async {
+        final current = draft.exactDuplicate()..status = status;
+        when(apiClient.fetchStudy('study')).thenAnswer((_) async => current);
+        final update = expectLater(
+          repository.watchChanges('study'),
+          emitsThrough(isA<IsSaved<Study>>()),
+        );
+
+        await repository.launch(draft.exactDuplicate());
+        await pumpEventQueue();
+
+        verifyNever(apiClient.deleteStudyInvites(any));
+        verifyNever(apiClient.deleteParticipants(any, any));
+        verifyNever(apiClient.saveStudy(any));
+        expect(repository.get('study')!.model, same(current));
+        await update;
+      });
+    }
+
+    test('changes nothing if the status cannot be read', () async {
+      when(apiClient.fetchStudy('study')).thenThrow(Exception('offline'));
+      final errors = <Object>[];
+      final changes = repository
+          .watch('study', fetchOnSubscribe: false)
+          .listen((_) {}, onError: errors.add);
+      addTearDown(changes.cancel);
+
+      await repository.launch(draft.exactDuplicate());
+      await pumpEventQueue();
+
+      expect(errors, isNotEmpty);
+      verifyNever(apiClient.deleteStudyInvites(any));
+      verifyNever(apiClient.deleteParticipants(any, any));
+      verifyNever(apiClient.saveStudy(any));
+    });
+
+    test('launches a study that was never saved', () async {
+      repository.get('study')!.isLocalOnly = true;
+
+      await repository.launch(draft.exactDuplicate());
+      await pumpEventQueue();
+
+      verify(apiClient.saveStudy(any)).called(1);
+    });
   });
 
   group('StudyRepository.close', () {
