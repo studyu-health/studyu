@@ -71,7 +71,7 @@ List<Tuple<AbstractControl, String>> _collectValidationErrorMessages(
     // Note: this is needed as the [AbstractControl.errors] object is a
     // nested JSON with the same structure as [AbstractControl.value].
     // If the given [control] is not a leaf in the form control tree structure
-    // (i.e. a [FormGroup]), we want to skip these intermediary path
+    // (i.e. a [FormGroup] or [FormArray]), we want to skip these intermediary path
     // descriptors & collect the error at the child control instead where we
     // can resolve its validation error message correctly.
     if (control is FormGroup) {
@@ -79,6 +79,10 @@ List<Tuple<AbstractControl, String>> _collectValidationErrorMessages(
       if (isChildError) {
         continue;
       }
+    }
+    // A [FormArray] uses the index of the child control as the key
+    if (control is FormArray && int.tryParse(error.key) != null) {
+      continue;
     }
 
     final validationMessageFunc = control.validationMessages[error.key];
