@@ -48,10 +48,29 @@ class MeasurementSurveyFormViewModel({
 
   @override
   FormValidationConfigSet get sharedValidationConfig => {
-    StudyFormValidationSet.draft: [titleRequired, atLeastOneQuestion],
-    StudyFormValidationSet.publish: [titleRequired, atLeastOneQuestion],
-    StudyFormValidationSet.test: [titleRequired, atLeastOneQuestion],
+    StudyFormValidationSet.draft: [
+      titleRequired,
+      atLeastOneQuestion,
+      scheduleTimesValid,
+    ],
+    StudyFormValidationSet.publish: [
+      titleRequired,
+      atLeastOneQuestion,
+      scheduleTimesValid,
+    ],
+    StudyFormValidationSet.test: [
+      titleRequired,
+      atLeastOneQuestion,
+      scheduleTimesValid,
+    ],
   };
+
+  // The form drops its own validators when a validation set is applied
+  FormControlValidation get scheduleTimesValid => FormControlValidation(
+    control: form,
+    validators: [scheduleValidator],
+    validationMessages: {},
+  );
 
   FormControlValidation get titleRequired => FormControlValidation(
     control: surveyTitleControl,
