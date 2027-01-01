@@ -231,6 +231,13 @@ class MockStudyRepository extends _i1.Mock implements _i9.StudyRepository {
   ) as _i13.Future<void>);
 
   @override
+  _i13.Future<void> saveDesign(_i5.Study? study) => (super.noSuchMethod(
+    Invocation.method(#saveDesign, [study]),
+    returnValue: _i13.Future<void>.value(),
+    returnValueForMissingStub: _i13.Future<void>.value(),
+  ) as _i13.Future<void>);
+
+  @override
   _i13.Future<void> saveSettings(_i5.Study? study) => (super.noSuchMethod(
     Invocation.method(#saveSettings, [study]),
     returnValue: _i13.Future<void>.value(),
@@ -293,6 +300,20 @@ class MockStudyRepository extends _i1.Mock implements _i9.StudyRepository {
       ),
     ),
   ) as _i13.Future<_i6.StudiesPage>);
+
+  @override
+  List<_i4.WrappedModel<_i5.Study>> upsertAllLocally(
+    List<_i5.Study>? newModels, {
+    bool? emitUpdate = false,
+  }) => (super.noSuchMethod(
+    Invocation.method(
+      #upsertAllLocally,
+      [newModels],
+      {#emitUpdate: emitUpdate},
+    ),
+    returnValue: <_i4.WrappedModel<_i5.Study>>[],
+    returnValueForMissingStub: <_i4.WrappedModel<_i5.Study>>[],
+  ) as List<_i4.WrappedModel<_i5.Study>>);
 
   @override
   _i13.Future<List<_i5.Study>> fetchPinned(Set<String>? pinnedIds) =>
@@ -446,20 +467,6 @@ class MockStudyRepository extends _i1.Mock implements _i9.StudyRepository {
       Invocation.method(#upsertLocally, [newModel], {#emitUpdate: emitUpdate}),
     ),
   ) as _i4.WrappedModel<_i5.Study>);
-
-  @override
-  List<_i4.WrappedModel<_i5.Study>> upsertAllLocally(
-    List<_i5.Study>? newModels, {
-    bool? emitUpdate = false,
-  }) => (super.noSuchMethod(
-    Invocation.method(
-      #upsertAllLocally,
-      [newModels],
-      {#emitUpdate: emitUpdate},
-    ),
-    returnValue: <_i4.WrappedModel<_i5.Study>>[],
-    returnValueForMissingStub: <_i4.WrappedModel<_i5.Study>>[],
-  ) as List<_i4.WrappedModel<_i5.Study>>);
 
   @override
   void emitUpdate() => super.noSuchMethod(

@@ -27,6 +27,10 @@ abstract class IStudyRepository() implements ModelRepository<Study> {
   Future<void> launch(Study study);
   Future<void> deleteParticipants(Study study);
   Future<void> close(Study study);
+
+  /// Saves [study] without its settings (see [saveSettings]), because the
+  /// Design pages can contain old values of them.
+  Future<void> saveDesign(Study study);
   Future<void> saveSettings(Study study);
   // Future<void> deleteProgress(Study study);
 

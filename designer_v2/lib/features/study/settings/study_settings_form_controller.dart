@@ -1,3 +1,4 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:reactive_forms/reactive_forms.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:studyu_core/core.dart';
@@ -42,7 +43,9 @@ class StudySettingsFormViewModel({
 
   @override
   Study buildFormData() {
-    final study = formData!.exactDuplicate();
+    // An autosave can change the study while the dialog is open
+    final currentStudy = studyRepository.get(formData!.id)?.model ?? formData!;
+    final study = currentStudy.exactDuplicate();
 
     study.registryPublished = isPublishedToRegistryControl.value!;
     study.resultSharing = (isPublishedToRegistryResultsControl.value!)
@@ -83,7 +86,12 @@ class StudySettingsFormViewModel({
 /// before the [StudyController]'s [Study] is available (see also: [AsyncValue])
 @riverpod
 StudySettingsFormViewModel studySettingsFormViewModel(Ref ref, String studyId) {
-  final state = ref.watch(studyControllerProvider(studyId));
+  // Keep the same form while the dialog is open. The switches stay bound to the
+  // first form, so changes would be lost if an autosave replaced it.
+  ref.watch(
+    studyControllerProvider(studyId).select((state) => state.studyValue?.id),
+  );
+  final state = ref.read(studyControllerProvider(studyId));
   final formViewModel = StudySettingsFormViewModel(
     studyRepository: ref.watch(studyRepositoryProvider),
     initialStudy: state.studyValueRequired,
