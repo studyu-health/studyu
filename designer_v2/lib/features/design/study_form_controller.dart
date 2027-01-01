@@ -170,10 +170,18 @@ class StudyFormViewModel({
 
   Future _applyAndSaveSubform(IStudyFormData subformData) {
     studyDirtyCopy ??= formData!.exactDuplicate();
+    // [formData] can contain old settings. They are not saved, but keep the
+    // current ones in the cache until the save is complete.
+    final currentStudy = studyRepository.get(formData!.id)?.model;
+    if (currentStudy != null) {
+      studyDirtyCopy!
+        ..registryPublished = currentStudy.registryPublished
+        ..resultSharing = currentStudy.resultSharing;
+    }
     subformData.apply(studyDirtyCopy!);
     // Flush the on-write study copy to the repository and clear it
     return studyRepository
-        .save(studyDirtyCopy!)
+        .saveDesign(studyDirtyCopy!)
         .then((study) => studyDirtyCopy = null);
   }
 }

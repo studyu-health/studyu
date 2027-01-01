@@ -354,7 +354,7 @@ void main() {
       ..registryPublished = false
       ..resultSharing = ResultSharing.private;
 
-    for (final status in [StudyStatus.running, StudyStatus.closed]) {
+    for (final status in StudyStatus.values) {
       test('writes only the settings of a ${status.name} study', () async {
         final study = cachedStudy(status);
 
@@ -378,8 +378,9 @@ void main() {
       });
     }
 
-    test('writes the full study while it is a draft', () async {
+    test('writes a new draft completely', () async {
       final study = cachedStudy(StudyStatus.draft);
+      repository.get(study.id)!.isLocalOnly = true;
 
       await repository.saveSettings(unpublished(study));
       await pumpEventQueue();

@@ -133,15 +133,28 @@ class StudyRepository({
     );
   }
 
+  static const _settingsColumns = ['registry_published', 'result_sharing'];
+
   @override
-  Future<void> saveSettings(Study study) {
-    if (study.status == StudyStatus.draft) return save(study);
+  Future<void> saveDesign(Study study) {
+    // A new study has no row to update yet
+    if (get(study.id)?.isLocalOnly ?? true) return save(study);
     return save(
       study,
-      persist: (study) => apiClient.updateStudyColumns(study, [
-        'registry_published',
-        'result_sharing',
-      ]),
+      persist: (study) => apiClient.updateStudyColumns(
+        study,
+        study.toJson().keys.toSet().difference({..._settingsColumns}).toList(),
+      ),
+    );
+  }
+
+  @override
+  Future<void> saveSettings(Study study) {
+    // A new study has no row to update yet
+    if (get(study.id)?.isLocalOnly ?? true) return save(study);
+    return save(
+      study,
+      persist: (study) => apiClient.updateStudyColumns(study, _settingsColumns),
     );
   }
 

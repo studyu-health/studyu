@@ -87,7 +87,7 @@ final class StudySettingsFormViewModelProvider
 }
 
 String _$studySettingsFormViewModelHash() =>
-    r'55e809cbdc32d665203afa436e11046be1b6acd6';
+    r'36444f5853944c4aa43767918ea8c1d9982816b4';
 
 /// Provides the [FormViewModel] responsible for managing the study settings.
 ///
