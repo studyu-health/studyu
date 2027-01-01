@@ -39,7 +39,10 @@ extension StudyMonitoringX on Study {
   }) {
     // Generate the ordered list of intervention IDs and exclude baseline
     final interventionOrder = schedule
-        .generateInterventionIdsInOrder(participant.selectedInterventionIds)
+        .generateInterventionIdsInOrder(
+          participant.selectedInterventionIds,
+          randomSeed: participant.id,
+        )
         .where((id) => id != Study.baselineID)
         .toList();
 
@@ -105,7 +108,10 @@ extension StudyMonitoringX on Study {
       final completedTasksPerDay = <Set<String>>[];
 
       final interventionOrder = schedule
-          .generateInterventionIdsInOrder(participant.selectedInterventionIds)
+          .generateInterventionIdsInOrder(
+            participant.selectedInterventionIds,
+            randomSeed: participant.id,
+          )
           .toList();
 
       for (int day = 0; day < currentDayOfStudy; day++) {

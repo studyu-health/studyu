@@ -1,5 +1,6 @@
 import 'package:json_annotation/json_annotation.dart';
 import 'package:studyu_core/core.dart';
+import 'package:uuid/uuid.dart';
 
 part 'study_schedule.g.dart';
 
@@ -14,6 +15,12 @@ class StudySchedule({
   int phaseDuration = 7;
   bool includeBaseline = true;
   PhaseSequence sequence = PhaseSequence.alternating;
+
+  // The result for each cycle depends only on the seed and the cycle number.
+  // Thus these values stay correct when other schedule settings change.
+  String? _reversedCyclesSeed;
+  final Map<int, bool> _reversedCycles = {};
+
   factory fromJson(Map<String, dynamic> json) => _$StudyScheduleFromJson(json);
   Map<String, dynamic> toJson() => _$StudyScheduleToJson(this);
 
@@ -30,31 +37,45 @@ class StudySchedule({
 
   int get baselineLength => includeBaseline ? phaseDuration : 0;
 
-  List<int> generateWith(int firstIntervention) {
+  /// Returns the order of the interventions, without the baseline.
+  ///
+  /// [randomSeed] selects the order for [PhaseSequence.randomized]. The same
+  /// seed always gives the same order.
+  List<int> generateWith(int firstIntervention, {String randomSeed = ''}) {
     final cycles = Iterable<int>.generate(numberOfCycles);
     final phases = cycles
-        .expand((cycle) => _generateCycle(firstIntervention, cycle))
+        .expand((cycle) => _generateCycle(firstIntervention, cycle, randomSeed))
         .toList();
     return phases;
   }
 
-  List<String> generateInterventionIdsInOrder(List<String> interventionsIds) {
+  /// Returns the intervention for each phase, with the baseline first.
+  ///
+  /// Pass the ID of the [StudySubject] as [randomSeed], so that all clients
+  /// calculate the same order for a participant.
+  List<String> generateInterventionIdsInOrder(
+    List<String> interventionsIds, {
+    required String randomSeed,
+  }) {
     return [
       if (includeBaseline) Study.baselineID,
-      ...generateWith(0).map<String>((int index) => interventionsIds[index]),
+      ...generateWith(
+        0,
+        randomSeed: randomSeed,
+      ).map<String>((int index) => interventionsIds[index]),
     ];
   }
 
   int _nextIntervention(int index) => (index + 1) % numberOfInterventions;
 
-  List<int> _generateCycle(int first, int cycle) {
+  List<int> _generateCycle(int first, int cycle, String randomSeed) {
     switch (sequence) {
       case PhaseSequence.alternating:
         return _generateAlternatingCycle(first, cycle);
       case PhaseSequence.counterBalanced:
         return _generateCounterBalancedCycle(first, cycle);
       case PhaseSequence.randomized:
-        return _generateRandomizedCycle(first, cycle);
+        return _generateRandomizedCycle(first, cycle, randomSeed);
       case PhaseSequence.customized:
         return _generateCustomizedCycle(cycle);
     }
@@ -72,10 +93,30 @@ class StudySchedule({
     return shift == 0 ? baseSequence : baseSequence.reversed.toList();
   }
 
-  List<int> _generateRandomizedCycle(int first, int cycle) {
+  List<int> _generateRandomizedCycle(int first, int cycle, String randomSeed) {
     final phase = [first, _nextIntervention(first)];
-    if (cycle > 0) phase.shuffle();
-    return phase;
+    if (cycle == 0) return phase;
+    return _isCycleReversed(cycle, randomSeed)
+        ? phase.reversed.toList()
+        : phase;
+  }
+
+  bool _isCycleReversed(int cycle, String randomSeed) {
+    if (_reversedCyclesSeed != randomSeed) {
+      _reversedCyclesSeed = randomSeed;
+      _reversedCycles.clear();
+    }
+    return _reversedCycles[cycle] ??= _calculateCycleReversed(
+      cycle,
+      randomSeed,
+    );
+  }
+
+  bool _calculateCycleReversed(int cycle, String randomSeed) {
+    // Do not use Random(seed): its values can change between Dart versions.
+    // Do not change this calculation: it sets the order for active participants.
+    final hash = const Uuid().v5(Namespace.oid.value, '$randomSeed:$cycle');
+    return int.parse(hash[0], radix: 16).isOdd;
   }
 
   List<int> _generateCustomizedCycle(int cycle) {

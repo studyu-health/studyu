@@ -121,6 +121,84 @@ void main() {
     group('Randomized Phase Sequence', () {
       setUp(() => schedule.sequence = PhaseSequence.randomized);
       includeCommonRequirements();
+
+      test('returns the same order each time for one seed', () {
+        schedule.numberOfCycles = 20;
+        final first = schedule.generateWith(0, randomSeed: 'subject');
+
+        for (var i = 0; i < 20; i++) {
+          expect(schedule.generateWith(0, randomSeed: 'subject'), first);
+        }
+      });
+
+      test('keeps the released order for a known participant', () {
+        schedule.numberOfCycles = 8;
+
+        // A failure here means that active participants get a new order.
+        expect(
+          schedule.generateWith(
+            0,
+            randomSeed: '7f0c4f5e-2f0b-4d57-9a53-0f6f3a1f7c11',
+          ),
+          [0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 0, 1, 1, 0, 1, 0],
+        );
+      });
+
+      test('keeps the earlier cycles when cycles are added', () {
+        schedule.numberOfCycles = 4;
+        final short = schedule.generateWith(0, randomSeed: 'subject');
+        schedule.numberOfCycles = 8;
+        final long = schedule.generateWith(0, randomSeed: 'subject');
+
+        expect(long.take(short.length), short);
+      });
+
+      test('does not reuse an old order after a change', () {
+        List<int> fresh(int cycles, String seed) =>
+            (StudySchedule()
+                  ..sequence = PhaseSequence.randomized
+                  ..numberOfCycles = cycles)
+                .generateWith(0, randomSeed: seed);
+        final orderA = fresh(12, 'subject-a');
+        final orderB = fresh(12, 'subject-b');
+        expect(orderA, isNot(orderB));
+
+        schedule.numberOfCycles = 12;
+        expect(schedule.generateWith(0, randomSeed: 'subject-a'), orderA);
+        expect(schedule.generateWith(0, randomSeed: 'subject-b'), orderB);
+        expect(schedule.generateWith(0, randomSeed: 'subject-a'), orderA);
+        expect(
+          schedule.generateWith(1, randomSeed: 'subject-a'),
+          orderA.map((i) => 1 - i),
+        );
+
+        schedule.numberOfCycles = 3;
+        expect(
+          schedule.generateWith(0, randomSeed: 'subject-a'),
+          orderA.take(6),
+        );
+        schedule.sequence = PhaseSequence.alternating;
+        expect(schedule.generateWith(0, randomSeed: 'subject-a'), [
+          0, 1, 0, 1, 0, 1, //
+        ]);
+      });
+
+      test('uses both orders in about half of the later cycles', () {
+        schedule.numberOfCycles = 5;
+        final reversedPerCycle = List.filled(5, 0);
+        for (var seed = 0; seed < 1000; seed++) {
+          final order = schedule.generateWith(0, randomSeed: 'subject-$seed');
+          for (var cycle = 0; cycle < 5; cycle++) {
+            reversedPerCycle[cycle] += order[cycle * 2];
+          }
+        }
+
+        expect(reversedPerCycle.first, 0);
+        expect(
+          reversedPerCycle.skip(1),
+          everyElement(inInclusiveRange(430, 570)),
+        );
+      });
     });
   });
 }
