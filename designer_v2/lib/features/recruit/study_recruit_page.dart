@@ -380,9 +380,6 @@ class const StudyRecruitScreen(super.studyId, {super.key})
         text: formViewModel.formMode == FormMode.edit
             ? tr.dialog_close
             : tr.dialog_cancel,
-        onPressed: () => formViewModel.cancel().then((_) {
-          if (context.mounted) Navigator.maybePop(context);
-        }),
       ),
       ReactiveFormConsumer(
         builder: (context, form, child) {
