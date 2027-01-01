@@ -1305,6 +1305,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get form_field_contact_phone => 'Telefon';
 
   @override
+  String get form_field_contact_phone_pattern =>
+      'Bitte gib eine korrekte Telefonnummer zur Kontaktaufnahme ein';
+
+  @override
   String get form_field_contact_phone_required =>
       'Die Studie muss eine Telefonnummer zur Kontaktaufnahme haben';
 

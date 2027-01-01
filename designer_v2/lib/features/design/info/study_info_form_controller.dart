@@ -27,7 +27,7 @@ class StudyInfoFormViewModel({
   // Touched, so that errors still show after an autosave reloads the form
   final FormControl<String> emailControl = FormControl(touched: true);
   final FormControl<String> websiteControl = FormControl(touched: true);
-  final FormControl<String> phoneControl = FormControl();
+  final FormControl<String> phoneControl = FormControl(touched: true);
   final FormControl<String> additionalInfoControl = FormControl();
 
   @override
@@ -96,8 +96,12 @@ class StudyInfoFormViewModel({
 
   @override
   FormValidationConfigSet get sharedValidationConfig => {
-    // TODO phoneFormat
-    StudyFormValidationSet.draft: [titleRequired, emailFormat, websiteFormat],
+    StudyFormValidationSet.draft: [
+      titleRequired,
+      emailFormat,
+      phoneFormat,
+      websiteFormat,
+    ],
     StudyFormValidationSet.publish: [
       titleRequired,
       descriptionRequired,
@@ -109,6 +113,7 @@ class StudyInfoFormViewModel({
       emailRequired,
       phoneRequired,
       emailFormat,
+      phoneFormat,
       websiteFormat,
     ],
     StudyFormValidationSet.test: [titleRequired],
@@ -187,6 +192,13 @@ class StudyInfoFormViewModel({
     control: emailControl,
     validators: [Validators.email],
     validationMessages: {'email': (error) => tr.form_field_contact_email_email},
+  );
+  FormControlValidation get phoneFormat => FormControlValidation(
+    control: phoneControl,
+    validators: [Validators.pattern(Patterns.phone)],
+    validationMessages: {
+      'pattern': (error) => tr.form_field_contact_phone_pattern,
+    },
   );
   FormControlValidation get websiteFormat => FormControlValidation(
     control: websiteControl,

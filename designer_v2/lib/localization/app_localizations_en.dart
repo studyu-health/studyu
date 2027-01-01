@@ -1293,6 +1293,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get form_field_contact_phone => 'Phone';
 
   @override
+  String get form_field_contact_phone_pattern =>
+      'Please enter a valid contact phone number';
+
+  @override
   String get form_field_contact_phone_required =>
       'You must specify a phone number for participants to contact';
 

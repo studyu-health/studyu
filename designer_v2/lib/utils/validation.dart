@@ -60,4 +60,13 @@ class Patterns() {
       r"^[a-zA-Z0-9.a-zA-Z0-9.!#$%&'*+-/=?^_`{|}~]+@[a-zA-Z0-9]+\.[a-zA-Z]+";
   static const url =
       r'[-a-zA-Z0-9@:%._\+~#=]{1,256}\.[a-zA-Z0-9()]{1,6}\b([-a-zA-Z0-9()@:%_\+.~#?&//=]*)';
+
+  /// At least three digits, with common separators and an optional extension,
+  /// for example `+49 (0)331 5509-0`, `555-0100 ext. 12` or `02-312-3456 내선 12`
+  static final phone = RegExp(
+    r'^[\s(]*\+?([\s().\-\u2010-\u2015\u2212/]*[0-9]){3,}'
+    r'[\s().\-\u2010-\u2015\u2212/]*'
+    r'((ext(ension)?\.?|x|#|durchwahl|dw\.?|내선)\s*[0-9]+\s*)?$',
+    caseSensitive: false,
+  );
 }

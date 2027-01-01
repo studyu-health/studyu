@@ -74,7 +74,7 @@ void main() {
     expect(formViewModel.buildFormData().iconName, 'legacyIcon');
   });
 
-  group('with an invalid contact email and website', () {
+  group('with invalid contact details', () {
     StudyInfoFormViewModel invalidFormViewModel(
       StudyFormValidationSet validationSet, {
       _FakeDelegate? delegate,
@@ -89,6 +89,7 @@ void main() {
         )
         ..emailControl.value = 'not-an-email'
         ..websiteControl.value = 'not a website'
+        ..phoneControl.value = 'not a phone number'
         ..descriptionControl.value = 'New description';
     }
 
@@ -104,11 +105,14 @@ void main() {
       final saved = delegate.saved.single;
       expect(saved.description, 'New description');
       expect(saved.contactInfoFormData.email, 'not-an-email');
+      expect(saved.contactInfoFormData.phone, 'not a phone number');
       expect(formViewModel.emailControl.hasErrors, isTrue);
       expect(formViewModel.websiteControl.hasErrors, isTrue);
+      expect(formViewModel.phoneControl.hasErrors, isTrue);
       // Fields show their errors only when they are touched
       expect(formViewModel.emailControl.touched, isTrue);
       expect(formViewModel.websiteControl.touched, isTrue);
+      expect(formViewModel.phoneControl.touched, isTrue);
     });
 
     test('a draft without a title is not saved', () async {
@@ -133,7 +137,29 @@ void main() {
       expect(formViewModel.isValid, isFalse);
       expect(formViewModel.emailControl.hasError('email'), isTrue);
       expect(formViewModel.websiteControl.hasError('pattern'), isTrue);
+      expect(formViewModel.phoneControl.hasError('pattern'), isTrue);
     });
+  });
+
+  test('an empty or valid phone number has no format error in a draft', () {
+    final study = _studyWithIcon('');
+    final formViewModel = StudyInfoFormViewModel(
+      study: study,
+      autosave: false,
+      validationSet: StudyFormValidationSet.draft,
+      formData: StudyInfoFormData.fromStudy(study),
+    )..phoneControl.value = '1';
+    expect(formViewModel.phoneControl.hasErrors, isTrue);
+
+    formViewModel.phoneControl.value = '';
+    expect(formViewModel.phoneControl.hasErrors, isFalse);
+
+    formViewModel.phoneControl.value = 'not a phone number';
+    expect(formViewModel.phoneControl.hasErrors, isTrue);
+
+    formViewModel.phoneControl.value = '+49 (0)331 5509-0';
+    expect(formViewModel.phoneControl.hasErrors, isFalse);
+    expect(formViewModel.isValid, isTrue);
   });
 }
 
