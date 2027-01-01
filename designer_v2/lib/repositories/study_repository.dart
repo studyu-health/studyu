@@ -126,7 +126,23 @@ class StudyRepository({
     }
 
     final closedStudy = study.exactDuplicate()..status = StudyStatus.closed;
-    await save(closedStudy, runOptimistically: false);
+    await save(
+      closedStudy,
+      runOptimistically: false,
+      persist: (study) => apiClient.updateStudyColumns(study, ['status']),
+    );
+  }
+
+  @override
+  Future<void> saveSettings(Study study) {
+    if (study.status == StudyStatus.draft) return save(study);
+    return save(
+      study,
+      persist: (study) => apiClient.updateStudyColumns(study, [
+        'registry_published',
+        'result_sharing',
+      ]),
+    );
   }
 
   @override

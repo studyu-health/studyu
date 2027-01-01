@@ -231,6 +231,13 @@ class MockStudyRepository extends _i1.Mock implements _i9.StudyRepository {
   ) as _i13.Future<void>);
 
   @override
+  _i13.Future<void> saveSettings(_i5.Study? study) => (super.noSuchMethod(
+    Invocation.method(#saveSettings, [study]),
+    returnValue: _i13.Future<void>.value(),
+    returnValueForMissingStub: _i13.Future<void>.value(),
+  ) as _i13.Future<void>);
+
+  @override
   _i13.Future<_i6.StudiesPage> fetchPage({
     required int? offset,
     required int? limit,
@@ -348,8 +355,13 @@ class MockStudyRepository extends _i1.Mock implements _i9.StudyRepository {
   _i13.Future<_i4.WrappedModel<_i5.Study>?> save(
     _i5.Study? model, {
     bool? runOptimistically = true,
+    _i13.Future<_i5.Study> Function(_i5.Study)? persist,
   }) => (super.noSuchMethod(
-    Invocation.method(#save, [model], {#runOptimistically: runOptimistically}),
+    Invocation.method(
+      #save,
+      [model],
+      {#runOptimistically: runOptimistically, #persist: persist},
+    ),
     returnValue: _i13.Future<_i4.WrappedModel<_i5.Study>?>.value(),
     returnValueForMissingStub:
         _i13.Future<_i4.WrappedModel<_i5.Study>?>.value(),

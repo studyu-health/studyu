@@ -70,7 +70,7 @@ class StudySettingsFormViewModel({
   @override
   Future save() {
     final study = buildFormData();
-    return studyRepository.save(study);
+    return studyRepository.saveSettings(study);
   }
 
   @override

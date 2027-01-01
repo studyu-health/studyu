@@ -189,13 +189,16 @@ void main() {
     final launched = draft.exactDuplicate()
       ..registryPublished = false
       ..resultSharing = ResultSharing.private;
-    try {
-      await repository.launch(launched);
-    } catch (_) {
-      // Only the cached draft matters here
-    }
+    final errors = <Object>[];
+    final changes = repository
+        .watch(draft.id, fetchOnSubscribe: false)
+        .listen((_) {}, onError: errors.add);
+    addTearDown(changes.cancel);
+    await repository.launch(launched);
     await pumpEventQueue();
 
+    verify(apiClient.saveStudy(any)).called(1);
+    expect(errors, isNotEmpty);
     final cached = repository.get(draft.id)!.model;
     expect(cached.status, StudyStatus.draft);
     expect(cached.registryPublished, isTrue);
@@ -270,8 +273,8 @@ void main() {
     test('waits for persistence before updating the cached study', () async {
       final persistence = Completer<Study>();
       late Study persistedStudy;
-      when(apiClient.saveStudy(any)).thenAnswer((invocation) {
-        persistedStudy = invocation.positionalArguments.single as Study;
+      when(apiClient.updateStudyColumns(any, any)).thenAnswer((invocation) {
+        persistedStudy = invocation.positionalArguments.first as Study;
         return persistence.future;
       });
 
@@ -288,13 +291,101 @@ void main() {
       expect(repository.get(study.id)!.model.status, StudyStatus.closed);
     });
 
+    test('writes only the status', () async {
+      when(apiClient.updateStudyColumns(any, any)).thenAnswer(
+        (invocation) async => invocation.positionalArguments.first as Study,
+      );
+
+      await repository.close(study);
+
+      verify(apiClient.updateStudyColumns(any, ['status'])).called(1);
+      verifyNever(apiClient.saveStudy(any));
+    });
+
     test('failed persistence leaves the cached study unchanged', () async {
-      when(apiClient.saveStudy(any)).thenThrow(StateError('save failed'));
+      when(apiClient.updateStudyColumns(any, any))
+          .thenThrow(StateError('save failed'));
 
       await expectLater(repository.close(study), throwsA(isA<StateError>()));
 
       expect(study.status, StudyStatus.running);
       expect(repository.get(study.id)!.model.status, StudyStatus.running);
+    });
+  });
+
+  group('StudyRepository.saveSettings', () {
+    late MockStudyUApiClient apiClient;
+    late StudyRepository repository;
+
+    setUp(() {
+      apiClient = MockStudyUApiClient();
+      final container = ProviderContainer(
+        overrides: [
+          apiClientProvider.overrideWithValue(apiClient),
+          authRepositoryProvider.overrideWithValue(MockAuthRepository()),
+        ],
+      );
+      addTearDown(container.dispose);
+      final subscription = container.listen(
+        studyRepositoryProvider,
+        (_, _) {},
+        fireImmediately: true,
+      );
+      addTearDown(subscription.close);
+      repository = subscription.read();
+      when(apiClient.saveStudy(any)).thenAnswer(
+        (invocation) async => invocation.positionalArguments.single as Study,
+      );
+      when(apiClient.updateStudyColumns(any, any)).thenAnswer(
+        (invocation) async => invocation.positionalArguments.first as Study,
+      );
+    });
+
+    Study cachedStudy(StudyStatus status) {
+      final study = Study('study', 'me')
+        ..status = status
+        ..registryPublished = true
+        ..resultSharing = ResultSharing.public;
+      repository.upsertLocally(study).markAsFetched();
+      return study;
+    }
+
+    Study unpublished(Study study) => study.exactDuplicate()
+      ..registryPublished = false
+      ..resultSharing = ResultSharing.private;
+
+    for (final status in [StudyStatus.running, StudyStatus.closed]) {
+      test('writes only the settings of a ${status.name} study', () async {
+        final study = cachedStudy(status);
+
+        await repository.saveSettings(unpublished(study));
+        await pumpEventQueue();
+
+        final persisted =
+            verify(
+                  apiClient.updateStudyColumns(captureAny, [
+                    'registry_published',
+                    'result_sharing',
+                  ]),
+                ).captured.single
+                as Study;
+        expect(persisted.registryPublished, isFalse);
+        expect(persisted.resultSharing, ResultSharing.private);
+        verifyNever(apiClient.saveStudy(any));
+        final cached = repository.get(study.id)!.model;
+        expect(cached.registryPublished, isFalse);
+        expect(cached.status, status);
+      });
+    }
+
+    test('writes the full study while it is a draft', () async {
+      final study = cachedStudy(StudyStatus.draft);
+
+      await repository.saveSettings(unpublished(study));
+      await pumpEventQueue();
+
+      verify(apiClient.saveStudy(any)).called(1);
+      verifyNever(apiClient.updateStudyColumns(any, any));
     });
   });
 }

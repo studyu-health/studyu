@@ -329,6 +329,26 @@ class MockStudyUApiClient extends _i1.Mock implements _i13.StudyUApiClient {
   ) as _i5.Future<_i4.Study>);
 
   @override
+  _i5.Future<_i4.Study> updateStudyColumns(
+    _i4.Study? study,
+    List<String>? columns,
+  ) => (super.noSuchMethod(
+    Invocation.method(#updateStudyColumns, [study, columns]),
+    returnValue: _i5.Future<_i4.Study>.value(
+      _FakeStudy_2(
+        this,
+        Invocation.method(#updateStudyColumns, [study, columns]),
+      ),
+    ),
+    returnValueForMissingStub: _i5.Future<_i4.Study>.value(
+      _FakeStudy_2(
+        this,
+        Invocation.method(#updateStudyColumns, [study, columns]),
+      ),
+    ),
+  ) as _i5.Future<_i4.Study>);
+
+  @override
   _i5.Future<_i4.StudyInvite> fetchStudyInvite(
     String? code,
   ) => (super.noSuchMethod(
