@@ -403,8 +403,11 @@ abstract class FormViewModel<T>({
     formMode = FormMode.readonly;
   }
 
+  /// Whether [save] accepts the current values of the [form]
+  bool get canSave => isValid;
+
   Future save() async {
-    if (!form.valid) {
+    if (!canSave) {
       throw FormInvalidException();
     }
 

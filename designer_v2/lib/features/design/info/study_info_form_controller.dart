@@ -24,8 +24,9 @@ class StudyInfoFormViewModel({
   final FormControl<String> reviewBoardControl = FormControl();
   final FormControl<String> reviewBoardNumberControl = FormControl();
   final FormControl<String> researchersControl = FormControl();
-  final FormControl<String> emailControl = FormControl();
-  final FormControl<String> websiteControl = FormControl();
+  // Touched, so that errors still show after an autosave reloads the form
+  final FormControl<String> emailControl = FormControl(touched: true);
+  final FormControl<String> websiteControl = FormControl(touched: true);
   final FormControl<String> phoneControl = FormControl();
   final FormControl<String> additionalInfoControl = FormControl();
 
@@ -87,6 +88,11 @@ class StudyInfoFormViewModel({
   Map<FormMode, String> get titles => throw UnimplementedError(); // unused
 
   // - Validation
+
+  /// A draft can have contact details with an invalid format. Otherwise, one
+  /// of them would prevent the autosave of all other fields.
+  @override
+  bool get canSave => titleControl.valid;
 
   @override
   FormValidationConfigSet get sharedValidationConfig => {
