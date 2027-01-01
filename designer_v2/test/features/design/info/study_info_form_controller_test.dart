@@ -5,6 +5,7 @@ import 'package:studyu_designer_v2/common_views/icon_picker.dart';
 import 'package:studyu_designer_v2/features/design/info/study_info_form_controller.dart';
 import 'package:studyu_designer_v2/features/design/info/study_info_form_data.dart';
 import 'package:studyu_designer_v2/features/design/study_form_validation.dart';
+import 'package:studyu_designer_v2/features/forms/form_view_model.dart';
 import 'package:studyu_designer_v2/localization/app_localizations_en.dart';
 import 'package:studyu_designer_v2/localization/app_translation.dart';
 
@@ -72,6 +73,82 @@ void main() {
     expect(formViewModel.iconControl.value?.name, 'legacyIcon');
     expect(formViewModel.buildFormData().iconName, 'legacyIcon');
   });
+
+  group('with an invalid contact email and website', () {
+    StudyInfoFormViewModel invalidFormViewModel(
+      StudyFormValidationSet validationSet, {
+      _FakeDelegate? delegate,
+    }) {
+      final study = _studyWithIcon('');
+      return StudyInfoFormViewModel(
+          study: study,
+          autosave: false,
+          delegate: delegate,
+          validationSet: validationSet,
+          formData: StudyInfoFormData.fromStudy(study),
+        )
+        ..emailControl.value = 'not-an-email'
+        ..websiteControl.value = 'not a website'
+        ..descriptionControl.value = 'New description';
+    }
+
+    test('a draft saves all fields and keeps the errors', () async {
+      final delegate = _FakeDelegate();
+      final formViewModel = invalidFormViewModel(
+        StudyFormValidationSet.draft,
+        delegate: delegate,
+      );
+
+      await formViewModel.save();
+
+      final saved = delegate.saved.single;
+      expect(saved.description, 'New description');
+      expect(saved.contactInfoFormData.email, 'not-an-email');
+      expect(formViewModel.emailControl.hasErrors, isTrue);
+      expect(formViewModel.websiteControl.hasErrors, isTrue);
+      // Fields show their errors only when they are touched
+      expect(formViewModel.emailControl.touched, isTrue);
+      expect(formViewModel.websiteControl.touched, isTrue);
+    });
+
+    test('a draft without a title is not saved', () async {
+      final delegate = _FakeDelegate();
+      final formViewModel = invalidFormViewModel(
+        StudyFormValidationSet.draft,
+        delegate: delegate,
+      )..titleControl.value = '';
+
+      await expectLater(
+        formViewModel.save(),
+        throwsA(isA<FormInvalidException>()),
+      );
+      expect(delegate.saved, isEmpty);
+    });
+
+    test('a study cannot be launched', () {
+      final formViewModel = invalidFormViewModel(
+        StudyFormValidationSet.publish,
+      );
+
+      expect(formViewModel.isValid, isFalse);
+      expect(formViewModel.emailControl.hasError('email'), isTrue);
+      expect(formViewModel.websiteControl.hasError('pattern'), isTrue);
+    });
+  });
+}
+
+class _FakeDelegate()
+    implements IFormViewModelDelegate<StudyInfoFormViewModel> {
+  final saved = <StudyInfoFormData>[];
+
+  @override
+  Future<void> onSave(
+    StudyInfoFormViewModel formViewModel,
+    FormMode prevFormMode,
+  ) async => saved.add(formViewModel.formData!);
+
+  @override
+  void onCancel(StudyInfoFormViewModel formViewModel, FormMode prevFormMode) {}
 }
 
 Study _studyWithIcon(String iconName) {

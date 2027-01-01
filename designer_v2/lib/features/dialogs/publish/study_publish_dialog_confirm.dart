@@ -7,6 +7,8 @@ import 'package:studyu_designer_v2/common_views/form_control_label.dart';
 import 'package:studyu_designer_v2/common_views/primary_button.dart';
 import 'package:studyu_designer_v2/domain/participation.dart';
 import 'package:studyu_designer_v2/domain/study.dart';
+import 'package:studyu_designer_v2/features/design/study_form_providers.dart';
+import 'package:studyu_designer_v2/features/forms/form_validation.dart';
 import 'package:studyu_designer_v2/features/study/study_controller.dart';
 import 'package:studyu_designer_v2/localization/app_translation.dart';
 import 'package:studyu_designer_v2/theme.dart';
@@ -41,6 +43,8 @@ class _PublishConfirmationDialogState()
     final studyId = widget.studyId;
     final controller = ref.watch(studyControllerProvider(studyId).notifier);
     final state = ref.watch(studyControllerProvider(studyId));
+    // An autosave can store invalid values while the dialog is open
+    final validator = ref.watch(studyPublishValidatorProvider(studyId));
 
     final theme = Theme.of(context);
 
@@ -140,6 +144,14 @@ class _PublishConfirmationDialogState()
                 );
               },
             ),
+            if (!validator.isValid) ...[
+              const SizedBox(height: 16.0),
+              Text(
+                "${tr.form_invalid_prompt}\n\n"
+                "${validator.form.validationErrorSummary}",
+                style: TextStyle(color: theme.colorScheme.error),
+              ),
+            ],
           ],
         ),
         actionButtons: [
@@ -149,9 +161,17 @@ class _PublishConfirmationDialogState()
               return PrimaryButton(
                 text: tr.action_button_study_launch,
                 icon: null,
-                onPressedFuture: () => controller.publishStudy(
-                  toRegistry: _toRegistryControl.value!,
-                ),
+                enabled: validator.isValid,
+                onPressedFuture: () async {
+                  // Overlapping saves do not always update the validator
+                  final currentValidator = ref.refresh(
+                    studyPublishValidatorProvider(studyId),
+                  );
+                  if (!currentValidator.isValid) return;
+                  await controller.publishStudy(
+                    toRegistry: _toRegistryControl.value!,
+                  );
+                },
                 //.whenComplete(() => Navigator.maybePop(context)),
               );
             },
