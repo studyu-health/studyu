@@ -14,6 +14,16 @@ void main() {
       expect(link?.studyId, isNull);
     });
 
+    test('keeps the invite when another referrer value is malformed', () {
+      final link = parseAndroidDeferredLink(
+        inviteCode: null,
+        studyId: null,
+        referrer: 'invite=Studie%20%2F2026%2B&utm_content=%E0%A4%A',
+      );
+
+      expect(link?.inviteCode, 'Studie /2026+');
+    });
+
     test('parses study links from new Android referrer key', () {
       final link = parseAndroidDeferredLink(
         inviteCode: null,

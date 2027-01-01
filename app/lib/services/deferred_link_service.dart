@@ -20,8 +20,12 @@ DeferredLink? parseAndroidDeferredLink({
   var parsedStudyId = _sanitizeDeferredValue(studyId);
 
   if ((parsedInviteCode == null || parsedStudyId == null) && referrer != null) {
-    final uri = Uri.tryParse('?$referrer');
-    final params = uri?.queryParameters;
+    Map<String, String>? params;
+    try {
+      params = Uri.tryParse('?$referrer')?.queryParameters;
+    } on FormatException {
+      // One malformed value must not drop the invite; the fallback below parses per key.
+    }
     parsedInviteCode ??= _sanitizeDeferredValue(params?['invite']);
     parsedStudyId ??= _sanitizeDeferredValue(params?['study']);
   }
@@ -77,7 +81,10 @@ String? _extractReferrerValue(String referrer, String key) {
   try {
     final regexp = RegExp('(?:^|&)$key=([^&]+)');
     final match = regexp.firstMatch(referrer);
-    return _sanitizeDeferredValue(match?.group(1));
+    final encoded = match?.group(1);
+    return encoded == null
+        ? null
+        : _sanitizeDeferredValue(Uri.decodeQueryComponent(encoded));
   } catch (_) {
     return null;
   }
@@ -100,19 +107,17 @@ class DeferredLinkService() {
       if (defaultTargetPlatform == TargetPlatform.android) {
         final info = await StackDeferredLink.getInstallReferrerAndroid();
         final referrer = info.installReferrer; // capture to local for promotion
-        await SecureStorage.write(
-          'debug_install_referrer',
-          'Raw: $referrer\nParams: ${info.asQueryParameters}',
-        );
+        // No decoded params here: one malformed value would throw and drop the invite.
+        await SecureStorage.write('debug_install_referrer', 'Raw: $referrer');
         deferredLink = parseAndroidDeferredLink(
-          inviteCode: info.getParam('invite'),
-          studyId: info.getParam('study'),
+          inviteCode: null,
+          studyId: null,
           referrer: referrer,
         );
       } else if (defaultTargetPlatform == TargetPlatform.iOS) {
         await SecureStorage.write(
           'debug_install_referrer',
-          'iOS deferred deep linking disabled: clipboard handoff removed.',
+          'iOS: use the explicit paste action to recover an invite.',
         );
         return null;
       }
@@ -150,13 +155,6 @@ class DeferredLinkService() {
 
 String? _sanitizeDeferredValue(String? value) {
   if (value == null) return null;
-  var sanitized = value.trim();
-  if (sanitized.isEmpty) return null;
-
-  try {
-    sanitized = Uri.decodeComponent(sanitized);
-  } catch (_) {
-    // ignore
-  }
-  return sanitized.trim();
+  final sanitized = value.trim();
+  return sanitized.isEmpty ? null : sanitized;
 }

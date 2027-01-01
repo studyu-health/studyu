@@ -133,6 +133,28 @@ void main() {
       },
     );
 
+    for (final authenticated in [false, true]) {
+      test(
+        'returns the canonical invite key (authenticated=$authenticated)',
+        () async {
+          final targetStudy = study();
+          DeepLinkService.fetchInviteForDeepLink = (code) async =>
+              (StudyInvite(code.toLowerCase(), targetStudy.id), targetStudy);
+
+          final result = await DeepLinkService.processDeepLink(
+            studyId: null,
+            inviteCode: 'join2026',
+            isAuthenticated: authenticated,
+          );
+
+          final code = authenticated
+              ? (result as DeepLinkSuccess).inviteCode
+              : (result as DeepLinkNeedsAuth).inviteCode;
+          expect(code, 'JOIN2026');
+        },
+      );
+    }
+
     test(
       'returns success with invite details when user is authenticated',
       () async {

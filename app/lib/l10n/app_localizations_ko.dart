@@ -529,7 +529,14 @@ class AppLocalizationsKo extends AppLocalizations {
   String get private_study_invite_code => '초대 코드 입력';
 
   @override
-  String get private_study_invite_code_description => '연구팀에서 받은 코드를 입력하세요.';
+  String get private_study_invite_code_description =>
+      '연구팀에서 받은 초대 코드나 링크를 입력하거나 붙여넣으세요.';
+
+  @override
+  String get invite_question_title => '연구에 초대받으셨나요?';
+
+  @override
+  String get invite_question_description => '링크를 복사하셨습니다. 참여하려면 “붙여넣기”를 누르세요.';
 
   @override
   String get invite_code => '초대 코드';
@@ -1302,9 +1309,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get you_have_been_invited => '연구에 초대되었습니다!';
 
   @override
-  String get download_app_join => 'StudyU 앱 다운로드 및 연구 참여';
-
-  @override
   String get deleted_study_error_title => '연구를 이용할 수 없습니다';
 
   @override
@@ -1618,9 +1622,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get scan_invite_code_description => '카메라를 연구 초대 QR 코드에 맞추세요.';
 
   @override
-  String get open_study_app => 'StudyU Health에서 열기';
-
-  @override
   String get invite_landing_google_play => 'Google Play에서 다운로드';
 
   @override
@@ -1633,15 +1634,11 @@ class AppLocalizationsKo extends AppLocalizations {
   String get invite_landing_step_join => '앱에서 연구 참여';
 
   @override
-  String get invite_landing_step_join_description =>
-      '휴대전화에서 StudyU Health를 열고 “초대 코드로 참여”를 눌러 주세요. 초대 코드를 입력하거나 QR 코드를 스캔해 연구에 참여할 수 있습니다.';
-
-  @override
   String get invite_landing_invited_title => '연구 참여 초대를 받았습니다';
 
   @override
   String get invite_landing_phone_instruction =>
-      '이 초대 코드를 StudyU Health 앱에 입력하세요.';
+      'StudyU Health 앱에서 이 초대 코드를 입력하거나 붙여넣으세요.';
 
   @override
   String get invite_landing_other_device_instruction =>
@@ -1685,6 +1682,85 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get time_format_24_hour => '24시간제 (14:30)';
+
+  @override
+  String get invite_landing_open_or_download => '앱 열기 또는 설치';
+
+  @override
+  String get invite_landing_paste_after_install =>
+      '초대 링크가 복사됩니다. 앱을 설치한 뒤 열고, 연구에 참여할 때 “붙여넣기”를 누르세요.';
+
+  @override
+  String get invite_landing_already_installed_open => '이미 설치하셨나요? StudyU 열기';
+
+  @override
+  String get invite_landing_download_app => 'StudyU Health 다운로드';
+
+  @override
+  String get invite_landing_unavailable_title => '초대를 사용할 수 없습니다';
+
+  @override
+  String get study_landing_unavailable_title => '연구를 사용할 수 없습니다';
+
+  @override
+  String get study_landing_invalid =>
+      '이 연구는 더 이상 사용할 수 없습니다. 링크를 확인한 뒤 다시 시도해 주세요.';
+
+  @override
+  String get invite_landing_open_studyu => 'StudyU Health 열기';
+
+  @override
+  String get invite_landing_public_open_title => '앱에서 열기';
+
+  @override
+  String get invite_landing_public_step_join_description =>
+      '휴대전화에서 StudyU Health를 열고 “공개 연구 둘러보기”를 누르거나 이 QR 코드를 스캔하세요.';
+
+  @override
+  String get invite_landing_troubleshoot => '링크가 작동하지 않나요?';
+
+  @override
+  String get invite_landing_manual_steps =>
+      'StudyU Health를 여세요. “초대 코드로 참여”를 누르고 다음 코드를 입력하세요:';
+
+  @override
+  String get invite_landing_copy_error =>
+      '초대 링크를 복사하지 못했습니다. 앱을 설치한 후 아래 코드를 입력할 수 있습니다.';
+
+  @override
+  String get invite_landing_open_error => '앱이나 스토어를 열지 못했습니다. 다시 시도해 주세요.';
+
+  @override
+  String get invite_clear => '지우기';
+
+  @override
+  String get invite_paste => '붙여넣기';
+
+  @override
+  String invite_paste_empty(String pasteButton) {
+    return '복사된 내용이 없습니다. 초대 링크나 코드를 먼저 복사한 뒤 “$pasteButton”를 눌러 주세요.';
+  }
+
+  @override
+  String get invite_paste_invalid =>
+      'StudyU 초대가 아닙니다. 연구 초대 링크나 초대 코드를 복사한 뒤 다시 시도해 주세요.';
+
+  @override
+  String get invite_paste_error =>
+      '복사한 내용을 읽지 못했습니다. 붙여넣기를 허용하거나 초대 코드를 직접 입력해 주세요.';
+
+  @override
+  String get invite_clipboard_link_ready => '링크 복사됨';
+
+  @override
+  String get invite_code_example_hint => '예: JOIN2026';
+
+  @override
+  String get camera_starting => '카메라를 시작하는 중…';
+
+  @override
+  String get camera_starting_web_hint =>
+      '브라우저에서 카메라 권한을 요청하면 허용해 주세요. 그렇지 않으면 취소를 눌러 코드를 직접 입력하세요.';
 
   @override
   String get slider_click_to_answer => '척도를 클릭해 응답해 주세요';

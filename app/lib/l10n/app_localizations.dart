@@ -1075,8 +1075,20 @@ abstract class AppLocalizations {
   /// No description provided for @private_study_invite_code_description.
   ///
   /// In en, this message translates to:
-  /// **'Enter the code shared by your study team.'**
+  /// **'Enter or paste the invite code or link shared by your study team.'**
   String get private_study_invite_code_description;
+
+  /// No description provided for @invite_question_title.
+  ///
+  /// In en, this message translates to:
+  /// **'Were you invited to a study?'**
+  String get invite_question_title;
+
+  /// No description provided for @invite_question_description.
+  ///
+  /// In en, this message translates to:
+  /// **'You copied a link. Tap Paste to join.'**
+  String get invite_question_description;
 
   /// No description provided for @invite_code.
   ///
@@ -2539,12 +2551,6 @@ abstract class AppLocalizations {
   /// **'You have been invited to a study!'**
   String get you_have_been_invited;
 
-  /// No description provided for @download_app_join.
-  ///
-  /// In en, this message translates to:
-  /// **'Download the StudyU App & Join'**
-  String get download_app_join;
-
   /// No description provided for @deleted_study_error_title.
   ///
   /// In en, this message translates to:
@@ -3097,12 +3103,6 @@ abstract class AppLocalizations {
   /// **'Point your camera at the invitation QR code.'**
   String get scan_invite_code_description;
 
-  /// No description provided for @open_study_app.
-  ///
-  /// In en, this message translates to:
-  /// **'Open in StudyU Health'**
-  String get open_study_app;
-
   /// No description provided for @invite_landing_google_play.
   ///
   /// In en, this message translates to:
@@ -3127,12 +3127,6 @@ abstract class AppLocalizations {
   /// **'Join the study in the app'**
   String get invite_landing_step_join;
 
-  /// No description provided for @invite_landing_step_join_description.
-  ///
-  /// In en, this message translates to:
-  /// **'Open StudyU Health on your phone and tap Join with an invite code. Enter the invite code or scan the QR code to join the study.'**
-  String get invite_landing_step_join_description;
-
   /// No description provided for @invite_landing_invited_title.
   ///
   /// In en, this message translates to:
@@ -3142,7 +3136,7 @@ abstract class AppLocalizations {
   /// No description provided for @invite_landing_phone_instruction.
   ///
   /// In en, this message translates to:
-  /// **'Enter this invite code in the StudyU Health app.'**
+  /// **'Enter or paste this invite code in the StudyU Health app.'**
   String get invite_landing_phone_instruction;
 
   /// No description provided for @invite_landing_other_device_instruction.
@@ -3228,6 +3222,144 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'24-hour (14:30)'**
   String get time_format_24_hour;
+
+  /// No description provided for @invite_landing_open_or_download.
+  ///
+  /// In en, this message translates to:
+  /// **'Open or download StudyU Health'**
+  String get invite_landing_open_or_download;
+
+  /// No description provided for @invite_landing_paste_after_install.
+  ///
+  /// In en, this message translates to:
+  /// **'Your invitation will be copied. After installing StudyU, open the app and tap Paste when joining a study.'**
+  String get invite_landing_paste_after_install;
+
+  /// No description provided for @invite_landing_already_installed_open.
+  ///
+  /// In en, this message translates to:
+  /// **'Already installed? Open StudyU'**
+  String get invite_landing_already_installed_open;
+
+  /// No description provided for @invite_landing_download_app.
+  ///
+  /// In en, this message translates to:
+  /// **'Download StudyU Health'**
+  String get invite_landing_download_app;
+
+  /// No description provided for @invite_landing_unavailable_title.
+  ///
+  /// In en, this message translates to:
+  /// **'Invitation unavailable'**
+  String get invite_landing_unavailable_title;
+
+  /// No description provided for @study_landing_unavailable_title.
+  ///
+  /// In en, this message translates to:
+  /// **'Study unavailable'**
+  String get study_landing_unavailable_title;
+
+  /// No description provided for @study_landing_invalid.
+  ///
+  /// In en, this message translates to:
+  /// **'This study is no longer available. Please check the link and try again.'**
+  String get study_landing_invalid;
+
+  /// No description provided for @invite_landing_open_studyu.
+  ///
+  /// In en, this message translates to:
+  /// **'Open StudyU Health'**
+  String get invite_landing_open_studyu;
+
+  /// No description provided for @invite_landing_public_open_title.
+  ///
+  /// In en, this message translates to:
+  /// **'Open in the app'**
+  String get invite_landing_public_open_title;
+
+  /// No description provided for @invite_landing_public_step_join_description.
+  ///
+  /// In en, this message translates to:
+  /// **'Open StudyU Health on your phone and tap Browse public studies, or scan this QR code.'**
+  String get invite_landing_public_step_join_description;
+
+  /// No description provided for @invite_landing_troubleshoot.
+  ///
+  /// In en, this message translates to:
+  /// **'Link did not work?'**
+  String get invite_landing_troubleshoot;
+
+  /// No description provided for @invite_landing_manual_steps.
+  ///
+  /// In en, this message translates to:
+  /// **'Open StudyU Health. Tap “Join with an invite code” and enter this code:'**
+  String get invite_landing_manual_steps;
+
+  /// No description provided for @invite_landing_copy_error.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not copy the invite link. You can still install the app and enter the code below.'**
+  String get invite_landing_copy_error;
+
+  /// No description provided for @invite_landing_open_error.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open the app or store. Please try again.'**
+  String get invite_landing_open_error;
+
+  /// No description provided for @invite_clear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get invite_clear;
+
+  /// No description provided for @invite_paste.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste'**
+  String get invite_paste;
+
+  /// No description provided for @invite_paste_empty.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing was copied yet. Copy your invitation link or code first, then tap {pasteButton}.'**
+  String invite_paste_empty(String pasteButton);
+
+  /// No description provided for @invite_paste_invalid.
+  ///
+  /// In en, this message translates to:
+  /// **'This is not a StudyU invitation. Copy your study link or invite code and try again.'**
+  String get invite_paste_invalid;
+
+  /// No description provided for @invite_paste_error.
+  ///
+  /// In en, this message translates to:
+  /// **'StudyU could not read what you copied. Allow pasting or type your invite code instead.'**
+  String get invite_paste_error;
+
+  /// No description provided for @invite_clipboard_link_ready.
+  ///
+  /// In en, this message translates to:
+  /// **'Link copied'**
+  String get invite_clipboard_link_ready;
+
+  /// No description provided for @invite_code_example_hint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. JOIN2026'**
+  String get invite_code_example_hint;
+
+  /// No description provided for @camera_starting.
+  ///
+  /// In en, this message translates to:
+  /// **'Starting camera…'**
+  String get camera_starting;
+
+  /// No description provided for @camera_starting_web_hint.
+  ///
+  /// In en, this message translates to:
+  /// **'If your browser asked for camera access, allow it. Otherwise tap Cancel to enter your code manually.'**
+  String get camera_starting_web_hint;
 
   /// No description provided for @slider_click_to_answer.
   ///
