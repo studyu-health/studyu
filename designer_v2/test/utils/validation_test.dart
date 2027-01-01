@@ -18,6 +18,8 @@ void main() {
     '02-312-3456 내선 123',
     '0331 5509–0',
     '0331 5509—0',
+    // The rule is not strict on purpose
+    '2026-01-01',
   ]) {
     test('phone pattern accepts "$number"', () {
       expect(Patterns.phone.hasMatch(number), isTrue);

@@ -141,7 +141,7 @@ void main() {
     });
   });
 
-  test('an empty phone number has no format error in a draft', () {
+  test('an empty or valid phone number has no format error in a draft', () {
     final study = _studyWithIcon('');
     final formViewModel = StudyInfoFormViewModel(
       study: study,
@@ -153,6 +153,13 @@ void main() {
 
     formViewModel.phoneControl.value = '';
     expect(formViewModel.phoneControl.hasErrors, isFalse);
+
+    formViewModel.phoneControl.value = 'not a phone number';
+    expect(formViewModel.phoneControl.hasErrors, isTrue);
+
+    formViewModel.phoneControl.value = '+49 (0)331 5509-0';
+    expect(formViewModel.phoneControl.hasErrors, isFalse);
+    expect(formViewModel.isValid, isTrue);
   });
 }
 
