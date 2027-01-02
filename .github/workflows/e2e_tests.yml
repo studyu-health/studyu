@@ -36,7 +36,7 @@ jobs:
         uses: ./.github/workflows/init-workspace
 
       - name: Setup ChromeDriver
-        uses: nanasess/setup-chromedriver@v3
+        uses: nanasess/setup-chromedriver@v4
 
       - name: Enable web support
         run: flutter config --enable-web

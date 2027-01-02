@@ -59,7 +59,7 @@ jobs:
 
         # You can override MegaLinter flavor used to have faster performances
         # More info at https://megalinter.io/latest/flavors/
-        uses: oxsecurity/megalinter@v10
+        uses: oxsecurity/megalinter@v11
 
         id: ml
 
