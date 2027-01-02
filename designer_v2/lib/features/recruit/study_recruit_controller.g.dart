@@ -61,7 +61,7 @@ final class StudyRecruitControllerProvider
 }
 
 String _$studyRecruitControllerHash() =>
-    r'74037381833f71fa425e63d241ee50893fd8658c';
+    r'fbde90faf6b7b41229c1e19fcf1788804361b69d';
 
 final class StudyRecruitControllerFamily extends $Family
     with

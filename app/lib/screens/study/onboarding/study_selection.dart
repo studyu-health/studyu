@@ -243,7 +243,10 @@ class const NoPublicStudiesWidget({super.key}) extends StatelessWidget {
   }
 }
 
-class const InviteCodeDialog({super.key}) extends StatefulWidget {
+class const InviteCodeDialog({
+  final Future<(StudyInvite?, Study?)> Function(String)? lookupInvite,
+  super.key,
+}) extends StatefulWidget {
   @override
   State<InviteCodeDialog> createState() => _InviteCodeDialogState();
 }
@@ -273,11 +276,12 @@ class _InviteCodeDialogState() extends State<InviteCodeDialog> {
   Future<void> _submitInviteCode() async {
     final code = _controller.text.trim();
     try {
-      final (invite, study) = await Study.fetchByInviteCode(code);
+      final lookup = widget.lookupInvite ?? Study.fetchByInviteCode;
+      final (invite, study) = await lookup(code);
 
       if (!mounted) return;
 
-      if (study == null) {
+      if (invite == null || study == null) {
         setState(() {
           _errorMessage = AppLocalizations.of(context)!.invalid_invite_code;
         });
@@ -301,8 +305,8 @@ class _InviteCodeDialogState() extends State<InviteCodeDialog> {
       await navigateToStudyOverview(
         context,
         study,
-        inviteCode: code,
-        preselectedIds: invite?.preselectedInterventionIds,
+        inviteCode: invite.code,
+        preselectedIds: invite.preselectedInterventionIds,
       );
     } catch (e) {
       if (!mounted) return;

@@ -67,7 +67,8 @@ class StudyRepository({
       applyOptimistic: () => study.participants = [],
       apply: () async {
         await apiClient.deleteParticipants(study, participants);
-        upsertLocally(study);
+        // The cached study can be newer than [study], for example after a launch
+        get(study.id)?.model.participants = [];
       },
       rollback: () => study.participants = participants,
       onUpdate: () => emitUpdate(),
@@ -100,7 +101,8 @@ class StudyRepository({
       },
     );
 
-    deleteParticipants(study);
+    // Clean up the cached draft, because [study] can contain launch settings
+    deleteParticipants(wrappedModel.model);
     return publishOperation.execute();
   }
 
@@ -124,7 +126,23 @@ class StudyRepository({
     }
 
     final closedStudy = study.exactDuplicate()..status = StudyStatus.closed;
-    await save(closedStudy, runOptimistically: false);
+    await save(
+      closedStudy,
+      runOptimistically: false,
+      persist: (study) => apiClient.updateStudyColumns(study, ['status']),
+    );
+  }
+
+  @override
+  Future<void> saveSettings(Study study) {
+    if (study.status == StudyStatus.draft) return save(study);
+    return save(
+      study,
+      persist: (study) => apiClient.updateStudyColumns(study, [
+        'registry_published',
+        'result_sharing',
+      ]),
+    );
   }
 
   @override

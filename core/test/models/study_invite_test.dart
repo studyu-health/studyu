@@ -2,6 +2,22 @@ import 'package:studyu_core/core.dart';
 import 'package:test/test.dart';
 
 void main() {
+  test('all case variants use the same invite key and payload', () {
+    for (final code in ['demo-ab12cd', 'DEMO-AB12CD', '  DeMo-ab12Cd  ']) {
+      final invite = StudyInvite.fromJson({
+        'code': code,
+        'study_id': 'study-id',
+      });
+      expect(invite.code, 'DEMO-AB12CD');
+      expect(invite.primaryKeys, {'code': 'DEMO-AB12CD'});
+      expect(invite.toJson()['code'], 'DEMO-AB12CD');
+    }
+  });
+
+  test('empty invite input cannot resolve a study', () async {
+    expect(await Study.fetchByInviteCode('  '), (null, null));
+  });
+
   test('invite preview accepts incomplete study configuration', () {
     final study = Study.fromInvitePreviewJson(<String, dynamic>{
       'id': 'study-id',

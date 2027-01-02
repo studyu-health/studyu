@@ -78,14 +78,16 @@ class const FormListView<T>({
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(8),
                 ),
-                child: InkWell(
-                  onTap: () => onSelectItem(item),
-                  child: Padding(
-                    padding: const EdgeInsets.all(16.0),
-                    child: Row(
-                      children: [
-                        // Reorderable handle at the beginning with grab cursor
-                        /* MouseRegion(
+                child: Semantics(
+                  button: true,
+                  child: InkWell(
+                    onTap: () => onSelectItem(item),
+                    child: Padding(
+                      padding: const EdgeInsets.all(16.0),
+                      child: Row(
+                        children: [
+                          // Reorderable handle at the beginning with grab cursor
+                          /* MouseRegion(
                           cursor: SystemMouseCursors.grab,
                           child: ReorderableDragStartListener(
                             index: index,
@@ -96,20 +98,29 @@ class const FormListView<T>({
                             ),
                           ),
                         ), */
-                        if (rowPrefix != null) rowPrefix!(context, item, index),
-                        Expanded(
-                          child: Text(
-                            rowTitle(item),
-                            style: theme.textTheme.bodyMedium,
+                          if (rowPrefix != null)
+                            Semantics(
+                              container: true,
+                              child: rowPrefix!(context, item, index),
+                            ),
+                          Expanded(
+                            child: Text(
+                              rowTitle(item),
+                              style: theme.textTheme.bodyMedium,
+                            ),
                           ),
-                        ),
-                        if (rowSuffix != null) rowSuffix!(context, item, index),
-                        if (getActionsAt(item, index).isNotEmpty)
-                          ActionPopUpMenuButton(
-                            actions: getActionsAt(item, index),
-                          ),
-                        const SizedBox(width: 8.0),
-                      ],
+                          if (rowSuffix != null)
+                            Semantics(
+                              container: true,
+                              child: rowSuffix!(context, item, index),
+                            ),
+                          if (getActionsAt(item, index).isNotEmpty)
+                            ActionPopUpMenuButton(
+                              actions: getActionsAt(item, index),
+                            ),
+                          const SizedBox(width: 8.0),
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -131,25 +142,36 @@ class const FormListView<T>({
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(8),
                 ),
-                child: InkWell(
-                  onTap: () => onSelectItem(item),
-                  child: Padding(
-                    padding: const EdgeInsets.all(16.0),
-                    child: Row(
-                      children: [
-                        if (rowPrefix != null) rowPrefix!(context, item, index),
-                        Expanded(
-                          child: Text(
-                            rowTitle(item),
-                            style: theme.textTheme.bodyMedium,
+                child: Semantics(
+                  button: true,
+                  child: InkWell(
+                    onTap: () => onSelectItem(item),
+                    child: Padding(
+                      padding: const EdgeInsets.all(16.0),
+                      child: Row(
+                        children: [
+                          if (rowPrefix != null)
+                            Semantics(
+                              container: true,
+                              child: rowPrefix!(context, item, index),
+                            ),
+                          Expanded(
+                            child: Text(
+                              rowTitle(item),
+                              style: theme.textTheme.bodyMedium,
+                            ),
                           ),
-                        ),
-                        if (rowSuffix != null) rowSuffix!(context, item, index),
-                        if (getActionsAt(item, index).isNotEmpty)
-                          ActionPopUpMenuButton(
-                            actions: getActionsAt(item, index),
-                          ),
-                      ],
+                          if (rowSuffix != null)
+                            Semantics(
+                              container: true,
+                              child: rowSuffix!(context, item, index),
+                            ),
+                          if (getActionsAt(item, index).isNotEmpty)
+                            ActionPopUpMenuButton(
+                              actions: getActionsAt(item, index),
+                            ),
+                        ],
+                      ),
                     ),
                   ),
                 ),

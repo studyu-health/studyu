@@ -126,6 +126,8 @@
   "study_team_email_unavailable": "This study has no contact email.",
   "copy_all_information": "Copy all",
   "all_information_copied": "All information copied to clipboard.",
+  "copy_failed": "Could not copy. Select the text to copy it manually.",
+  "secure_storage_read_failed": "Could not read secure storage.",
   "participant_information_email_subject": "[StudyU] Participant information",
   "participant_information_email_intro": "Hello,\n\nI am contacting you about my participation in the study. These are my StudyU details:",
   "email_app_unavailable": "No email app is available.",
@@ -651,5 +653,9 @@
   "system": "System",
   "time_format": "Time format",
   "time_format_12_hour": "12-hour (2:30 PM)",
-  "time_format_24_hour": "24-hour (14:30)"
+  "time_format_24_hour": "24-hour (14:30)",
+  "slider_click_to_answer": "Click the scale to answer",
+  "slider_tap_to_answer": "Tap the scale to answer",
+  "journey_blind_summary": "{phases, plural, =1{1 phase} other{{phases} phases}} · {days, plural, =1{1 day} other{{days} days}} per phase. You will see each intervention when its phase starts.",
+  "journey_phase_number": "Phase {number}"
 }

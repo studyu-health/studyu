@@ -153,11 +153,7 @@ class _AuthScaffoldState() extends ConsumerState<AuthScaffold> {
                 constraints: BoxConstraints(
                   maxWidth: widget.leftContentMinWidth,
                 ),
-                child: _buildFooter(
-                  theme: theme,
-                  appConfig: appConfig,
-                  isCompact: false,
-                ),
+                child: _buildFooter(theme: theme, appConfig: appConfig),
               ),
             ),
           ],
@@ -207,11 +203,7 @@ class _AuthScaffoldState() extends ConsumerState<AuthScaffold> {
                       const SizedBox(height: 24.0),
                       widget.body,
                       const SizedBox(height: 32.0),
-                      _buildFooter(
-                        theme: theme,
-                        appConfig: appConfig,
-                        isCompact: true,
-                      ),
+                      _buildFooter(theme: theme, appConfig: appConfig),
                     ],
                   ),
                 ),
@@ -226,7 +218,6 @@ class _AuthScaffoldState() extends ConsumerState<AuthScaffold> {
   Widget _buildFooter({
     required ThemeData theme,
     required AppConfig? appConfig,
-    required bool isCompact,
   }) {
     final footerTextStyle = ThemeConfig.bodyTextBackground(theme);
     final textColor = footerTextStyle.color;
@@ -250,49 +241,15 @@ class _AuthScaffoldState() extends ConsumerState<AuthScaffold> {
       ),
     );
 
-    if (isCompact) {
-      return Column(
-        children: [
-          SelectableText(
-            "© HPI Digital Health Cluster ${DateTime.now().year}",
-            style: footerTextStyle,
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: 16.0),
-          Wrap(
-            alignment: WrapAlignment.center,
-            spacing: 12.0,
-            runSpacing: 12.0,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [languageSwitcher, legalNoticeLink],
-          ),
-          const SizedBox(height: 16.0),
-          Center(child: versionLabel),
-        ],
-      );
-    }
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: SelectableText(
-                "© HPI Digital Health Cluster ${DateTime.now().year}",
-                style: footerTextStyle,
-              ),
-            ),
-            Wrap(
-              spacing: 12.0,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [languageSwitcher, legalNoticeLink],
-            ),
-          ],
-        ),
-        const SizedBox(height: 12.0),
-        Align(alignment: Alignment.centerRight, child: versionLabel),
-      ],
+    return Align(
+      alignment: AlignmentDirectional.centerEnd,
+      child: Wrap(
+        alignment: WrapAlignment.end,
+        spacing: 12.0,
+        runSpacing: 12.0,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [languageSwitcher, legalNoticeLink, versionLabel],
+      ),
     );
   }
 

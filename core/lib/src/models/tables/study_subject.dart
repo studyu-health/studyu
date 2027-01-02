@@ -281,13 +281,22 @@ class StudySubject extends SupabaseObjectFunctions<StudySubject> {
     return taskSchedule;
   }
 
-  Future<void> setStartDateBackBy({required int days}) async {
-    await deleteProgress();
-    progress = await SupabaseQuery.batchUpsert<SubjectProgress>(
-      progress.map((p) => p.setStartDateBackBy(days: days).toJson()).toList(),
-    );
+  Future<void> setStartDateBackBy({
+    required int days,
+    bool persist = true,
+  }) async {
+    if (persist) {
+      await deleteProgress();
+      progress = await SupabaseQuery.batchUpsert<SubjectProgress>(
+        progress.map((p) => p.setStartDateBackBy(days: days).toJson()).toList(),
+      );
+    } else {
+      for (final entry in progress) {
+        entry.setStartDateBackBy(days: days);
+      }
+    }
     startedAt = startedAt!.subtract(Duration(days: days));
-    save(onlyUpdate: true);
+    if (persist) await save(onlyUpdate: true);
   }
 
   @override

@@ -6,27 +6,46 @@ import 'package:studyu_designer_v2/common_views/form_buttons.dart';
 import 'package:studyu_designer_v2/common_views/form_control_label.dart';
 import 'package:studyu_designer_v2/common_views/primary_button.dart';
 import 'package:studyu_designer_v2/domain/participation.dart';
-import 'package:studyu_designer_v2/features/study/settings/study_settings_form_controller.dart';
+import 'package:studyu_designer_v2/domain/study.dart';
 import 'package:studyu_designer_v2/features/study/study_controller.dart';
-import 'package:studyu_designer_v2/features/study/study_page_view.dart';
 import 'package:studyu_designer_v2/localization/app_translation.dart';
 import 'package:studyu_designer_v2/theme.dart';
 
-class const PublishConfirmationDialog(super.studyId, {super.key})
-    extends StudyPageWidget {
+class const PublishConfirmationDialog(final String studyId, {super.key})
+    extends ConsumerStatefulWidget {
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<PublishConfirmationDialog> createState() =>
+      _PublishConfirmationDialogState();
+}
+
+class _PublishConfirmationDialogState()
+    extends ConsumerState<PublishConfirmationDialog> {
+  // Keep the choice in the dialog, so that saves in the background cannot
+  // replace it while the dialog is open.
+  late final FormControl<bool> _toRegistryControl = FormControl(
+    value: ref
+        .read(studyControllerProvider(widget.studyId))
+        .studyValueRequired
+        .publishedToRegistry,
+  );
+  late final FormGroup _form = FormGroup({'toRegistry': _toRegistryControl});
+
+  @override
+  void dispose() {
+    _form.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final studyId = widget.studyId;
     final controller = ref.watch(studyControllerProvider(studyId).notifier);
     final state = ref.watch(studyControllerProvider(studyId));
-    final formViewModel = ref.watch(
-      studySettingsFormViewModelProvider(studyId),
-    );
-    formViewModel.setLaunchDefaults();
 
     final theme = Theme.of(context);
 
     return ReactiveForm(
-      formGroup: formViewModel.form,
+      formGroup: _form,
       child: StandardDialog(
         titleText: tr.study_launch_title,
         body: Column(
@@ -106,15 +125,11 @@ class const PublishConfirmationDialog(super.studyId, {super.key})
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        ReactiveCheckbox(
-                          formControl:
-                              formViewModel.isPublishedToRegistryControl,
-                        ),
+                        ReactiveCheckbox(formControl: _toRegistryControl),
                         const SizedBox(width: 8.0),
                         Flexible(
                           child: FormControlLabel(
-                            formControl:
-                                formViewModel.isPublishedToRegistryControl,
+                            formControl: _toRegistryControl,
                             text: tr
                                 .study_settings_publish_study_launch_description,
                           ),
@@ -135,7 +150,7 @@ class const PublishConfirmationDialog(super.studyId, {super.key})
                 text: tr.action_button_study_launch,
                 icon: null,
                 onPressedFuture: () => controller.publishStudy(
-                  toRegistry: formViewModel.isPublishedToRegistryControl.value!,
+                  toRegistry: _toRegistryControl.value!,
                 ),
                 //.whenComplete(() => Navigator.maybePop(context)),
               );
