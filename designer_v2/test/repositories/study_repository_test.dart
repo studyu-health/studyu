@@ -207,7 +207,7 @@ void main() {
     expect(cached.resultSharing, ResultSharing.public);
   });
 
-  test('a slow participant cleanup keeps the launched study cached', () async {
+  test('a launch waits until the participants are deleted', () async {
     final apiClient = MockStudyUApiClient();
     final container = ProviderContainer(
       overrides: [
@@ -237,6 +237,7 @@ void main() {
       draft.exactDuplicate()..registryPublished = true,
     );
     await pumpEventQueue();
+    verifyNever(apiClient.saveStudy(any));
     cleanup.complete([]);
     await launching;
     await pumpEventQueue();
@@ -288,6 +289,25 @@ void main() {
       expect(repository.get('study')!.model.status, StudyStatus.running);
     });
 
+    test(
+      'deletes test participants who joined after the draft was opened',
+      () async {
+        final current = draft.exactDuplicate()
+          ..participants = draft.participants;
+        draft.participants = [];
+        when(apiClient.fetchStudy('study')).thenAnswer((_) async => current);
+
+        await repository.launch(draft.exactDuplicate());
+        await pumpEventQueue();
+
+        verify(apiClient.deleteParticipants(any, argThat(hasLength(1))))
+            .called(1);
+        final launched = repository.get('study')!.model;
+        expect(launched.status, StudyStatus.running);
+        expect(launched.participants, isEmpty);
+      },
+    );
+
     for (final status in [StudyStatus.running, StudyStatus.closed]) {
       test('changes nothing if the study is already ${status.name}', () async {
         final current = draft.exactDuplicate()..status = status;
@@ -323,6 +343,48 @@ void main() {
       verifyNever(apiClient.deleteStudyInvites(any));
       verifyNever(apiClient.deleteParticipants(any, any));
       verifyNever(apiClient.saveStudy(any));
+    });
+
+    test('stays a draft if the participants cannot be deleted', () async {
+      when(apiClient.fetchStudy('study')).thenAnswer((_) async => draft);
+      when(apiClient.deleteParticipants(any, any))
+          .thenAnswer((_) async => throw Exception('offline'));
+      final errors = <Object>[];
+      final changes = repository
+          .watch('study', fetchOnSubscribe: false)
+          .listen((_) {}, onError: errors.add);
+      addTearDown(changes.cancel);
+
+      await repository.launch(draft.exactDuplicate());
+      await pumpEventQueue();
+
+      expect(errors, hasLength(1));
+      verifyNever(apiClient.saveStudy(any));
+      final cached = repository.get('study')!.model;
+      expect(cached.status, StudyStatus.draft);
+      expect(cached.participants, hasLength(1));
+
+      // The next try must work
+      when(apiClient.deleteParticipants(any, any)).thenAnswer((_) async => []);
+      await repository.launch(draft.exactDuplicate());
+      await pumpEventQueue();
+      expect(repository.get('study')!.model.status, StudyStatus.running);
+    });
+
+    test('ignores a second click while the launch is running', () async {
+      when(apiClient.fetchStudy('study')).thenAnswer((_) async => draft);
+      final cleanup = Completer<List<StudySubject>>();
+      when(apiClient.deleteParticipants(any, any))
+          .thenAnswer((_) => cleanup.future);
+
+      await repository.launch(draft.exactDuplicate());
+      await repository.launch(draft.exactDuplicate());
+      await pumpEventQueue();
+      cleanup.complete([]);
+      await pumpEventQueue();
+
+      verify(apiClient.deleteParticipants(any, any)).called(1);
+      verify(apiClient.saveStudy(any)).called(1);
     });
 
     test('launches a study that was never saved', () async {
