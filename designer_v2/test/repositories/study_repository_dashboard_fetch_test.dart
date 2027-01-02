@@ -221,6 +221,8 @@ void main() {
     when(h.apiClient.getPinnedUserStudies(pinnedIds: {'open'}))
         .thenAnswer((_) async => [_study('open', status: StudyStatus.running)]);
     await h.repository.fetchPinned({'open'});
+    when(h.apiClient.fetchStudy('open'))
+        .thenAnswer((_) async => _study('open', status: StudyStatus.running));
 
     await h.repository.launch(h.repository.get('open')!.model);
     await pumpEventQueue();

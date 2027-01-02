@@ -15,6 +15,7 @@ import 'package:studyu_designer_v2/localization/app_translation.dart';
 import 'package:studyu_designer_v2/repositories/api_client.dart';
 import 'package:studyu_designer_v2/repositories/auth_repository.dart';
 import 'package:studyu_designer_v2/repositories/model_repository.dart';
+import 'package:studyu_designer_v2/repositories/model_repository_events.dart';
 import 'package:studyu_designer_v2/repositories/study_repository_interface.dart';
 import 'package:studyu_designer_v2/routing/router.dart';
 import 'package:studyu_designer_v2/routing/router_intent.dart';
@@ -82,8 +83,10 @@ class StudyRepository({
     return deleteParticipantsOperation.execute();
   }
 
+  final Set<ModelID> _launching = {};
+
   @override
-  Future<void> launch(Study study) {
+  Future<void> launch(Study study) async {
     final wrappedModel = get(study.id);
     if (wrappedModel == null) {
       throw ModelNotFoundException();
@@ -91,9 +94,41 @@ class StudyRepository({
 
     final publishedCopy = study.asNewlyPublished();
 
+    // A second click must not start a second deletion of participants
+    if (!_launching.add(study.id)) return;
+
     final publishOperation = OptimisticUpdate(
       applyOptimistic: () => {}, // nothing to do here
-      apply: () => save(publishedCopy, runOptimistically: false),
+      apply: () async {
+        try {
+          // The study can be launched already, for example in another tab. Then
+          // its participants are real and must not be deleted.
+          final current = wrappedModel.isLocalOnly
+              ? study
+              : await apiClient.fetchStudy(study.id);
+          if (current.status != StudyStatus.draft) {
+            upsertLocally(current);
+            // Open pages only show the new status after this event
+            emitModelEvent(IsSaved(study.id, current));
+            return;
+          }
+
+          // Remove all invites if study is open
+          if (study.participation == Participation.open) {
+            await apiClient.deleteStudyInvites(study.id);
+          }
+          // Wait for the deletion, so that it cannot remove participants who join
+          // after the launch. Use [current], because the cached study can miss
+          // test participants who joined later.
+          await apiClient.deleteParticipants(current, [
+            ...current.participants ?? [],
+          ]);
+          get(study.id)?.model.participants = [];
+          await save(publishedCopy, runOptimistically: false);
+        } finally {
+          _launching.remove(study.id);
+        }
+      },
       rollback: () {}, // nothing to do here
       onUpdate: () => emitUpdate(),
       onError: (e, stackTrace) {
@@ -101,9 +136,7 @@ class StudyRepository({
       },
     );
 
-    // Clean up the cached draft, because [study] can contain launch settings
-    deleteParticipants(wrappedModel.model);
-    return publishOperation.execute();
+    await publishOperation.execute();
   }
 
   /// This method fetches the full study object, duplicates it and saves it as a draft.
