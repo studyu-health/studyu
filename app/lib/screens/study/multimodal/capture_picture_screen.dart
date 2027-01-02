@@ -174,16 +174,7 @@ class _CapturePictureScreenState()
 
   Future<void> _discardImage(FutureBlobFile? image) async {
     if (image == null) return;
-    try {
-      final file = File(image.localFilePath);
-      if (await file.exists()) await file.delete();
-    } on FileSystemException catch (error, stackTrace) {
-      StudyULogger.error(
-        'Failed to delete discarded photo',
-        error: error,
-        stackTrace: stackTrace,
-      );
-    }
+    await TemporaryStorageHandler.deleteStagingFile(image.localFilePath);
   }
 
   Future<void> _retakePicture() async {
